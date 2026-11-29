@@ -46,6 +46,7 @@
 
         <service
             android:name=".complications.LiturgicalComplicationService"
+            android:directBootAware="true"
             android:exported="true"
             android:icon="@drawable/ic_liturgical_cross"
             android:label="@string/complication_liturgical_label"
@@ -63,6 +64,7 @@
 
         <service
             android:name=".complications.RosaryComplicationService"
+            android:directBootAware="true"
             android:exported="true"
             android:icon="@drawable/ic_rosary_bead"
             android:label="@string/complication_rosary_label"
@@ -80,6 +82,7 @@
 
         <service
             android:name=".complications.GospelComplicationService"
+            android:directBootAware="true"
             android:exported="true"
             android:icon="@drawable/ic_gospel_book"
             android:label="@string/complication_gospel_label"

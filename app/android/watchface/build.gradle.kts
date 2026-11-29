@@ -25,6 +25,9 @@ abstract class GenerateThemedWatchFaceXmlTask : DefaultTask() {
     @get:Input
     abstract val autoColors: Property<String>
 
+    @get:Input
+    abstract val providerPackageName: Property<String>
+
     @get:OutputDirectory
     abstract val resOutputDir: DirectoryProperty
 
@@ -33,10 +36,29 @@ abstract class GenerateThemedWatchFaceXmlTask : DefaultTask() {
         val rawDir = File(resOutputDir.get().asFile, "raw")
         rawDir.mkdirs()
         val template = templateXml.get().asFile.readText()
-        val updated = template.replace(
-            Regex("""(<ColorOption\s+id="liturgical_auto"[^>]*?colors=")[^"]+(")"""),
-            "$1${autoColors.get()}$2",
-        )
+        var updated = template
+        val colors = autoColors.get()
+        if (colors.isNotEmpty()) {
+            val before = updated
+            updated = updated.replace(
+                Regex("""(<ColorOption\s+id="liturgical_auto"[^>]*?colors=")[^"]+(")"""),
+                "$1${Regex.escapeReplacement(colors)}$2",
+            )
+            check(updated != before) {
+                "Failed to rewrite liturgical_auto colors in watchface.xml"
+            }
+        }
+        val pkg = providerPackageName.get()
+        if (pkg != "com.mweastwood.twelve_stars") {
+            val before = updated
+            updated = updated.replace(
+                "primaryProvider=\"com.mweastwood.twelve_stars/",
+                "primaryProvider=\"$pkg/",
+            )
+            check(updated != before && !updated.contains("primaryProvider=\"com.mweastwood.twelve_stars/")) {
+                "Failed to rewrite primaryProvider package to $pkg in watchface.xml"
+            }
+        }
         File(rawDir, "watchface.xml").writeText(updated)
     }
 }
@@ -145,12 +167,21 @@ val liturgicalAutoColors = mapOf(
 
 androidComponents {
     onVariants { variant ->
+        val env = variant.productFlavors.firstOrNull { it.first == "env" }?.second ?: return@onVariants
         val theme = variant.productFlavors.firstOrNull { it.first == "theme" }?.second ?: return@onVariants
-        val colors = liturgicalAutoColors[theme] ?: return@onVariants
+        val colors = liturgicalAutoColors[theme] ?: ""
+        val providerPkg = when (env) {
+            "dev" -> "com.mweastwood.twelve_stars.dev"
+            "prod" -> "com.mweastwood.twelve_stars"
+            else -> error("Unsupported watchface env flavor: $env")
+        }
+        if (colors.isEmpty() && providerPkg == "com.mweastwood.twelve_stars") return@onVariants
+
         val variantCap = variant.name.replaceFirstChar { it.uppercase() }
         val genTask = tasks.register<GenerateThemedWatchFaceXmlTask>("generate${variantCap}WatchFaceXml") {
             templateXml.set(layout.projectDirectory.file("src/main/res/raw/watchface.xml"))
             autoColors.set(colors)
+            providerPackageName.set(providerPkg)
         }
         variant.sources.res?.addGeneratedSourceDirectory(
             genTask,
