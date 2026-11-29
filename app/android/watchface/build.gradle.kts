@@ -39,17 +39,25 @@ abstract class GenerateThemedWatchFaceXmlTask : DefaultTask() {
         var updated = template
         val colors = autoColors.get()
         if (colors.isNotEmpty()) {
+            val before = updated
             updated = updated.replace(
                 Regex("""(<ColorOption\s+id="liturgical_auto"[^>]*?colors=")[^"]+(")"""),
-                "$1$colors$2",
+                "$1${Regex.escapeReplacement(colors)}$2",
             )
+            check(updated != before) {
+                "Failed to rewrite liturgical_auto colors in watchface.xml"
+            }
         }
         val pkg = providerPackageName.get()
         if (pkg != "com.mweastwood.twelve_stars") {
+            val before = updated
             updated = updated.replace(
                 "primaryProvider=\"com.mweastwood.twelve_stars/",
                 "primaryProvider=\"$pkg/",
             )
+            check(updated != before && !updated.contains("primaryProvider=\"com.mweastwood.twelve_stars/")) {
+                "Failed to rewrite primaryProvider package to $pkg in watchface.xml"
+            }
         }
         File(rawDir, "watchface.xml").writeText(updated)
     }
@@ -159,13 +167,13 @@ val liturgicalAutoColors = mapOf(
 
 androidComponents {
     onVariants { variant ->
-        val env = variant.productFlavors.firstOrNull { it.first == "env" }?.second ?: "prod"
+        val env = variant.productFlavors.firstOrNull { it.first == "env" }?.second ?: return@onVariants
         val theme = variant.productFlavors.firstOrNull { it.first == "theme" }?.second ?: return@onVariants
         val colors = liturgicalAutoColors[theme] ?: ""
-        val providerPkg = if (env == "dev") {
-            "com.mweastwood.twelve_stars.dev"
-        } else {
-            "com.mweastwood.twelve_stars"
+        val providerPkg = when (env) {
+            "dev" -> "com.mweastwood.twelve_stars.dev"
+            "prod" -> "com.mweastwood.twelve_stars"
+            else -> error("Unsupported watchface env flavor: $env")
         }
         if (colors.isEmpty() && providerPkg == "com.mweastwood.twelve_stars") return@onVariants
 

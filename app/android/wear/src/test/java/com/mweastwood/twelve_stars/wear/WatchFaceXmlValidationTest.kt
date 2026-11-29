@@ -59,9 +59,12 @@ class WatchFaceXmlValidationTest {
         val slots = doc.getElementsByTagName("ComplicationSlot")
         assertEquals(3, slots.length)
 
+        val seenSlotIds = mutableSetOf<String>()
+        val seenPrimaryProviders = mutableSetOf<String>()
         for (i in 0 until slots.length) {
             val slot = slots.item(i) as Element
             val slotId = slot.getAttribute("slotId")
+            seenSlotIds.add(slotId)
             val name = slot.getAttribute("name")
             val displayName = slot.getAttribute("displayName")
             assertTrue("Slot $slotId must have non-empty internal name", name.isNotBlank())
@@ -70,6 +73,15 @@ class WatchFaceXmlValidationTest {
                 "Slot $slotId must have localized @string displayName",
                 displayName.startsWith("@string/"),
             )
+
+            val policies = directChildElements(slot).filter { it.tagName == "DefaultProviderPolicy" }
+            assertEquals("Slot $slotId must declare one DefaultProviderPolicy", 1, policies.size)
+            val primaryProvider = policies.single().getAttribute("primaryProvider")
+            assertTrue(
+                "Slot $slotId primaryProvider must use prod package prefix for template rewriting",
+                primaryProvider.startsWith("com.mweastwood.twelve_stars/"),
+            )
+            seenPrimaryProviders.add(primaryProvider)
 
             val complications = directChildElements(slot).filter { it.tagName == "Complication" }
             assertTrue("Slot $slotId must define at least one Complication", complications.isNotEmpty())
@@ -81,20 +93,38 @@ class WatchFaceXmlValidationTest {
                     conditions.size,
                 )
                 val condition = conditions.single()
-                val expressions = condition.getElementsByTagName("Expression")
-                assertEquals(1, expressions.length)
-                val exprText = expressions.item(0).textContent.trim()
+                val expressionsBlocks = directChildElements(condition).filter { it.tagName == "Expressions" }
+                assertEquals(1, expressionsBlocks.size)
+                val expressions = directChildElements(expressionsBlocks.single()).filter { it.tagName == "Expression" }
+                assertEquals(1, expressions.size)
+                val exprEl = expressions.single()
+                val exprName = exprEl.getAttribute("name")
+                assertTrue(exprName.isNotBlank())
+                val exprText = exprEl.textContent.trim()
+                assertTrue(
+                    "Expression should guard against null text",
+                    exprText.contains("[COMPLICATION.TEXT] != null"),
+                )
                 assertTrue(
                     "Expression should filter '--' locked placeholder",
                     exprText.contains("""[COMPLICATION.TEXT] != "--""""),
                 )
+                assertTrue(
+                    "Expression should filter empty text",
+                    exprText.contains("""[COMPLICATION.TEXT] != """""),
+                )
+
                 val compares = directChildElements(condition).filter { it.tagName == "Compare" }
                 assertEquals(1, compares.size)
+                val compare = compares.single()
+                assertEquals(exprName, compare.getAttribute("expression"))
+                val compareChildren = directChildElements(compare)
                 assertEquals(
-                    "WFF Compare must contain exactly one child element",
+                    "Compare should wrap complication text layers in a single Group",
                     1,
-                    directChildElements(compares.single()).size,
+                    compareChildren.size,
                 )
+                assertEquals("Group", compareChildren.single().tagName)
 
                 val defaults = directChildElements(condition).filter { it.tagName == "Default" }
                 if (slotId == "1") {
@@ -111,6 +141,15 @@ class WatchFaceXmlValidationTest {
                 }
             }
         }
+        assertEquals(setOf("1", "2", "3"), seenSlotIds)
+        assertEquals(
+            setOf(
+                "com.mweastwood.twelve_stars/com.mweastwood.twelve_stars.wear.complications.LiturgicalComplicationService",
+                "com.mweastwood.twelve_stars/com.mweastwood.twelve_stars.wear.complications.RosaryComplicationService",
+                "com.mweastwood.twelve_stars/com.mweastwood.twelve_stars.wear.complications.GospelComplicationService",
+            ),
+            seenPrimaryProviders,
+        )
 
         val groups = doc.getElementsByTagName("Group")
         assertTrue(groups.length >= 5)

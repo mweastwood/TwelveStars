@@ -87,7 +87,10 @@
             </PartImage>
         </Group>
 
-        <!-- Top Complication Slot: Today's Date & Liturgical Calendar Day together -->
+        <!-- Top Complication Slot: Today's Date & Liturgical Calendar Day together.
+             Guarding [COMPLICATION.TEXT] against null, double-dash, or empty text suppresses
+             Wear OS lock-screen redacted placeholders (with a built-in date fallback on Slot 1);
+             custom providers emitting double-dash when unlocked will also trigger this fallback. -->
         <ComplicationSlot
             slotId="1"
             name="slot_liturgical"
@@ -107,7 +110,7 @@
             <Complication type="SHORT_TEXT">
                 <Condition>
                     <Expressions>
-                        <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
+                        <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != null && [COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
                     </Expressions>
                     <Compare expression="has_data">
                         <Group name="liturgical_short_content" x="0" y="0" width="260" height="62">
@@ -141,7 +144,7 @@
             <Complication type="LONG_TEXT">
                 <Condition>
                     <Expressions>
-                        <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
+                        <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != null && [COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
                     </Expressions>
                     <Compare expression="has_data">
                         <Group name="liturgical_long_content" x="0" y="0" width="260" height="62">
@@ -194,7 +197,7 @@
             <Complication type="SHORT_TEXT">
                 <Condition>
                     <Expressions>
-                        <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
+                        <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != null && [COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
                     </Expressions>
                     <Compare expression="has_data">
                         <Group name="rosary_content" x="0" y="0" width="152" height="58">
@@ -238,7 +241,7 @@
             <Complication type="SHORT_TEXT">
                 <Condition>
                     <Expressions>
-                        <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
+                        <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != null && [COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
                     </Expressions>
                     <Compare expression="has_data">
                         <Group name="gospel_content" x="0" y="0" width="152" height="58">
