@@ -130,7 +130,13 @@ class _MassReadingCardState extends State<MassReadingCard> {
         ? requestedTranslation
         : 'CPDV';
     final activeTranslation = _loadingTranslation ?? _loadedTranslation;
+    final numberingChanged = _numberingSystem != settings.bibleNumberingSystem;
     if (activeTranslation != null && activeTranslation != translation) {
+      if (numberingChanged) {
+        setState(() {
+          _numberingSystem = settings.bibleNumberingSystem;
+        });
+      }
       final hadSelection = _selectionController.hasSelection;
       _selectionController.clear();
       if (hadSelection) {
@@ -141,7 +147,7 @@ class _MassReadingCardState extends State<MassReadingCard> {
         });
       }
       _loadVerses();
-    } else if (_numberingSystem != settings.bibleNumberingSystem) {
+    } else if (numberingChanged) {
       setState(() {
         _numberingSystem = settings.bibleNumberingSystem;
       });
@@ -516,11 +522,13 @@ class _MassReadingCardState extends State<MassReadingCard> {
       for (final v in fetchedResponse) (v.chapter, v.verseNumber): v,
     };
     final orderedResponse = <BibleVerse>[];
+    final seenResponse = <(int, int)>{};
     for (final range in responseRanges) {
       if (range.verses != null) {
         for (final vNum in range.verses!) {
-          final match = respMap[(range.chapter, vNum)];
-          if (match != null) {
+          final key = (range.chapter, vNum);
+          final match = respMap[key];
+          if (match != null && seenResponse.add(key)) {
             orderedResponse.add(match);
           }
         }
@@ -673,6 +681,20 @@ class _MassReadingCardState extends State<MassReadingCard> {
   String? _formatResponseCitation(List<BibleVerse>? verses) {
     if (verses == null || verses.isEmpty) return null;
     final first = verses.first;
+    List<({int chapter, int verse})>? modernCoordsOverride;
+    final spec = _psalmResponseSpec;
+    if (spec != null &&
+        !spec.isAlleluia &&
+        spec.verseRef != null &&
+        spec.targetBookNumber(widget.reading.bookNumber) == 21 &&
+        spec.targetChapter(widget.reading.chapter) == 56) {
+      final rawModernVerses = parseVerseRange(cleanVerseStr(spec.verseRef!));
+      if (rawModernVerses.isNotEmpty) {
+        modernCoordsOverride = [
+          for (final v in rawModernVerses) (chapter: 56, verse: v),
+        ];
+      }
+    }
     return formatPsalmResponseCitation(
       bookNumber: first.bookNumber,
       bookName: first.bookName,
@@ -680,6 +702,7 @@ class _MassReadingCardState extends State<MassReadingCard> {
         for (final v in verses) (chapter: v.chapter, verse: v.verseNumber),
       ],
       numberingSystem: _numberingSystem,
+      modernCoordsOverride: modernCoordsOverride,
     );
   }
 

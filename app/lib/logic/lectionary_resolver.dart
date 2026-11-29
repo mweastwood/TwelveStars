@@ -501,11 +501,124 @@ final RegExp _psalmPrefixRegex = RegExp(
   caseSensitive: false,
 );
 final RegExp _verseIntegerRegex = RegExp(r'\d+');
+final RegExp _singleRangeRegex = RegExp(
+  r'^(\d+)([a-zA-Z]*)\s*[-–—]\s*(\d+)([a-zA-Z]*)$',
+);
 
 /// Returns the standardized display book name for Responsorial Psalm headers
 /// and response banners (`"Psalm"` singular for Book 21, otherwise [bookName]).
 String standardizedPsalmBookName(int bookNumber, String bookName) {
   return bookNumber == 21 ? 'Psalm' : bookName;
+}
+
+String _formatNonPsalmChapterSegment({
+  required int bookNumber,
+  required int chapter,
+  required String versePart,
+  required BibleNumberingSystem numberingSystem,
+}) {
+  final trimmedVerses = versePart.trim();
+  final isWholeChapter =
+      trimmedVerses.isEmpty || trimmedVerses.toLowerCase() == 'all';
+  if (isWholeChapter) {
+    return '$chapter';
+  }
+
+  // Resolve each verse number in the lectionary citation to Vulgate and Modern
+  // coordinates so shifted canticles (e.g., Jonah 2) match their banner & rows.
+  final vulgateVerses = trimmedVerses.replaceAllMapped(_verseIntegerRegex, (m) {
+    final v = int.parse(m.group(0)!);
+    final mapped = BibleVerseResolver.mapLectionaryToVulgateRanges(
+      bookNumber: bookNumber,
+      chapter: chapter,
+      verses: [v],
+    ).first;
+    return '${mapped.verses.first}';
+  });
+  final modernVerses = trimmedVerses.replaceAllMapped(_verseIntegerRegex, (m) {
+    final v = int.parse(m.group(0)!);
+    final vul = BibleVerseResolver.mapLectionaryToVulgateRanges(
+      bookNumber: bookNumber,
+      chapter: chapter,
+      verses: [v],
+    ).first;
+    final mod = BibleVerseResolver.vulgateToMasoreticVerse(
+      bookNumber: bookNumber,
+      chapter: vul.chapter,
+      verse: vul.verses.first,
+    );
+    return '${mod.verse}';
+  });
+
+  switch (numberingSystem) {
+    case BibleNumberingSystem.vulgate:
+      return '$chapter:$vulgateVerses';
+    case BibleNumberingSystem.modern:
+      return '$chapter:$modernVerses';
+    case BibleNumberingSystem.dual:
+      if (vulgateVerses == modernVerses) {
+        return '$chapter:$vulgateVerses';
+      }
+      return '$chapter:$vulgateVerses ($modernVerses)';
+  }
+}
+
+/// Formats a single Modern Psalm segment whose verses span two Vulgate chapters
+/// (specifically Modern Psalm 116 crossing v.9/10 -> Vulgate 114/115, or
+/// Modern Psalm 147 crossing v.11/12 -> Vulgate 146/147).
+String _formatSplitPsalmSegment({
+  required int modernChapter,
+  required String trimmedVerses,
+  required BibleNumberingSystem numberingSystem,
+}) {
+  final splitThreshold = modernChapter == 116 ? 9 : 11;
+  final groupsByVulChap = <int, List<String>>{};
+
+  void addGroup(String group) {
+    final g = group.trim();
+    if (g.isEmpty) return;
+    final rangeMatch = _singleRangeRegex.firstMatch(g);
+    if (rangeMatch != null) {
+      final start = int.parse(rangeMatch.group(1)!);
+      final startSuffix = rangeMatch.group(2)!;
+      final end = int.parse(rangeMatch.group(3)!);
+      final endSuffix = rangeMatch.group(4)!;
+      if (start <= splitThreshold && end > splitThreshold) {
+        addGroup('$start$startSuffix-$splitThreshold');
+        addGroup('${splitThreshold + 1}-$end$endSuffix');
+        return;
+      }
+    }
+    int? targetVulChap;
+    final mappedGroup = g.replaceAllMapped(_verseIntegerRegex, (m) {
+      final v = int.parse(m.group(0)!);
+      final mapped = BibleVerseResolver.mapLectionaryToVulgateRanges(
+        bookNumber: 21,
+        chapter: modernChapter,
+        verses: [v],
+      ).first;
+      targetVulChap ??= mapped.chapter;
+      return '${mapped.verses.first}';
+    });
+    final chap =
+        targetVulChap ??
+        BibleVerseResolver.masoreticToVulgatePsalm(modernChapter);
+    groupsByVulChap.putIfAbsent(chap, () => []).add(mappedGroup);
+  }
+
+  for (final rawGroup in trimmedVerses.split(',')) {
+    addGroup(rawGroup);
+  }
+
+  final vulgateStr = [
+    for (final entry in groupsByVulChap.entries)
+      '${entry.key}:${entry.value.join(', ')}',
+  ].join('; ');
+
+  if (numberingSystem == BibleNumberingSystem.vulgate) {
+    return vulgateStr;
+  }
+  return '$vulgateStr ($modernChapter:$trimmedVerses)';
 }
 
 String _formatPsalmChapterSegment({
@@ -514,19 +627,23 @@ String _formatPsalmChapterSegment({
   required BibleNumberingSystem numberingSystem,
 }) {
   final trimmedVerses = versePart.trim();
-  if (numberingSystem == BibleNumberingSystem.modern) {
-    return trimmedVerses.isEmpty
-        ? '$modernChapter'
-        : '$modernChapter:$trimmedVerses';
-  }
+  final isWholeChapter =
+      trimmedVerses.isEmpty || trimmedVerses.toLowerCase() == 'all';
 
-  if (trimmedVerses.isEmpty || trimmedVerses.toLowerCase() == 'all') {
+  if (isWholeChapter) {
+    if (numberingSystem == BibleNumberingSystem.modern) {
+      return '$modernChapter';
+    }
     final vulChap = BibleVerseResolver.masoreticToVulgatePsalm(modernChapter);
     if (numberingSystem == BibleNumberingSystem.vulgate ||
         vulChap == modernChapter) {
       return '$vulChap';
     }
     return '$vulChap ($modernChapter)';
+  }
+
+  if (numberingSystem == BibleNumberingSystem.modern) {
+    return '$modernChapter:$trimmedVerses';
   }
 
   final mappedChapters = <int>{};
@@ -541,6 +658,15 @@ String _formatPsalmChapterSegment({
     return '${mapped.verses.first}';
   });
 
+  if (mappedChapters.length > 1 &&
+      (modernChapter == 116 || modernChapter == 147)) {
+    return _formatSplitPsalmSegment(
+      modernChapter: modernChapter,
+      trimmedVerses: trimmedVerses,
+      numberingSystem: numberingSystem,
+    );
+  }
+
   final vulChap = mappedChapters.length == 1
       ? mappedChapters.first
       : BibleVerseResolver.masoreticToVulgatePsalm(modernChapter);
@@ -551,20 +677,24 @@ String _formatPsalmChapterSegment({
     return '$vulChap:$vulgateVerses';
   }
 
-  // Dual mode: compact Vulgate (Modern) notation matching response banners
+  // Dual mode: 4-way compact Vulgate (Modern) notation matching response banners
   if (!chapterDiffers && !versesDiffer) {
     return '$vulChap:$vulgateVerses';
   }
-  if (chapterDiffers) {
+  if (chapterDiffers && !versesDiffer) {
     return '$vulChap ($modernChapter):$vulgateVerses';
   }
-  return '$vulChap:$vulgateVerses ($trimmedVerses)';
+  if (!chapterDiffers && versesDiffer) {
+    return '$vulChap:$vulgateVerses ($trimmedVerses)';
+  }
+  return '$vulChap:$vulgateVerses ($modernChapter:$trimmedVerses)';
 }
 
 /// Formats a Responsorial Psalm or Canticle header citation according to
 /// [numberingSystem], standardizing Psalm citations to singular `"Psalm"` and
 /// mapping Modern/Lectionary chapter and verse numbers consistently with
-/// Vulgate, Modern, or compact Dual notation (e.g., `Psalm 83 (84):3, 4, 5-6a`).
+/// Vulgate, Modern, or compact Dual notation (e.g., `Psalm 83 (84):3, 4, 5-6a`
+/// or `Psalm 115:3-4, 6-7, 8-9 (116:12-13, 15-16, 17-18)`).
 String formatLectionaryPsalmCitation({
   required int bookNumber,
   required String bookName,
@@ -573,18 +703,26 @@ String formatLectionaryPsalmCitation({
   required String citation,
   required BibleNumberingSystem numberingSystem,
 }) {
-  final trimmed = citation.trim();
+  final orIndex = citation.toLowerCase().indexOf(' or ');
+  final trimmed = (orIndex != -1 ? citation.substring(0, orIndex) : citation)
+      .trim();
+  final displayBook = standardizedPsalmBookName(bookNumber, bookName);
+
   if (bookNumber != 21) {
     final colonIdx = trimmed.indexOf(':');
     if (colonIdx != -1) {
       final beforeColon = trimmed.substring(0, colonIdx).trim();
       final chapMatch = _trailingDigitsRegex.firstMatch(beforeColon);
       if (chapMatch != null) {
-        final prefix = beforeColon.substring(0, chapMatch.start).trim();
-        if (prefix.isNotEmpty &&
-            prefix.toLowerCase() != bookName.toLowerCase()) {
-          return '$bookName ${beforeColon.substring(chapMatch.start)}${trimmed.substring(colonIdx)}';
-        }
+        final chap = int.tryParse(chapMatch.group(0)!) ?? defaultChapter;
+        final versePart = trimmed.substring(colonIdx + 1).trim();
+        final formatted = _formatNonPsalmChapterSegment(
+          bookNumber: bookNumber,
+          chapter: chap,
+          versePart: versePart,
+          numberingSystem: numberingSystem,
+        );
+        return '$displayBook $formatted';
       }
     }
     return trimmed;
@@ -593,6 +731,45 @@ String formatLectionaryPsalmCitation({
   final body = trimmed.replaceFirst(_psalmPrefixRegex, '').trim();
   if (body.isEmpty) {
     return trimmed;
+  }
+
+  // Handle dash-crossing multi-chapter citations (e.g. "Psalm 42:2-43:4")
+  final crossingMatch = _chapterCrossingRegex.firstMatch(body);
+  if (crossingMatch != null && !body.contains(';')) {
+    final left = body.substring(0, crossingMatch.start).trim();
+    final right = body.substring(crossingMatch.start + 1).trim();
+    final leftColon = left.indexOf(':');
+    final rightColon = right.indexOf(':');
+    if (leftColon != -1 && rightColon != -1) {
+      final startChap =
+          int.tryParse(left.substring(0, leftColon).trim()) ?? defaultChapter;
+      final startVerses = left.substring(leftColon + 1).trim();
+      final endChap = int.tryParse(crossingMatch.group(1)!) ?? startChap;
+      final endVerses = right.substring(rightColon + 1).trim();
+
+      if (numberingSystem == BibleNumberingSystem.modern) {
+        return '$displayBook $startChap:$startVerses-$endChap:$endVerses';
+      }
+      final leftVul = _formatPsalmChapterSegment(
+        modernChapter: startChap,
+        versePart: startVerses,
+        numberingSystem: BibleNumberingSystem.vulgate,
+      );
+      final rightVul = _formatPsalmChapterSegment(
+        modernChapter: endChap,
+        versePart: endVerses,
+        numberingSystem: BibleNumberingSystem.vulgate,
+      );
+      final vulCombined = '$leftVul-$rightVul';
+      if (numberingSystem == BibleNumberingSystem.vulgate) {
+        return '$displayBook $vulCombined';
+      }
+      final modCombined = '$startChap:$startVerses-$endChap:$endVerses';
+      if (vulCombined == modCombined) {
+        return '$displayBook $vulCombined';
+      }
+      return '$displayBook $vulCombined ($modCombined)';
+    }
   }
 
   final segments = body.split(';');
@@ -632,41 +809,63 @@ String formatLectionaryPsalmCitation({
   }
 
   if (formattedSegments.isEmpty) {
-    return 'Psalm $body';
+    return '$displayBook $body';
   }
-  return 'Psalm ${formattedSegments.join('; ')}';
+  return '$displayBook ${formattedSegments.join('; ')}';
 }
 
 /// Formats one or more resolved response verses (in canonical Vulgate
 /// coordinates) for the Responsorial Psalm `R.` banner using the same singular
 /// `"Psalm"` naming and Vulgate/Modern/Dual convention as
 /// [formatLectionaryPsalmCitation].
+///
+/// When [modernCoordsOverride] is supplied (for example when Modern Psalm 56
+/// shifts to Vulgate Psalm 55 with a non-invertible CPDV superscription
+/// offset), those exact Modern coordinates are used instead of inverting
+/// [vulgateCoords] via [BibleVerseResolver.vulgateToMasoreticVerse].
 String formatPsalmResponseCitation({
   required int bookNumber,
   required String bookName,
   required List<({int chapter, int verse})> vulgateCoords,
   required BibleNumberingSystem numberingSystem,
+  List<({int chapter, int verse})>? modernCoordsOverride,
 }) {
   if (vulgateCoords.isEmpty) return '';
 
   final displayBook = standardizedPsalmBookName(bookNumber, bookName);
-  final sorted = List<({int chapter, int verse})>.from(vulgateCoords)
-    ..sort((a, b) {
-      final chapCmp = a.chapter.compareTo(b.chapter);
-      return chapCmp != 0 ? chapCmp : a.verse.compareTo(b.verse);
-    });
 
-  // Group into contiguous runs within each Vulgate chapter
-  final runs = <List<({int chapter, int verse})>>[];
-  for (final coord in sorted) {
-    if (runs.isNotEmpty) {
-      final prev = runs.last.last;
-      if (prev.chapter == coord.chapter && coord.verse == prev.verse + 1) {
-        runs.last.add(coord);
-        continue;
+  List<({int chapter, int verse})> sortAndDedupe(
+    Iterable<({int chapter, int verse})> coords,
+  ) {
+    final sorted = coords.toList()
+      ..sort((a, b) {
+        final chapCmp = a.chapter.compareTo(b.chapter);
+        return chapCmp != 0 ? chapCmp : a.verse.compareTo(b.verse);
+      });
+    final unique = <({int chapter, int verse})>[];
+    for (final c in sorted) {
+      if (unique.isEmpty ||
+          unique.last.chapter != c.chapter ||
+          unique.last.verse != c.verse) {
+        unique.add(c);
       }
     }
-    runs.add([coord]);
+    return unique;
+  }
+
+  Map<int, List<List<({int chapter, int verse})>>> groupRunsByChapter(
+    List<({int chapter, int verse})> uniqueSorted,
+  ) {
+    final byChap = <int, List<List<({int chapter, int verse})>>>{};
+    for (final coord in uniqueSorted) {
+      final list = byChap.putIfAbsent(coord.chapter, () => []);
+      if (list.isNotEmpty && coord.verse == list.last.last.verse + 1) {
+        list.last.add(coord);
+      } else {
+        list.add([coord]);
+      }
+    }
+    return byChap;
   }
 
   String formatVerseRuns(List<List<({int chapter, int verse})>> chapterRuns) {
@@ -679,73 +878,66 @@ String formatPsalmResponseCitation({
         .join(', ');
   }
 
-  // Group runs by Vulgate chapter so same-chapter disjoint runs collapse cleanly
-  final runsByVulgateChapter = <int, List<List<({int chapter, int verse})>>>{};
-  for (final run in runs) {
-    runsByVulgateChapter.putIfAbsent(run.first.chapter, () => []).add(run);
+  String formatChapterMap(
+    Map<int, List<List<({int chapter, int verse})>>> byChap,
+  ) {
+    return [
+      for (final entry in byChap.entries)
+        '${entry.key}:${formatVerseRuns(entry.value)}',
+    ].join('; ');
   }
 
-  final segmentStrings = <String>[];
-  for (final entry in runsByVulgateChapter.entries) {
-    final vulChap = entry.key;
-    final chapterRuns = entry.value;
-    final vulVerseStr = formatVerseRuns(chapterRuns);
+  final uniqueVulgate = sortAndDedupe(vulgateCoords);
+  final runsByVulgateChapter = groupRunsByChapter(uniqueVulgate);
 
-    if (numberingSystem == BibleNumberingSystem.vulgate) {
-      segmentStrings.add('$vulChap:$vulVerseStr');
-      continue;
-    }
-
-    // Map each coordinate in this Vulgate chapter to Modern coordinates
-    final modernCoords = [
-      for (final r in chapterRuns)
-        for (final c in r)
-          BibleVerseResolver.vulgateToMasoreticVerse(
-            bookNumber: bookNumber,
-            chapter: c.chapter,
-            verse: c.verse,
-          ),
-    ];
-    final modernRunsByChapter = <int, List<List<({int chapter, int verse})>>>{};
-    for (final mc in modernCoords) {
-      final list = modernRunsByChapter.putIfAbsent(mc.chapter, () => []);
-      if (list.isNotEmpty && mc.verse == list.last.last.verse + 1) {
-        list.last.add(mc);
-      } else {
-        list.add([mc]);
-      }
-    }
-
-    final modernSegments = [
-      for (final mEntry in modernRunsByChapter.entries)
-        '${mEntry.key}:${formatVerseRuns(mEntry.value)}',
-    ];
-    final modernStr = modernSegments.join('; ');
-
-    if (numberingSystem == BibleNumberingSystem.modern) {
-      segmentStrings.add(modernStr);
-      continue;
-    }
-
-    // Dual mode
-    if (modernRunsByChapter.length == 1) {
-      final modChap = modernRunsByChapter.keys.first;
-      final modVerseStr = formatVerseRuns(modernRunsByChapter.values.first);
-      final chapterDiffers = vulChap != modChap;
-      final versesDiffer = vulVerseStr != modVerseStr;
-      if (!chapterDiffers && !versesDiffer) {
-        segmentStrings.add('$vulChap:$vulVerseStr');
-      } else if (chapterDiffers && !versesDiffer) {
-        segmentStrings.add('$vulChap ($modChap):$vulVerseStr');
-      } else if (!chapterDiffers && versesDiffer) {
-        segmentStrings.add('$vulChap:$vulVerseStr ($modVerseStr)');
-      } else {
-        segmentStrings.add('$vulChap:$vulVerseStr ($modChap:$modVerseStr)');
-      }
-    } else {
-      segmentStrings.add('$vulChap:$vulVerseStr ($modernStr)');
-    }
+  if (numberingSystem == BibleNumberingSystem.vulgate) {
+    return '$displayBook ${formatChapterMap(runsByVulgateChapter)}';
   }
 
-  return '$displayBook ${segmentStrings.join('; ')}';
+  final hasOverride =
+      modernCoordsOverride != null && modernCoordsOverride.isNotEmpty;
+  final allModernCoords = hasOverride
+      ? sortAndDedupe(modernCoordsOverride)
+      : sortAndDedupe([
+          for (final c in uniqueVulgate)
+            BibleVerseResolver.vulgateToMasoreticVerse(
+              bookNumber: bookNumber,
+              chapter: c.chapter,
+              verse: c.verse,
+            ),
+        ]);
+  final allModernByChapter = groupRunsByChapter(allModernCoords);
+
+  if (numberingSystem == BibleNumberingSystem.modern) {
+    return '$displayBook ${formatChapterMap(allModernByChapter)}';
+  }
+
+  // Dual mode: if both Vulgate and Modern reside in a single chapter each,
+  // use the 4-way compact notation; otherwise show full Vulgate (Modern).
+  if (runsByVulgateChapter.length == 1 && allModernByChapter.length == 1) {
+    final vulChap = runsByVulgateChapter.keys.first;
+    final vulVerseStr = formatVerseRuns(runsByVulgateChapter.values.first);
+    final modChap = allModernByChapter.keys.first;
+    final modVerseStr = formatVerseRuns(allModernByChapter.values.first);
+
+    final chapterDiffers = vulChap != modChap;
+    final versesDiffer = vulVerseStr != modVerseStr;
+    if (!chapterDiffers && !versesDiffer) {
+      return '$displayBook $vulChap:$vulVerseStr';
+    }
+    if (chapterDiffers && !versesDiffer) {
+      return '$displayBook $vulChap ($modChap):$vulVerseStr';
+    }
+    if (!chapterDiffers && versesDiffer) {
+      return '$displayBook $vulChap:$vulVerseStr ($modVerseStr)';
+    }
+    return '$displayBook $vulChap:$vulVerseStr ($modChap:$modVerseStr)';
+  }
+
+  final vulStr = formatChapterMap(runsByVulgateChapter);
+  final modStr = formatChapterMap(allModernByChapter);
+  if (vulStr == modStr) {
+    return '$displayBook $vulStr';
+  }
+  return '$displayBook $vulStr ($modStr)';
 }

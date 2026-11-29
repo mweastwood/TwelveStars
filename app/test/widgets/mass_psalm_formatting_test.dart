@@ -775,7 +775,7 @@ void main() {
             ),
           );
 
-      // Disjoint response ref ("2, 8") should render "Psalms 95:2, 8" (not "95:2-8")
+      // Disjoint response ref ("2, 8") should render "Psalm 95:2, 8" (not "95:2-8")
       PsalmResponseService.setEntriesForTesting({
         'psalm_95_disjoint_test': const PsalmResponseSpec(verseRef: '2, 8'),
         'psalm_95_single_test': const PsalmResponseSpec(verseRef: '8'),
@@ -935,6 +935,119 @@ void main() {
           .dy;
       final v3Top = tester.getTopLeft(find.byType(BibleVerseRow).at(2)).dy;
       expect(v3Top - v2Bottom, greaterThan(v2Top - v1Bottom));
+    },
+  );
+
+  testWidgets(
+    'Psalm 56 header and banner stay aligned across Modern/Vulgate/Dual and simultaneous translation+numbering updates',
+    (WidgetTester tester) async {
+      // Modern Psalm 56:13-14 maps to Vulgate Psalm 55:12-13
+      await testDb
+          .into(testDb.bibleVerses)
+          .insert(
+            const BibleVerse(
+              id: 812,
+              bookNumber: 21,
+              bookName: 'Psalms',
+              chapter: 55,
+              verseNumber: 12,
+              verseText: 'In me, O God, are vows to you.',
+              translationCode: 'CPDV',
+            ),
+          );
+      await testDb
+          .into(testDb.bibleVerses)
+          .insert(
+            const BibleVerse(
+              id: 813,
+              bookNumber: 21,
+              bookName: 'Psalms',
+              chapter: 55,
+              verseNumber: 13,
+              verseText:
+                  'For you have rescued my soul from death, that I may please God in the light of the living.',
+              translationCode: 'CPDV',
+            ),
+          );
+      await testDb
+          .into(testDb.bibleVerses)
+          .insert(
+            const BibleVerse(
+              id: 822,
+              bookNumber: 21,
+              bookName: 'Psalms',
+              chapter: 55,
+              verseNumber: 12,
+              verseText: 'In me, O God, are vows to thee.',
+              translationCode: 'DRC',
+            ),
+          );
+      await testDb
+          .into(testDb.bibleVerses)
+          .insert(
+            const BibleVerse(
+              id: 823,
+              bookNumber: 21,
+              bookName: 'Psalms',
+              chapter: 55,
+              verseNumber: 13,
+              verseText:
+                  'For thou hast delivered my soul from death: that I may please before God in the light of the living.',
+              translationCode: 'DRC',
+            ),
+          );
+
+      PsalmResponseService.setEntriesForTesting({
+        'season_ordinary_time_24_saturday_2': const PsalmResponseSpec(
+          verseRef: '14',
+        ),
+      });
+
+      const reading = LectionaryReading(
+        id: 21,
+        readingKey: 'season_ordinary_time_24_saturday_2',
+        readingType: 'psalm',
+        bookNumber: 21,
+        bookName: 'Psalms',
+        chapter: 56,
+        verseRange: '13-14',
+        citation: 'Psalm 56:13-14',
+      );
+
+      await tester.pumpWidget(
+        buildTestableWidget(
+          child: const Scaffold(
+            body: SingleChildScrollView(
+              child: MassReadingCard(reading: reading),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Modern: header Psalm 56:13-14, banner Psalm 56:14 (NOT 56:13!)
+      expect(find.text('Psalm 56:13-14'), findsOneWidget);
+      expect(find.text('Psalm 56:14'), findsOneWidget);
+
+      // Simultaneous translation + numbering system mutation (CPDV/Modern -> DRC/Dual)
+      await UserSettingsController.instance.mutate((s) {
+        s.primaryBibleTranslation = 'DRC';
+        s.bibleNumberingSystem = BibleNumberingSystem.dual;
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Psalm 55:12-13 (56:13-14)'), findsOneWidget);
+      expect(find.text('Psalm 55:13 (56:14)'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MassPsalmResponseBanner),
+          matching: find.textContaining(
+            'For thou hast delivered my soul from death',
+            findRichText: true,
+          ),
+        ),
+        findsOneWidget,
+      );
     },
   );
 
