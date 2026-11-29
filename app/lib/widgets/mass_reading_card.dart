@@ -106,6 +106,10 @@ class _MassReadingCardState extends State<MassReadingCard> {
   @override
   void initState() {
     super.initState();
+    if (UserSettingsController.instance.isInitialized) {
+      _numberingSystem =
+          UserSettingsController.instance.value.bibleNumberingSystem;
+    }
     UserSettingsController.instance.addListener(_onSettingsChanged);
     _loadVerses();
   }
@@ -126,7 +130,13 @@ class _MassReadingCardState extends State<MassReadingCard> {
         ? requestedTranslation
         : 'CPDV';
     final activeTranslation = _loadingTranslation ?? _loadedTranslation;
+    final numberingChanged = _numberingSystem != settings.bibleNumberingSystem;
     if (activeTranslation != null && activeTranslation != translation) {
+      if (numberingChanged) {
+        setState(() {
+          _numberingSystem = settings.bibleNumberingSystem;
+        });
+      }
       final hadSelection = _selectionController.hasSelection;
       _selectionController.clear();
       if (hadSelection) {
@@ -137,7 +147,7 @@ class _MassReadingCardState extends State<MassReadingCard> {
         });
       }
       _loadVerses();
-    } else if (_numberingSystem != settings.bibleNumberingSystem) {
+    } else if (numberingChanged) {
       setState(() {
         _numberingSystem = settings.bibleNumberingSystem;
       });
@@ -512,11 +522,13 @@ class _MassReadingCardState extends State<MassReadingCard> {
       for (final v in fetchedResponse) (v.chapter, v.verseNumber): v,
     };
     final orderedResponse = <BibleVerse>[];
+    final seenResponse = <(int, int)>{};
     for (final range in responseRanges) {
       if (range.verses != null) {
         for (final vNum in range.verses!) {
-          final match = respMap[(range.chapter, vNum)];
-          if (match != null) {
+          final key = (range.chapter, vNum);
+          final match = respMap[key];
+          if (match != null && seenResponse.add(key)) {
             orderedResponse.add(match);
           }
         }
@@ -668,26 +680,44 @@ class _MassReadingCardState extends State<MassReadingCard> {
 
   String? _formatResponseCitation(List<BibleVerse>? verses) {
     if (verses == null || verses.isEmpty) return null;
-    final sorted = List<BibleVerse>.from(verses)
-      ..sort((a, b) {
-        final chapCmp = a.chapter.compareTo(b.chapter);
-        return chapCmp != 0 ? chapCmp : a.verseNumber.compareTo(b.verseNumber);
-      });
-    final runs = _splitContiguousRuns(sorted);
-    if (runs.length == 1) {
-      final run = runs.first;
-      return BibleReaderAdapter.formatPassageCitation(
-        bookNumber: run.first.bookNumber,
-        bookName: run.first.bookName,
-        startChapter: run.first.chapter,
-        startVerse: run.first.verseNumber,
-        endChapter: run.last.chapter,
-        endVerse: run.last.verseNumber,
-        numberingSystem: _numberingSystem,
-        crossChapterSeparator: ' - ',
-      );
+    final first = verses.first;
+    List<({int chapter, int verse})>? modernCoordsOverride;
+    final spec = _psalmResponseSpec;
+    if (spec != null &&
+        !spec.isAlleluia &&
+        spec.verseRef != null &&
+        spec.targetBookNumber(widget.reading.bookNumber) == 21 &&
+        spec.targetChapter(widget.reading.chapter) == 56) {
+      final rawModernVerses = parseVerseRange(cleanVerseStr(spec.verseRef!));
+      if (rawModernVerses.isNotEmpty) {
+        modernCoordsOverride = [
+          for (final v in rawModernVerses) (chapter: 56, verse: v),
+        ];
+      }
     }
-    return _formatContiguousRunsCitation(runs);
+    return formatPsalmResponseCitation(
+      bookNumber: first.bookNumber,
+      bookName: first.bookName,
+      vulgateCoords: [
+        for (final v in verses) (chapter: v.chapter, verse: v.verseNumber),
+      ],
+      numberingSystem: _numberingSystem,
+      modernCoordsOverride: modernCoordsOverride,
+    );
+  }
+
+  String get _displayHeaderCitation {
+    if (!_isPsalm) {
+      return widget.reading.citation;
+    }
+    return formatLectionaryPsalmCitation(
+      bookNumber: widget.reading.bookNumber,
+      bookName: widget.reading.bookName,
+      defaultChapter: widget.reading.chapter,
+      defaultVerseRange: widget.reading.verseRange,
+      citation: widget.reading.citation,
+      numberingSystem: _numberingSystem,
+    );
   }
 
   MassReadingSelection? _createSelectionData() {
@@ -879,7 +909,7 @@ class _MassReadingCardState extends State<MassReadingCard> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        widget.reading.citation,
+                        _displayHeaderCitation,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontStyle: FontStyle.italic,
