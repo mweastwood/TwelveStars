@@ -18,11 +18,27 @@ import com.mweastwood.twelve_stars.wear.data.GospelRepository
 import com.mweastwood.twelve_stars.wear.data.LiturgicalRepository
 import java.time.LocalDate
 
+internal object GospelComplicationFormatter {
+    private val chapterVersePrefixRegex = Regex("""^([1-3]?\s*[A-Za-z]+\.?\s+\d+:\d+)""")
+    private const val MAX_SUBDIAL_CHARS = 9
+
+    /**
+     * Keeps short citations like "Mt 5:1-12" or "Lk 1:1-4" intact while trimming verbose
+     * multi-verse ranges (e.g. "Mk 7:1-8, 14-15, 21-23" -> "Mk 7:1") so the 3 o'clock
+     * circular subdial never truncates.
+     */
+    fun formatWatchShortCitation(raw: String?): String {
+        val cleaned = raw?.trim()?.takeIf { it.isNotBlank() } ?: return "Read"
+        if (cleaned.length <= MAX_SUBDIAL_CHARS) return cleaned
+        return chapterVersePrefixRegex.find(cleaned)?.groupValues?.get(1)?.trim() ?: cleaned
+    }
+}
+
 class GospelComplicationService : SuspendingComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData? {
         return buildComplicationData(
             type = type,
-            shortCitation = "Mt 5:1-12",
+            shortCitation = GospelComplicationFormatter.formatWatchShortCitation("Mt 5:1-12"),
             fullCitation = "Matthew 5:1-12a",
             tapAction = null,
         )
@@ -42,7 +58,7 @@ class GospelComplicationService : SuspendingComplicationDataSourceService() {
             }
         }.getOrNull()
 
-        val shortCitation = reading?.shortCitation?.takeIf { it.isNotBlank() } ?: "Read"
+        val shortCitation = GospelComplicationFormatter.formatWatchShortCitation(reading?.shortCitation)
         val fullCitation = reading?.citation?.takeIf { it.isNotBlank() } ?: "Today's Gospel"
 
         return buildComplicationData(

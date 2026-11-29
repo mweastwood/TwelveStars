@@ -50,11 +50,67 @@ class WatchFaceXmlValidationTest {
         assertEquals("450", root.getAttribute("height"))
         assertEquals("CIRCLE", root.getAttribute("clipShape"))
 
+        val colorConfigs = doc.getElementsByTagName("ColorConfiguration")
+        assertEquals(1, colorConfigs.length)
+        val colorConfig = colorConfigs.item(0) as Element
+        assertEquals("liturgicalTheme", colorConfig.getAttribute("id"))
+        assertEquals("liturgical_auto", colorConfig.getAttribute("defaultValue"))
+
         val colorOptions = doc.getElementsByTagName("ColorOption")
         assertEquals(6, colorOptions.length)
+        val seenColorIds = mutableSetOf<String>()
+        for (i in 0 until colorOptions.length) {
+            val opt = colorOptions.item(i) as Element
+            val id = opt.getAttribute("id")
+            seenColorIds.add(id)
+            val colors = opt.getAttribute("colors").trim().split(Regex("\\s+"))
+            assertEquals("ColorOption $id must specify 4 palette colors", 4, colors.size)
+            assertTrue(
+                "ColorOption $id colors must be 8-digit ARGB hex",
+                colors.all { it.matches(Regex("#[0-9A-Fa-f]{8}")) },
+            )
+        }
+        assertFalse("Marian blue is not a liturgical color and must not be present", "marian_blue" in seenColorIds)
+        assertEquals(
+            setOf(
+                "liturgical_auto",
+                "liturgical_green",
+                "liturgical_purple",
+                "liturgical_red",
+                "liturgical_gold",
+                "liturgical_rose",
+            ),
+            seenColorIds,
+        )
 
-        val partImages = doc.getElementsByTagName("PartImage")
-        assertTrue(partImages.length >= 12)
+        val images = doc.getElementsByTagName("Image")
+        val imageResources = (0 until images.length).map { (images.item(it) as Element).getAttribute("resource") }
+        assertTrue("Dial track with 12 stars must be referenced", "dial_track" in imageResources)
+        assertEquals(
+            "All 3 circular subdials (9, 3, and 6 o'clock) must share the identical subdial_ring border",
+            3,
+            imageResources.count { it == "subdial_ring" },
+        )
+        for (phase in 0..7) {
+            assertTrue(
+                "Moon phase asset moon_phase_$phase must be wired",
+                "moon_phase_$phase" in imageResources,
+            )
+        }
+
+        val moonExpressions = (0 until doc.getElementsByTagName("Expression").length)
+            .map { (doc.getElementsByTagName("Expression").item(it) as Element).textContent.trim() }
+            .filter { it.contains("[MOON_PHASE_TYPE]") }
+        assertEquals(
+            "Moon phase condition should branch on [MOON_PHASE_TYPE] 0..6 with phase 7 as Default",
+            7,
+            moonExpressions.size,
+        )
+
+        val fontFamilies = (0 until doc.getElementsByTagName("Font").length)
+            .map { (doc.getElementsByTagName("Font").item(it) as Element).getAttribute("family") }
+            .toSet()
+        assertTrue("Primary watch face values must use bundled classic_serif font", "classic_serif" in fontFamilies)
 
         val slots = doc.getElementsByTagName("ComplicationSlot")
         assertEquals(3, slots.length)
@@ -73,6 +129,11 @@ class WatchFaceXmlValidationTest {
                 "Slot $slotId must have localized @string displayName",
                 displayName.startsWith("@string/"),
             )
+
+            if (slotId == "2" || slotId == "3") {
+                val ovals = directChildElements(slot).filter { it.tagName == "BoundingOval" }
+                assertEquals("Circular subdial slot $slotId must use BoundingOval", 1, ovals.size)
+            }
 
             val policies = directChildElements(slot).filter { it.tagName == "DefaultProviderPolicy" }
             assertEquals("Slot $slotId must declare one DefaultProviderPolicy", 1, policies.size)
@@ -137,7 +198,7 @@ class WatchFaceXmlValidationTest {
                     }
                     assertEquals(listOf("[DAY_OF_WEEK_S]", "[MONTH_S]", "[DAY]"), paramExprs)
                 } else {
-                    assertEquals("Bottom slot $slotId should stay hidden when locked", 0, defaults.size)
+                    assertEquals("Subdial slot $slotId should stay hidden when locked", 0, defaults.size)
                 }
             }
         }
@@ -152,7 +213,7 @@ class WatchFaceXmlValidationTest {
         )
 
         val groups = doc.getElementsByTagName("Group")
-        assertTrue(groups.length >= 5)
+        assertTrue(groups.length >= 7)
         for (i in 0 until groups.length) {
             val group = groups.item(i) as Element
             assertTrue(

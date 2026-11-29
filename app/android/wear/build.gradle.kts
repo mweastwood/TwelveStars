@@ -39,6 +39,10 @@ abstract class PrepareDefaultWatchFaceTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val whiteWatchFaceApk: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val roseWatchFaceApk: RegularFileProperty
+
     @get:Classpath
     abstract val validatorClasspath: ConfigurableFileCollection
 
@@ -101,6 +105,7 @@ abstract class PrepareDefaultWatchFaceTask : DefaultTask() {
         val purpleToken = validateAndCopy(purpleWatchFaceApk.get().asFile, "watchface_purple.apk")
         val redToken = validateAndCopy(redWatchFaceApk.get().asFile, "watchface_red.apk")
         val whiteToken = validateAndCopy(whiteWatchFaceApk.get().asFile, "watchface_white.apk")
+        val roseToken = validateAndCopy(roseWatchFaceApk.get().asFile, "watchface_rose.apk")
 
         // Also provide default_watchface.apk for Wear OS 6+ automatic default watch face install.
         greenWatchFaceApk.get().asFile.copyTo(File(assetsDir, "default_watchface.apk"), overwrite = true)
@@ -115,6 +120,7 @@ abstract class PrepareDefaultWatchFaceTask : DefaultTask() {
     <string name="wf_token_purple" translatable="false">$purpleToken</string>
     <string name="wf_token_red" translatable="false">$redToken</string>
     <string name="wf_token_white" translatable="false">$whiteToken</string>
+    <string name="wf_token_rose" translatable="false">$roseToken</string>
 </resources>
 """,
         )
@@ -246,11 +252,13 @@ androidComponents {
                 ":watchface:assemble${envCap}PurpleRelease",
                 ":watchface:assemble${envCap}RedRelease",
                 ":watchface:assemble${envCap}WhiteRelease",
+                ":watchface:assemble${envCap}RoseRelease",
             )
             greenWatchFaceApk.set(themedApk("green"))
             purpleWatchFaceApk.set(themedApk("purple"))
             redWatchFaceApk.set(themedApk("red"))
             whiteWatchFaceApk.set(themedApk("white"))
+            roseWatchFaceApk.set(themedApk("rose"))
             validatorClasspath.from(watchFaceValidator)
             callerPackageName.set(variant.applicationId)
         }

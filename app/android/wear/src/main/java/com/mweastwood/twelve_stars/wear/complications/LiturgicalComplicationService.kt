@@ -24,6 +24,36 @@ import java.util.Locale
 internal object LiturgicalComplicationFormatter {
     private val shortDateFormatter = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
 
+    private val shortFeastNames = mapOf(
+        "All Saints" to "All Saints",
+        "Ash Wednesday" to "Ash Wednesday",
+        "Easter Sunday of the Resurrection of the Lord" to "Easter Sunday",
+        "Good Friday (Celebration of the Passion of the Lord)" to "Good Friday",
+        "Holy Saturday (Easter Vigil)" to "Holy Saturday",
+        "Holy Thursday (Evening Mass of the Lord's Supper)" to "Holy Thursday",
+        "Mary, the Holy Mother of God" to "Holy Mother of God",
+        "Nativity of St. John the Baptist" to "St. John Baptist",
+        "Our Lord Jesus Christ, King of the Universe" to "Christ the King",
+        "Palm Sunday of the Passion of the Lord" to "Palm Sunday",
+        "Pentecost Sunday" to "Pentecost",
+        "St. Joseph, Spouse of the Blessed Virgin Mary" to "St. Joseph",
+        "Sts. Peter and Paul, Apostles" to "Sts. Peter & Paul",
+        "The Annunciation of the Lord" to "Annunciation",
+        "The Assumption of the Blessed Virgin Mary" to "Assumption",
+        "The Baptism of the Lord" to "Baptism of Christ",
+        "The Epiphany of the Lord" to "Epiphany",
+        "The Holy Family of Jesus, Mary and Joseph" to "Holy Family",
+        "The Immaculate Conception of the Blessed Virgin Mary" to "Immac. Conception",
+        "The Most Holy Body and Blood of Christ (Corpus Christi)" to "Corpus Christi",
+        "The Most Holy Trinity" to "Holy Trinity",
+        "The Most Sacred Heart of Jesus" to "Sacred Heart",
+        "The Nativity of the Lord (Christmas)" to "Christmas",
+        "The Nativity of the Lord" to "Christmas",
+    )
+
+    private val seasonSundayRegex = Regex("""^(\d+(?:st|nd|rd|th))\s+Sunday\s+of\s+(Advent|Lent|Easter)\b.*$""")
+    private val ordinarySundayRegex = Regex("""^(\d+(?:st|nd|rd|th))\s+Sunday\s+in\s+Ordinary Time\b.*$""")
+
     fun formatDateTitle(date: LocalDate): String {
         return date.format(shortDateFormatter)
     }
@@ -34,6 +64,51 @@ internal object LiturgicalComplicationFormatter {
 
     fun formatDayText(dayInfo: LiturgicalDayInfo?): String {
         return dayInfo?.displayTitle?.takeIf { it.isNotBlank() } ?: "Daily Prayer"
+    }
+
+    /**
+     * Concise liturgical label sized for the watch face top serif line (~18 chars max)
+     * so feasts, Sundays, and ordinary ferias never awkwardly truncate on the dial.
+     */
+    fun formatWatchDayText(dayInfo: LiturgicalDayInfo?): String {
+        if (dayInfo == null) return "Daily Prayer"
+
+        val feast = dayInfo.feastName?.trim()?.takeIf { it.isNotBlank() }
+        if (feast != null) {
+            shortFeastNames[feast]?.let { return it }
+            val stripped = feast.substringBefore(" (").trim()
+            return if (stripped.length > 18 && stripped.startsWith("The ")) {
+                stripped.removePrefix("The ").trim()
+            } else {
+                stripped
+            }
+        }
+
+        val week = dayInfo.weekName.trim()
+        return when {
+            week.contains("Gaudete Sunday", ignoreCase = true) -> "Gaudete Sunday"
+            week.contains("Laetare Sunday", ignoreCase = true) -> "Laetare Sunday"
+            week.contains("Divine Mercy Sunday", ignoreCase = true) -> "Divine Mercy Sun."
+            seasonSundayRegex.matches(week) -> {
+                val match = seasonSundayRegex.matchEntire(week)!!
+                "${match.groupValues[1]} Sun. ${match.groupValues[2]}"
+            }
+            ordinarySundayRegex.matches(week) -> {
+                val match = ordinarySundayRegex.matchEntire(week)!!
+                "${match.groupValues[1]} Sun. Ord."
+            }
+            week.endsWith("of Holy Week", ignoreCase = true) -> "Holy Week"
+            week.endsWith("in the Octave of Easter", ignoreCase = true) -> "Easter Octave"
+            else -> {
+                val season = dayInfo.seasonName.trim()
+                when {
+                    season.equals("Sacred Paschal Triduum", ignoreCase = true) -> "Paschal Triduum"
+                    season.isNotBlank() -> season
+                    week.isNotBlank() -> week
+                    else -> "Daily Prayer"
+                }
+            }
+        }
     }
 
     fun formatRosaryMystery(dayInfo: LiturgicalDayInfo?, date: LocalDate): String {
@@ -53,7 +128,8 @@ class LiturgicalComplicationService : SuspendingComplicationDataSourceService() 
         return buildComplicationData(
             type = type,
             title = "Sun, Nov 29",
-            text = "1st Sunday of Advent",
+            shortText = "1st Sun. Advent",
+            longText = "1st Sunday of Advent",
             tapAction = null,
         )
     }
@@ -69,7 +145,8 @@ class LiturgicalComplicationService : SuspendingComplicationDataSourceService() 
         return buildComplicationData(
             type = request.complicationType,
             title = LiturgicalComplicationFormatter.formatDateTitle(today),
-            text = LiturgicalComplicationFormatter.formatDayText(dayInfo),
+            shortText = LiturgicalComplicationFormatter.formatWatchDayText(dayInfo),
+            longText = LiturgicalComplicationFormatter.formatDayText(dayInfo),
             tapAction = createLaunchPendingIntent(this),
         )
     }
@@ -77,7 +154,8 @@ class LiturgicalComplicationService : SuspendingComplicationDataSourceService() 
     private fun buildComplicationData(
         type: ComplicationType,
         title: String,
-        text: String,
+        shortText: String,
+        longText: String,
         tapAction: PendingIntent?,
     ): ComplicationData? {
         val icon = MonochromaticImage.Builder(
@@ -86,8 +164,8 @@ class LiturgicalComplicationService : SuspendingComplicationDataSourceService() 
 
         return when (type) {
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(
-                text = PlainComplicationText.Builder(text).build(),
-                contentDescription = PlainComplicationText.Builder("$title: $text").build(),
+                text = PlainComplicationText.Builder(shortText).build(),
+                contentDescription = PlainComplicationText.Builder("$title: $longText").build(),
             )
                 .setTitle(PlainComplicationText.Builder(title).build())
                 .setMonochromaticImage(icon)
@@ -95,8 +173,8 @@ class LiturgicalComplicationService : SuspendingComplicationDataSourceService() 
                 .build()
 
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(
-                text = PlainComplicationText.Builder(text).build(),
-                contentDescription = PlainComplicationText.Builder("$title: $text").build(),
+                text = PlainComplicationText.Builder(longText).build(),
+                contentDescription = PlainComplicationText.Builder("$title: $longText").build(),
             )
                 .setTitle(PlainComplicationText.Builder(title).build())
                 .setMonochromaticImage(icon)

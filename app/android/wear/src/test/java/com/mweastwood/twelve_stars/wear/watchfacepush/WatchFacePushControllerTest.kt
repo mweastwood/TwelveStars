@@ -185,7 +185,7 @@ class WatchFacePushControllerTest {
     fun themeKeyAndAssetName_mapAllLiturgicalColors() {
         assertEquals("watchface_green.apk", WatchFacePushController.assetNameForColor(LiturgicalColor.GREEN))
         assertEquals("watchface_purple.apk", WatchFacePushController.assetNameForColor(LiturgicalColor.PURPLE))
-        assertEquals("watchface_purple.apk", WatchFacePushController.assetNameForColor(LiturgicalColor.ROSE))
+        assertEquals("watchface_rose.apk", WatchFacePushController.assetNameForColor(LiturgicalColor.ROSE))
         assertEquals("watchface_red.apk", WatchFacePushController.assetNameForColor(LiturgicalColor.RED))
         assertEquals("watchface_white.apk", WatchFacePushController.assetNameForColor(LiturgicalColor.WHITE))
     }
