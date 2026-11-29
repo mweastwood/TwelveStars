@@ -304,7 +304,7 @@ class MainActivity : ComponentActivity() {
         private const val STATE_SHOW_ROSARY = "state_show_rosary"
         private const val STATE_SHOW_GOSPEL = "state_show_gospel"
         private const val PREFS_WATCHFACE = "twelve_stars_watchface_push"
-        private const val KEY_LAST_THEME = "last_pushed_liturgical_theme"
+        private const val KEY_LAST_THEME = "last_pushed_liturgical_theme_v2"
         private const val LABEL_SET_WATCH_FACE = "Set Watch Face"
         private const val LABEL_SETTING_WATCH_FACE = "Setting..."
         private const val LABEL_WATCH_FACE_ACTIVE = "Watch Face Active"

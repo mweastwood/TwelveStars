@@ -7,87 +7,142 @@
     <Metadata key="STEP_COUNT" value="false" />
 
     <UserConfigurations>
+        <!-- Four-color liturgical palettes: [0] liturgical accent, [1] brushed gold,
+             [2] warm ivory text, [3] subtle active-only subdial enamel tint.
+             ID renamed from themeColor to liturgicalTheme so watches reset cleanly
+             from any previously persisted selection to liturgical_auto. -->
         <ColorConfiguration
-            id="themeColor"
+            id="liturgicalTheme"
             displayName="@string/watchface_color_label"
             defaultValue="liturgical_auto">
             <ColorOption
                 id="liturgical_auto"
                 displayName="@string/color_liturgical_auto"
-                colors="#FF43A047 #FFD4AF37 #FFE8F5E9" />
-            <ColorOption
-                id="marian_blue"
-                displayName="@string/color_marian_blue"
-                colors="#FF42A5F5 #FFD4AF37 #FFE2E8F0" />
+                colors="#FF2EB872 #FFD8B458 #FFF6F0E0 #FF092416" />
             <ColorOption
                 id="liturgical_green"
                 displayName="@string/color_liturgical_green"
-                colors="#FF43A047 #FFD4AF37 #FFE8F5E9" />
+                colors="#FF2EB872 #FFD8B458 #FFF6F0E0 #FF092416" />
             <ColorOption
                 id="liturgical_purple"
                 displayName="@string/color_liturgical_purple"
-                colors="#FFAB47BC #FFD4AF37 #FFF3E5F5" />
+                colors="#FFA96CF0 #FFD8B458 #FFF6F0E0 #FF1D0D2E" />
             <ColorOption
                 id="liturgical_red"
                 displayName="@string/color_liturgical_red"
-                colors="#FFE53935 #FFD4AF37 #FFFFEBEE" />
+                colors="#FFD93848 #FFD8B458 #FFF6F0E0 #FF290A10" />
             <ColorOption
                 id="liturgical_gold"
                 displayName="@string/color_liturgical_gold"
-                colors="#FFFFD54F #FFFFE082 #FFFFF8E1" />
+                colors="#FFF0C860 #FFD8B458 #FFFFFBF0 #FF261E0B" />
+            <ColorOption
+                id="liturgical_rose"
+                displayName="@string/color_liturgical_rose"
+                colors="#FFE07898 #FFD8B458 #FFF6F0E0 #FF2B101A" />
         </ColorConfiguration>
     </UserConfigurations>
 
     <Scene backgroundColor="#FF000000">
-        <!-- Subtle liturgical color accent ring flush with the dial edge (hidden in ambient) -->
-        <PartDraw x="2" y="2" width="446" height="446">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Ellipse x="0" y="0" width="446" height="446">
-                <Stroke color="[CONFIGURATION.themeColor.0]" thickness="4" />
-            </Ellipse>
-        </PartDraw>
+        <!-- Classic Calatrava 60-tick brushed-gold chapter ring and 12 faceted gold stars -->
+        <PartImage x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="185" />
+            <Image resource="dial_track" />
+        </PartImage>
 
-        <!-- Twelve Stars Marian Crown around the outer rim (radius 206px) -->
-        <Group name="marian_crown" x="0" y="0" width="450" height="450">
-            <PartImage x="215" y="9" width="20" height="20" pivotX="0.5" pivotY="0.5" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
+        <!-- Active-only subtle liturgical enamel fills inside 9 and 3 o'clock subdials
+             (hidden in ambient mode so the dial stays true OLED black) -->
+        <Group name="subdial_enamels" x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <PartDraw x="66" y="170" width="116" height="116">
+                <Ellipse x="0" y="0" width="116" height="116">
+                    <Fill color="[CONFIGURATION.liturgicalTheme.3]" />
+                </Ellipse>
+            </PartDraw>
+            <PartImage x="66" y="170" width="116" height="116">
+                <Image resource="subdial_enamel_sheen" />
             </PartImage>
-            <PartImage x="318" y="37" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="30" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="393" y="112" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="60" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="421" y="215" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="90" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="393" y="318" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="120" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="318" y="393" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="150" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="215" y="421" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="180" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="112" y="393" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="210" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="37" y="318" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="240" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="9" y="215" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="270" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="37" y="112" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="300" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
-            </PartImage>
-            <PartImage x="112" y="37" width="20" height="20" pivotX="0.5" pivotY="0.5" angle="330" tintColor="[CONFIGURATION.themeColor.1]">
-                <Image resource="ic_star_crown" />
+            <PartDraw x="268" y="170" width="116" height="116">
+                <Ellipse x="0" y="0" width="116" height="116">
+                    <Fill color="[CONFIGURATION.liturgicalTheme.3]" />
+                </Ellipse>
+            </PartDraw>
+            <PartImage x="268" y="170" width="116" height="116">
+                <Image resource="subdial_enamel_sheen" />
             </PartImage>
         </Group>
 
-        <!-- Top Complication Slot: Today's Date & Liturgical Calendar Day together.
+        <!-- 6 o'clock Revelation 12 Moon Phase subdial ("the moon under her feet") -->
+        <Group name="moon_phase_subdial" x="164" y="265" width="122" height="122">
+            <Variant mode="AMBIENT" target="alpha" value="185" />
+            <Condition>
+                <Expressions>
+                    <Expression name="is_phase_0"><![CDATA[[MOON_PHASE_TYPE] == 0]]></Expression>
+                    <Expression name="is_phase_1"><![CDATA[[MOON_PHASE_TYPE] == 1]]></Expression>
+                    <Expression name="is_phase_2"><![CDATA[[MOON_PHASE_TYPE] == 2]]></Expression>
+                    <Expression name="is_phase_3"><![CDATA[[MOON_PHASE_TYPE] == 3]]></Expression>
+                    <Expression name="is_phase_4"><![CDATA[[MOON_PHASE_TYPE] == 4]]></Expression>
+                    <Expression name="is_phase_5"><![CDATA[[MOON_PHASE_TYPE] == 5]]></Expression>
+                    <Expression name="is_phase_6"><![CDATA[[MOON_PHASE_TYPE] == 6]]></Expression>
+                </Expressions>
+                <Compare expression="is_phase_0">
+                    <PartImage x="3" y="3" width="116" height="116">
+                        <Image resource="moon_phase_0" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_phase_1">
+                    <PartImage x="3" y="3" width="116" height="116">
+                        <Image resource="moon_phase_1" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_phase_2">
+                    <PartImage x="3" y="3" width="116" height="116">
+                        <Image resource="moon_phase_2" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_phase_3">
+                    <PartImage x="3" y="3" width="116" height="116">
+                        <Image resource="moon_phase_3" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_phase_4">
+                    <PartImage x="3" y="3" width="116" height="116">
+                        <Image resource="moon_phase_4" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_phase_5">
+                    <PartImage x="3" y="3" width="116" height="116">
+                        <Image resource="moon_phase_5" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_phase_6">
+                    <PartImage x="3" y="3" width="116" height="116">
+                        <Image resource="moon_phase_6" />
+                    </PartImage>
+                </Compare>
+                <Default>
+                    <PartImage x="3" y="3" width="116" height="116">
+                        <Image resource="moon_phase_7" />
+                    </PartImage>
+                </Default>
+            </Condition>
+            <PartImage x="0" y="0" width="122" height="122">
+                <Image resource="subdial_ring" />
+            </PartImage>
+        </Group>
+
+        <!-- Unified thin brushed-gold hairline borders on 9 and 3 o'clock subdials
+             (matching the 6 o'clock moon phase subdial ring identically) -->
+        <Group name="subdial_borders" x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="190" />
+            <PartImage x="63" y="167" width="122" height="122">
+                <Image resource="subdial_ring" />
+            </PartImage>
+            <PartImage x="265" y="167" width="122" height="122">
+                <Image resource="subdial_ring" />
+            </PartImage>
+        </Group>
+
+        <!-- Top Complication Slot: Today's Date & Liturgical Calendar Day.
              Guarding [COMPLICATION.TEXT] against null, double-dash, or empty text suppresses
              Wear OS lock-screen redacted placeholders (with a built-in date fallback on Slot 1);
              custom providers emitting double-dash when unlocked will also trigger this fallback. -->
@@ -95,10 +150,10 @@
             slotId="1"
             name="slot_liturgical"
             displayName="@string/complication_slot_top_name"
-            x="95"
-            y="74"
-            width="260"
-            height="62"
+            x="75"
+            y="76"
+            width="300"
+            height="74"
             supportedTypes="SHORT_TEXT LONG_TEXT EMPTY"
             isCustomizable="TRUE">
             <DefaultProviderPolicy
@@ -106,24 +161,24 @@
                 defaultSystemProviderType="SHORT_TEXT"
                 primaryProvider="com.mweastwood.twelve_stars/com.mweastwood.twelve_stars.wear.complications.LiturgicalComplicationService"
                 primaryProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="260" height="62" />
+            <BoundingBox x="0" y="0" width="300" height="74" />
             <Complication type="SHORT_TEXT">
                 <Condition>
                     <Expressions>
                         <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != null && [COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
                     </Expressions>
                     <Compare expression="has_data">
-                        <Group name="liturgical_short_content" x="0" y="0" width="260" height="62">
-                            <PartText x="0" y="4" width="260" height="24">
+                        <Group name="liturgical_short_content" x="0" y="0" width="300" height="74">
+                            <PartText x="0" y="2" width="300" height="28">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="SYNC_TO_DEVICE" size="18" weight="BOLD" color="[CONFIGURATION.themeColor.0]">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                                    <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.liturgicalTheme.0]">
+                                        <Upper><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Upper>
                                     </Font>
                                 </Text>
                             </PartText>
-                            <PartText x="0" y="30" width="260" height="28">
+                            <PartText x="0" y="32" width="300" height="40">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="SYNC_TO_DEVICE" size="18" weight="NORMAL" color="[CONFIGURATION.themeColor.2]">
+                                    <Font family="classic_serif" size="30" weight="NORMAL" color="[CONFIGURATION.liturgicalTheme.2]">
                                         <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                                     </Font>
                                 </Text>
@@ -131,10 +186,10 @@
                         </Group>
                     </Compare>
                     <Default>
-                        <PartText x="0" y="18" width="260" height="28">
+                        <PartText x="0" y="22" width="300" height="32">
                             <Text align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" size="18" weight="BOLD" color="[CONFIGURATION.themeColor.0]">
-                                    <Template>%s, %s %d<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[MONTH_S]" /><Parameter expression="[DAY]" /></Template>
+                                <Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="[CONFIGURATION.liturgicalTheme.0]">
+                                    <Upper><Template>%s, %s %d<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[MONTH_S]" /><Parameter expression="[DAY]" /></Template></Upper>
                                 </Font>
                             </Text>
                         </PartText>
@@ -147,17 +202,17 @@
                         <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != null && [COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
                     </Expressions>
                     <Compare expression="has_data">
-                        <Group name="liturgical_long_content" x="0" y="0" width="260" height="62">
-                            <PartText x="0" y="4" width="260" height="24">
+                        <Group name="liturgical_long_content" x="0" y="0" width="300" height="74">
+                            <PartText x="0" y="2" width="300" height="28">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="SYNC_TO_DEVICE" size="18" weight="BOLD" color="[CONFIGURATION.themeColor.0]">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                                    <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.liturgicalTheme.0]">
+                                        <Upper><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Upper>
                                     </Font>
                                 </Text>
                             </PartText>
-                            <PartText x="0" y="30" width="260" height="28">
+                            <PartText x="0" y="32" width="300" height="40">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="SYNC_TO_DEVICE" size="18" weight="NORMAL" color="[CONFIGURATION.themeColor.2]">
+                                    <Font family="classic_serif" size="30" weight="NORMAL" color="[CONFIGURATION.liturgicalTheme.2]">
                                         <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                                     </Font>
                                 </Text>
@@ -165,10 +220,10 @@
                         </Group>
                     </Compare>
                     <Default>
-                        <PartText x="0" y="18" width="260" height="28">
+                        <PartText x="0" y="22" width="300" height="32">
                             <Text align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" size="18" weight="BOLD" color="[CONFIGURATION.themeColor.0]">
-                                    <Template>%s, %s %d<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[MONTH_S]" /><Parameter expression="[DAY]" /></Template>
+                                <Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="[CONFIGURATION.liturgicalTheme.0]">
+                                    <Upper><Template>%s, %s %d<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[MONTH_S]" /><Parameter expression="[DAY]" /></Template></Upper>
                                 </Font>
                             </Text>
                         </PartText>
@@ -177,15 +232,15 @@
             </Complication>
         </ComplicationSlot>
 
-        <!-- Bottom-Left Complication Slot: Rosary Mystery (tap opens Rosary) -->
+        <!-- 9 o'clock Circular Subdial Slot: Rosary Mystery (tap opens Rosary) -->
         <ComplicationSlot
             slotId="2"
             name="slot_rosary"
             displayName="@string/complication_slot_bottom_name"
-            x="64"
-            y="272"
-            width="152"
-            height="58"
+            x="63"
+            y="167"
+            width="122"
+            height="122"
             supportedTypes="SHORT_TEXT EMPTY"
             isCustomizable="TRUE">
             <DefaultProviderPolicy
@@ -193,24 +248,24 @@
                 defaultSystemProviderType="EMPTY"
                 primaryProvider="com.mweastwood.twelve_stars/com.mweastwood.twelve_stars.wear.complications.RosaryComplicationService"
                 primaryProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="152" height="58" />
+            <BoundingOval x="0" y="0" width="122" height="122" />
             <Complication type="SHORT_TEXT">
                 <Condition>
                     <Expressions>
                         <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != null && [COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
                     </Expressions>
                     <Compare expression="has_data">
-                        <Group name="rosary_content" x="0" y="0" width="152" height="58">
-                            <PartText x="0" y="6" width="152" height="22">
+                        <Group name="rosary_content" x="0" y="0" width="122" height="122">
+                            <PartText x="12" y="34" width="98" height="20">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="SYNC_TO_DEVICE" size="15" weight="BOLD" color="[CONFIGURATION.themeColor.0]">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                                    <Font family="SYNC_TO_DEVICE" size="14" weight="BOLD" color="[CONFIGURATION.liturgicalTheme.1]">
+                                        <Upper><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Upper>
                                     </Font>
                                 </Text>
                             </PartText>
-                            <PartText x="0" y="28" width="152" height="24">
+                            <PartText x="7" y="56" width="108" height="34">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="SYNC_TO_DEVICE" size="17" weight="NORMAL" color="[CONFIGURATION.themeColor.2]">
+                                    <Font family="classic_serif" size="23" weight="NORMAL" color="[CONFIGURATION.liturgicalTheme.2]">
                                         <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                                     </Font>
                                 </Text>
@@ -221,15 +276,15 @@
             </Complication>
         </ComplicationSlot>
 
-        <!-- Bottom-Right Complication Slot: Today's Gospel (tap opens Gospel reader) -->
+        <!-- 3 o'clock Circular Subdial Slot: Today's Gospel (tap opens Gospel reader) -->
         <ComplicationSlot
             slotId="3"
             name="slot_gospel"
             displayName="@string/complication_slot_gospel_name"
-            x="234"
-            y="272"
-            width="152"
-            height="58"
+            x="265"
+            y="167"
+            width="122"
+            height="122"
             supportedTypes="SHORT_TEXT EMPTY"
             isCustomizable="TRUE">
             <DefaultProviderPolicy
@@ -237,24 +292,24 @@
                 defaultSystemProviderType="EMPTY"
                 primaryProvider="com.mweastwood.twelve_stars/com.mweastwood.twelve_stars.wear.complications.GospelComplicationService"
                 primaryProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="152" height="58" />
+            <BoundingOval x="0" y="0" width="122" height="122" />
             <Complication type="SHORT_TEXT">
                 <Condition>
                     <Expressions>
                         <Expression name="has_data"><![CDATA[[COMPLICATION.TEXT] != null && [COMPLICATION.TEXT] != "--" && [COMPLICATION.TEXT] != ""]]></Expression>
                     </Expressions>
                     <Compare expression="has_data">
-                        <Group name="gospel_content" x="0" y="0" width="152" height="58">
-                            <PartText x="0" y="6" width="152" height="22">
+                        <Group name="gospel_content" x="0" y="0" width="122" height="122">
+                            <PartText x="12" y="34" width="98" height="20">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="SYNC_TO_DEVICE" size="15" weight="BOLD" color="[CONFIGURATION.themeColor.0]">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                                    <Font family="SYNC_TO_DEVICE" size="14" weight="BOLD" color="[CONFIGURATION.liturgicalTheme.1]">
+                                        <Upper><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Upper>
                                     </Font>
                                 </Text>
                             </PartText>
-                            <PartText x="0" y="28" width="152" height="24">
+                            <PartText x="7" y="56" width="108" height="34">
                                 <Text align="CENTER" ellipsis="TRUE">
-                                    <Font family="SYNC_TO_DEVICE" size="17" weight="NORMAL" color="[CONFIGURATION.themeColor.2]">
+                                    <Font family="classic_serif" size="23" weight="NORMAL" color="[CONFIGURATION.liturgicalTheme.2]">
                                         <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                                     </Font>
                                 </Text>
@@ -265,39 +320,43 @@
             </Complication>
         </ComplicationSlot>
 
-        <!-- Analog Clock Hands sweeping above the dial -->
+        <!-- Faceted Dauphine Analog Clock Hands sweeping above the dial -->
         <AnalogClock x="0" y="0" width="450" height="450">
             <HourHand
                 resource="hand_hour"
-                x="215"
-                y="107"
-                width="20"
-                height="140"
+                x="207"
+                y="105"
+                width="36"
+                height="150"
                 pivotX="0.5"
-                pivotY="0.8428" />
+                pivotY="0.8000" />
             <MinuteHand
                 resource="hand_minute"
-                x="218"
-                y="63"
-                width="14"
-                height="186"
+                x="211"
+                y="51"
+                width="28"
+                height="208"
                 pivotX="0.5"
-                pivotY="0.871" />
+                pivotY="0.8365" />
             <SecondHand
                 resource="hand_second"
-                x="221"
-                y="47"
-                width="8"
-                height="210"
+                x="217"
+                y="31"
+                width="16"
+                height="244"
                 pivotX="0.5"
-                pivotY="0.8476"
-                tintColor="[CONFIGURATION.themeColor.0]">
+                pivotY="0.7951"
+                tintColor="[CONFIGURATION.liturgicalTheme.0]">
                 <Variant mode="AMBIENT" target="alpha" value="0" />
             </SecondHand>
         </AnalogClock>
 
-        <PartImage x="214" y="214" width="22" height="22" tintColor="[CONFIGURATION.themeColor.0]">
+        <!-- Brushed-gold center pinion collar and liturgical-colored cabochon jewel -->
+        <PartImage x="211" y="211" width="28" height="28">
             <Image resource="center_cap" />
+        </PartImage>
+        <PartImage x="218" y="218" width="14" height="14" tintColor="[CONFIGURATION.liturgicalTheme.0]">
+            <Image resource="center_jewel" />
         </PartImage>
     </Scene>
 </WatchFace>

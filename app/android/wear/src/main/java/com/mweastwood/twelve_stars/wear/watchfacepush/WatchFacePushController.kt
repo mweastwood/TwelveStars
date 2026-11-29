@@ -166,9 +166,10 @@ class WatchFacePushController(
 
         fun themeKeyForColor(color: LiturgicalColor): String = when (color) {
             LiturgicalColor.GREEN -> "green"
-            LiturgicalColor.PURPLE, LiturgicalColor.ROSE -> "purple"
+            LiturgicalColor.PURPLE -> "purple"
             LiturgicalColor.RED -> "red"
             LiturgicalColor.WHITE -> "white"
+            LiturgicalColor.ROSE -> "rose"
         }
 
         fun assetNameForColor(color: LiturgicalColor): String =
@@ -176,9 +177,10 @@ class WatchFacePushController(
 
         fun tokenResForColor(color: LiturgicalColor): Int = when (color) {
             LiturgicalColor.GREEN -> R.string.wf_token_green
-            LiturgicalColor.PURPLE, LiturgicalColor.ROSE -> R.string.wf_token_purple
+            LiturgicalColor.PURPLE -> R.string.wf_token_purple
             LiturgicalColor.RED -> R.string.wf_token_red
             LiturgicalColor.WHITE -> R.string.wf_token_white
+            LiturgicalColor.ROSE -> R.string.wf_token_rose
         }
     }
 }

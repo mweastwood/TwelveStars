@@ -108,6 +108,7 @@ android {
         create("purple") { dimension = "theme" }
         create("red") { dimension = "theme" }
         create("white") { dimension = "theme" }
+        create("rose") { dimension = "theme" }
     }
 
     val hasReleaseSigning = System.getenv("ANDROID_KEYSTORE_PATH") != null ||
@@ -160,9 +161,10 @@ android {
 }
 
 val liturgicalAutoColors = mapOf(
-    "purple" to "#FFAB47BC #FFD4AF37 #FFF3E5F5",
-    "red" to "#FFE53935 #FFD4AF37 #FFFFEBEE",
-    "white" to "#FFFFD54F #FFFFE082 #FFFFF8E1",
+    "purple" to "#FFA96CF0 #FFD8B458 #FFF6F0E0 #FF1D0D2E",
+    "red" to "#FFD93848 #FFD8B458 #FFF6F0E0 #FF290A10",
+    "white" to "#FFF0C860 #FFD8B458 #FFFFFBF0 #FF261E0B",
+    "rose" to "#FFE07898 #FFD8B458 #FFF6F0E0 #FF2B101A",
 )
 
 androidComponents {
