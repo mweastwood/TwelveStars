@@ -365,6 +365,235 @@ void main() {
     });
   });
 
+  group('formatLectionaryPsalmCitation & formatPsalmResponseCitation', () {
+    test(
+      'standardizes Psalm 84 (user screenshot case) across Modern, Vulgate, and Dual',
+      () {
+        // Modern
+        expect(
+          formatLectionaryPsalmCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            defaultChapter: 84,
+            defaultVerseRange: '3, 4, 5-6a, 8a',
+            citation: 'Psalm 84:3, 4, 5-6a, 8a',
+            numberingSystem: BibleNumberingSystem.modern,
+          ),
+          'Psalm 84:3, 4, 5-6a, 8a',
+        );
+        expect(
+          formatPsalmResponseCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            vulgateCoords: const [(chapter: 83, verse: 2)],
+            numberingSystem: BibleNumberingSystem.modern,
+          ),
+          'Psalm 84:2',
+        );
+
+        // Vulgate
+        expect(
+          formatLectionaryPsalmCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            defaultChapter: 84,
+            defaultVerseRange: '3, 4, 5-6a, 8a',
+            citation: 'Psalm 84:3, 4, 5-6a, 8a',
+            numberingSystem: BibleNumberingSystem.vulgate,
+          ),
+          'Psalm 83:3, 4, 5-6a, 8a',
+        );
+        expect(
+          formatPsalmResponseCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            vulgateCoords: const [(chapter: 83, verse: 2)],
+            numberingSystem: BibleNumberingSystem.vulgate,
+          ),
+          'Psalm 83:2',
+        );
+
+        // Dual
+        expect(
+          formatLectionaryPsalmCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            defaultChapter: 84,
+            defaultVerseRange: '3, 4, 5-6a, 8a',
+            citation: 'Psalm 84:3, 4, 5-6a, 8a',
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 83 (84):3, 4, 5-6a, 8a',
+        );
+        expect(
+          formatPsalmResponseCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            vulgateCoords: const [(chapter: 83, verse: 2)],
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 83 (84):2',
+        );
+      },
+    );
+
+    test('normalizes abbreviated Ps/PS/Psalms and canticle prefixes', () {
+      expect(
+        formatLectionaryPsalmCitation(
+          bookNumber: 21,
+          bookName: 'Psalms',
+          defaultChapter: 123,
+          defaultVerseRange: '1-2, 2, 3-4',
+          citation: 'Ps 123:1-2, 2, 3-4',
+          numberingSystem: BibleNumberingSystem.dual,
+        ),
+        'Psalm 122 (123):1-2, 2, 3-4',
+      );
+      expect(
+        formatLectionaryPsalmCitation(
+          bookNumber: 21,
+          bookName: 'Psalms',
+          defaultChapter: 40,
+          defaultVerseRange: '7-11',
+          citation: 'Psalms 40:7-11',
+          numberingSystem: BibleNumberingSystem.modern,
+        ),
+        'Psalm 40:7-11',
+      );
+      expect(
+        formatLectionaryPsalmCitation(
+          bookNumber: 27,
+          bookName: 'Isaiah',
+          defaultChapter: 12,
+          defaultVerseRange: '2-3, 4, 5-6',
+          citation: 'Is 12:2-3, 4, 5-6',
+          numberingSystem: BibleNumberingSystem.dual,
+        ),
+        'Isaiah 12:2-3, 4, 5-6',
+      );
+    });
+
+    test(
+      'handles verse-shifted, cross-chapter, unshifted, and cross-book citations',
+      () {
+        // Verse-shifted Psalm 116:12-13, 15-16, 17-18 -> Vulgate 115:3-4, 6-7, 8-9
+        expect(
+          formatLectionaryPsalmCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            defaultChapter: 116,
+            defaultVerseRange: '12-13, 15-16, 17-18',
+            citation: 'Psalm 116:12-13, 15-16, 17-18',
+            numberingSystem: BibleNumberingSystem.vulgate,
+          ),
+          'Psalm 115:3-4, 6-7, 8-9',
+        );
+        expect(
+          formatLectionaryPsalmCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            defaultChapter: 116,
+            defaultVerseRange: '12-13, 15-16, 17-18',
+            citation: 'Psalm 116:12-13, 15-16, 17-18',
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 115 (116):3-4, 6-7, 8-9',
+        );
+        expect(
+          formatPsalmResponseCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            vulgateCoords: const [(chapter: 115, verse: 4)],
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 115:4 (116:13)',
+        );
+
+        // Same-chapter verse-shifted Psalm 147:12-13 -> Vulgate 147:1-2
+        expect(
+          formatLectionaryPsalmCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            defaultChapter: 147,
+            defaultVerseRange: '12-13, 14-15, 19-20',
+            citation: 'Psalm 147:12-13, 14-15, 19-20',
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 147:1-2, 3-4, 8-9 (12-13, 14-15, 19-20)',
+        );
+        expect(
+          formatPsalmResponseCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            vulgateCoords: const [(chapter: 147, verse: 1)],
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 147:1 (12)',
+        );
+
+        // Cross-chapter Psalm 42:2-3; 43:3, 4
+        expect(
+          formatLectionaryPsalmCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            defaultChapter: 42,
+            defaultVerseRange: '2-3; 43',
+            citation: 'Psalm 42:2-3; 43:3, 4',
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 41 (42):2-3; 42 (43):3, 4',
+        );
+
+        // Unshifted Psalm 8 (identical across systems, no redundant parens)
+        expect(
+          formatLectionaryPsalmCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            defaultChapter: 8,
+            defaultVerseRange: '2ab and 5, 6-7, 8-9',
+            citation: 'Psalm 8:2ab and 5, 6-7, 8-9',
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 8:2ab and 5, 6-7, 8-9',
+        );
+        expect(
+          formatPsalmResponseCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            vulgateCoords: const [(chapter: 8, verse: 2)],
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 8:2',
+        );
+
+        // Cross-book shifted verse (John 6:69 Vulgate / 6:68 Modern)
+        expect(
+          formatPsalmResponseCitation(
+            bookNumber: 52,
+            bookName: 'John',
+            vulgateCoords: const [(chapter: 6, verse: 69)],
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'John 6:69 (68)',
+        );
+
+        // Disjoint multi-verse response in Dual mode
+        expect(
+          formatPsalmResponseCitation(
+            bookNumber: 21,
+            bookName: 'Psalms',
+            vulgateCoords: const [
+              (chapter: 94, verse: 2),
+              (chapter: 94, verse: 8),
+            ],
+            numberingSystem: BibleNumberingSystem.dual,
+          ),
+          'Psalm 94 (95):2, 8',
+        );
+      },
+    );
+  });
+
   group('formatCompactRefrainPreview & LectionaryResponses helpers', () {
     test('keeps short refrains intact and truncates long refrains cleanly', () {
       expect(

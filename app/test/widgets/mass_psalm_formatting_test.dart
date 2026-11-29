@@ -148,7 +148,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(MassPsalmResponseBanner),
-          matching: find.text('Psalms 95:8'),
+          matching: find.text('Psalm 95:8'),
         ),
         findsOneWidget,
       );
@@ -807,10 +807,11 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(MassPsalmResponseBanner),
-          matching: find.text('Psalms 95:2, 8'),
+          matching: find.text('Psalm 95:2, 8'),
         ),
         findsOneWidget,
       );
+      expect(find.text('Psalm 95:1-2, 3-5'), findsOneWidget);
 
       // Switch to single-verse psalm & cycle numbering: modern -> vulgate -> dual
       const singlePsalm = LectionaryReading(
@@ -833,19 +834,22 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Psalms 95:8'), findsOneWidget);
+      expect(find.text('Psalm 95:1'), findsOneWidget);
+      expect(find.text('Psalm 95:8'), findsOneWidget);
 
       await UserSettingsController.instance.mutate((s) {
         s.bibleNumberingSystem = BibleNumberingSystem.vulgate;
       });
       await tester.pumpAndSettle();
-      expect(find.text('Psalms 94:8'), findsOneWidget);
+      expect(find.text('Psalm 94:1'), findsOneWidget);
+      expect(find.text('Psalm 94:8'), findsOneWidget);
 
       await UserSettingsController.instance.mutate((s) {
         s.bibleNumberingSystem = BibleNumberingSystem.dual;
       });
       await tester.pumpAndSettle();
-      expect(find.text('Psalms 94:8 (Modern 95:8)'), findsOneWidget);
+      expect(find.text('Psalm 94 (95):1'), findsOneWidget);
+      expect(find.text('Psalm 94 (95):8'), findsOneWidget);
 
       // Switch Bible translation CPDV -> DRC: response banner updates to DRC wording
       await UserSettingsController.instance.mutate((s) {

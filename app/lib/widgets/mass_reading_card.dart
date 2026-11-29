@@ -106,6 +106,10 @@ class _MassReadingCardState extends State<MassReadingCard> {
   @override
   void initState() {
     super.initState();
+    if (UserSettingsController.instance.isInitialized) {
+      _numberingSystem =
+          UserSettingsController.instance.value.bibleNumberingSystem;
+    }
     UserSettingsController.instance.addListener(_onSettingsChanged);
     _loadVerses();
   }
@@ -668,26 +672,29 @@ class _MassReadingCardState extends State<MassReadingCard> {
 
   String? _formatResponseCitation(List<BibleVerse>? verses) {
     if (verses == null || verses.isEmpty) return null;
-    final sorted = List<BibleVerse>.from(verses)
-      ..sort((a, b) {
-        final chapCmp = a.chapter.compareTo(b.chapter);
-        return chapCmp != 0 ? chapCmp : a.verseNumber.compareTo(b.verseNumber);
-      });
-    final runs = _splitContiguousRuns(sorted);
-    if (runs.length == 1) {
-      final run = runs.first;
-      return BibleReaderAdapter.formatPassageCitation(
-        bookNumber: run.first.bookNumber,
-        bookName: run.first.bookName,
-        startChapter: run.first.chapter,
-        startVerse: run.first.verseNumber,
-        endChapter: run.last.chapter,
-        endVerse: run.last.verseNumber,
-        numberingSystem: _numberingSystem,
-        crossChapterSeparator: ' - ',
-      );
+    final first = verses.first;
+    return formatPsalmResponseCitation(
+      bookNumber: first.bookNumber,
+      bookName: first.bookName,
+      vulgateCoords: [
+        for (final v in verses) (chapter: v.chapter, verse: v.verseNumber),
+      ],
+      numberingSystem: _numberingSystem,
+    );
+  }
+
+  String get _displayHeaderCitation {
+    if (!_isPsalm) {
+      return widget.reading.citation;
     }
-    return _formatContiguousRunsCitation(runs);
+    return formatLectionaryPsalmCitation(
+      bookNumber: widget.reading.bookNumber,
+      bookName: widget.reading.bookName,
+      defaultChapter: widget.reading.chapter,
+      defaultVerseRange: widget.reading.verseRange,
+      citation: widget.reading.citation,
+      numberingSystem: _numberingSystem,
+    );
   }
 
   MassReadingSelection? _createSelectionData() {
@@ -879,7 +886,7 @@ class _MassReadingCardState extends State<MassReadingCard> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        widget.reading.citation,
+                        _displayHeaderCitation,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontStyle: FontStyle.italic,
