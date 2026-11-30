@@ -125,6 +125,21 @@
                     </PartImage>
                 </Default>
             </Condition>
+            <!-- Current temperature nestled in the dark cloud space below the moon -->
+            <Condition>
+                <Expressions>
+                    <Expression name="has_weather">[WEATHER.IS_AVAILABLE]</Expression>
+                </Expressions>
+                <Compare expression="has_weather">
+                    <PartText x="21" y="73" width="80" height="32">
+                        <Text align="CENTER" ellipsis="TRUE">
+                            <Font family="classic_serif" size="23" weight="NORMAL" color="[CONFIGURATION.liturgicalTheme.2]">
+                                <Template>%d°<Parameter expression="[WEATHER.TEMPERATURE]" /></Template>
+                            </Font>
+                        </Text>
+                    </PartText>
+                </Compare>
+            </Condition>
             <PartImage x="0" y="0" width="122" height="122">
                 <Image resource="subdial_ring" />
             </PartImage>

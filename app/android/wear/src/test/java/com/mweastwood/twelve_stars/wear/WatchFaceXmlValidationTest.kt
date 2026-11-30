@@ -107,6 +107,52 @@ class WatchFaceXmlValidationTest {
             moonExpressions.size,
         )
 
+        val moonSubdialGroup = (0 until doc.getElementsByTagName("Group").length)
+            .map { doc.getElementsByTagName("Group").item(it) as Element }
+            .single { it.getAttribute("name") == "moon_phase_subdial" }
+        val moonChildren = directChildElements(moonSubdialGroup)
+        val weatherConditionIndex = moonChildren.indexOfFirst { child ->
+            child.tagName == "Condition" &&
+                (0 until child.getElementsByTagName("Expression").length).any { idx ->
+                    (child.getElementsByTagName("Expression").item(idx) as Element)
+                        .textContent
+                        .trim() == "[WEATHER.IS_AVAILABLE]"
+                }
+        }
+        val subdialRingIndex = moonChildren.indexOfFirst { child ->
+            child.tagName == "PartImage" &&
+                directChildElements(child).any { it.tagName == "Image" && it.getAttribute("resource") == "subdial_ring" }
+        }
+        assertTrue("moon_phase_subdial must include a [WEATHER.IS_AVAILABLE] Condition", weatherConditionIndex >= 0)
+        assertTrue(
+            "Weather temperature must render beneath the moon subdial gold border ring",
+            subdialRingIndex > weatherConditionIndex,
+        )
+        val weatherCondition = moonChildren[weatherConditionIndex]
+        val weatherCompare = directChildElements(weatherCondition).single { it.tagName == "Compare" }
+        val weatherPartText = directChildElements(weatherCompare).single { it.tagName == "PartText" }
+        assertTrue(
+            "Temperature PartText must sit inside the lower cloud space below the scalloped rim",
+            weatherPartText.getAttribute("y").toInt() >= 70,
+        )
+        assertTrue(
+            "Temperature PartText must stay clear of the bottom gold ring",
+            weatherPartText.getAttribute("y").toInt() + weatherPartText.getAttribute("height").toInt() <= 112,
+        )
+        val weatherFont = weatherPartText.getElementsByTagName("Font").item(0) as Element
+        assertEquals("classic_serif", weatherFont.getAttribute("family"))
+        val weatherParams = weatherPartText.getElementsByTagName("Parameter")
+        assertEquals(1, weatherParams.length)
+        assertEquals(
+            "[WEATHER.TEMPERATURE]",
+            (weatherParams.item(0) as Element).getAttribute("expression"),
+        )
+        val weatherTemplate = weatherPartText.getElementsByTagName("Template").item(0) as Element
+        assertTrue(
+            "Temperature template must include degree symbol",
+            weatherTemplate.textContent.contains("°"),
+        )
+
         val fontFamilies = (0 until doc.getElementsByTagName("Font").length)
             .map { (doc.getElementsByTagName("Font").item(it) as Element).getAttribute("family") }
             .toSet()
@@ -256,5 +302,38 @@ class WatchFaceXmlValidationTest {
             }
         }
         assertEquals(expected, foundDirectBootAware)
+    }
+
+    private fun locateWatchFaceManifestFile(): File {
+        val candidates = listOf(
+            File("../watchface/src/main/AndroidManifest.xml"),
+            File("watchface/src/main/AndroidManifest.xml"),
+            File("app/android/watchface/src/main/AndroidManifest.xml"),
+        )
+        return candidates.firstOrNull { it.exists() }
+            ?: error("Could not locate watchface AndroidManifest.xml from ${File(".").absolutePath}")
+    }
+
+    @Test
+    fun watchFaceManifestDeclaresWffVersion2OrHigher() {
+        val manifest = locateWatchFaceManifestFile()
+        val doc = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+        }.newDocumentBuilder().parse(manifest)
+
+        val properties = doc.getElementsByTagName("property")
+        var formatVersion: Int? = null
+        for (i in 0 until properties.length) {
+            val prop = properties.item(i) as Element
+            if (prop.getAttributeNS("http://schemas.android.com/apk/res/android", "name") ==
+                "com.google.wear.watchface.format.version"
+            ) {
+                formatVersion = prop.getAttributeNS("http://schemas.android.com/apk/res/android", "value").toIntOrNull()
+            }
+        }
+        assertTrue(
+            "WatchFace AndroidManifest must declare WFF format version >= 2 for [WEATHER.*] support, found $formatVersion",
+            formatVersion != null && formatVersion >= 2,
+        )
     }
 }
