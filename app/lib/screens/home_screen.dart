@@ -2,8 +2,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
-import 'package:twelve_stars/logic/bible_metadata.dart';
-import 'package:twelve_stars/logic/lectionary_resolver.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
@@ -292,18 +290,8 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _openReadingInBible(LectionaryReading reading) {
-    final target = resolveReadingBibleTarget(
-      bookNumber: reading.bookNumber,
-      defaultChapter: reading.chapter,
-      defaultVerseRange: reading.verseRange,
-      citation: reading.citation,
-    );
-    final book = catholicBooksByNumber[target.bookNumber];
-    if (book == null ||
-        target.chapter < 1 ||
-        target.chapter > book.chaptersCount) {
-      return;
-    }
+    final target = AppRoutes.bibleTargetForReading(reading);
+    if (target == null) return;
 
     if (_currentTab != 2 &&
         _languageSelectorController.animationController.isAnimating) {
@@ -316,9 +304,9 @@ class _HomeScreenState extends State<HomeScreen>
     if (router != null) {
       router.go(
         AppRoutes.biblePath(
-          bookSlug: AppRoutes.bookSlug(book),
+          bookSlug: AppRoutes.bookSlug(target.book),
           chapter: target.chapter,
-          verse: target.startVerse,
+          verse: target.verse,
           endVerse: target.endVerse,
         ),
       );
@@ -333,9 +321,9 @@ class _HomeScreenState extends State<HomeScreen>
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bibleTabKey.currentState?.navigateToChapter(
-        book,
+        target.book,
         target.chapter,
-        verse: target.startVerse,
+        verse: target.verse,
         endVerse: target.endVerse,
       );
     });

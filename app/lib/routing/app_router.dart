@@ -164,7 +164,7 @@ class AppRoutes {
     );
   }
 
-  static String? biblePathForReading(LectionaryReading reading) {
+  static BibleDeepLinkTarget? bibleTargetForReading(LectionaryReading reading) {
     final target = resolveReadingBibleTarget(
       bookNumber: reading.bookNumber,
       defaultChapter: reading.chapter,
@@ -177,10 +177,21 @@ class AppRoutes {
         target.chapter > book.chaptersCount) {
       return null;
     }
-    return biblePath(
-      bookSlug: bookSlug(book),
+    return BibleDeepLinkTarget(
+      book: book,
       chapter: target.chapter,
       verse: target.startVerse,
+      endVerse: target.endVerse,
+    );
+  }
+
+  static String? biblePathForReading(LectionaryReading reading) {
+    final target = bibleTargetForReading(reading);
+    if (target == null) return null;
+    return biblePath(
+      bookSlug: bookSlug(target.book),
+      chapter: target.chapter,
+      verse: target.verse,
       endVerse: target.endVerse,
     );
   }

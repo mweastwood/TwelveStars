@@ -893,13 +893,16 @@ class _MassReadingCardState extends State<MassReadingCard> {
             // Header row (tap to jump to this reading in context in the Bible tab)
             Tooltip(
               message: 'Read in Bible',
+              excludeFromSemantics: true,
               child: InkWell(
                 key: ValueKey('open_in_bible_${widget.reading.readingType}'),
                 onTap: _handleOpenInBible,
                 borderRadius: BorderRadius.circular(8),
                 child: Semantics(
                   button: true,
-                  label: 'Read $_displayHeaderCitation in Bible',
+                  excludeSemantics: true,
+                  label:
+                      'Read $_readingTitle, $_displayHeaderCitation, in Bible',
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4.0),
                     child: Row(

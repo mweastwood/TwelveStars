@@ -1011,11 +1011,17 @@ LectionaryBibleTarget resolveReadingBibleTarget({
     final start = verses.first;
     var end = start;
     for (int i = 1; i < verses.length; i++) {
+      if (verses[i] == end) {
+        continue;
+      }
       if (verses[i] == end + 1) {
         end = verses[i];
       } else {
         break;
       }
+    }
+    if (first.startVerseLimit != null && first.startVerseLimit == end + 1) {
+      end = first.startVerseLimit!;
     }
     return LectionaryBibleTarget(
       bookNumber: bookNumber,

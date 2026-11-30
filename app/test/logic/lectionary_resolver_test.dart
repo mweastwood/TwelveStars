@@ -2,7 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/lectionary_resolver.dart';
+import 'package:twelve_stars/routing/app_router.dart';
 
 void main() {
   group(
@@ -371,6 +374,101 @@ void main() {
           const LectionaryBibleTarget(bookNumber: 21, chapter: 116),
         );
       });
+
+      test('preserves contiguous range across half-verse duplicate splits', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 21,
+          defaultChapter: 23,
+          defaultVerseRange: '1-3a, 3b-4, 5, 6',
+          citation: 'Psalm 23:1-3a, 3b-4, 5, 6',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(
+            bookNumber: 21,
+            chapter: 22,
+            startVerse: 1,
+            endVerse: 6,
+          ),
+        );
+      });
+
+      test(
+        'every reading in lectionary.json resolves to a valid canonical chapter and Bible route',
+        () {
+          final file = File('assets/bible/lectionary.json');
+          final List<dynamic> data =
+              jsonDecode(file.readAsStringSync()) as List<dynamic>;
+
+          expect(data, isNotEmpty);
+          int id = 1;
+          for (final raw in data) {
+            final entry = raw as Map<String, dynamic>;
+            final bookNumber = entry['book_number'] as int;
+            final chapter = entry['chapter'] as int;
+            final verseRange = entry['verse_range'] as String;
+            final citation = entry['citation'] as String;
+            final readingKey = entry['reading_key'] as String;
+            final readingType = entry['reading_type'] as String;
+
+            final book = catholicBooksByNumber[bookNumber];
+            expect(
+              book,
+              isNotNull,
+              reason: 'Unknown book $bookNumber in $readingKey ($readingType)',
+            );
+
+            final target = resolveReadingBibleTarget(
+              bookNumber: bookNumber,
+              defaultChapter: chapter,
+              defaultVerseRange: verseRange,
+              citation: citation,
+            );
+            expect(
+              target.chapter,
+              inInclusiveRange(1, book!.chaptersCount),
+              reason:
+                  'Out-of-bounds chapter ${target.chapter} for $readingKey ($readingType): $citation',
+            );
+            if (target.startVerse != null) {
+              expect(
+                target.startVerse,
+                greaterThanOrEqualTo(1),
+                reason:
+                    'Invalid startVerse in $readingKey ($readingType): $citation',
+              );
+              if (target.endVerse != null) {
+                expect(
+                  target.endVerse,
+                  greaterThanOrEqualTo(target.startVerse!),
+                  reason:
+                      'Inverted verse range in $readingKey ($readingType): $citation',
+                );
+              }
+            }
+
+            final path = AppRoutes.biblePathForReading(
+              LectionaryReading(
+                id: id++,
+                readingKey: readingKey,
+                readingType: readingType,
+                bookNumber: bookNumber,
+                bookName: book.bookName,
+                chapter: chapter,
+                verseRange: verseRange,
+                citation: citation,
+              ),
+            );
+            expect(
+              path,
+              isNotNull,
+              reason:
+                  'Null biblePathForReading for $readingKey ($readingType): $citation',
+            );
+            expect(path, startsWith('${AppRoutes.bible}/'));
+          }
+        },
+      );
     });
   });
 }
