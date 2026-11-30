@@ -69,7 +69,7 @@ android {
 
     defaultConfig {
         applicationId = "com.mweastwood.twelve_stars.watchfacepush.twelve_stars"
-        minSdk = 33
+        minSdk = 34
         targetSdk = 35
         versionCode = (project.findProperty("watchfaceVersionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("watchfaceVersionName") as String?) ?: "1.0.0"

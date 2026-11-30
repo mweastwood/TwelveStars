@@ -107,6 +107,99 @@ class WatchFaceXmlValidationTest {
             moonExpressions.size,
         )
 
+        val moonSubdialGroup = (0 until doc.getElementsByTagName("Group").length)
+            .map { doc.getElementsByTagName("Group").item(it) as Element }
+            .single { it.getAttribute("name") == "moon_phase_subdial" }
+        val moonChildren = directChildElements(moonSubdialGroup)
+        val moonPhaseConditionIndex = moonChildren.indexOfFirst { child ->
+            child.tagName == "Condition" &&
+                (0 until child.getElementsByTagName("Expression").length).any { idx ->
+                    (child.getElementsByTagName("Expression").item(idx) as Element)
+                        .textContent
+                        .contains("[MOON_PHASE_TYPE]")
+                }
+        }
+        val weatherConditionIndex = moonChildren.indexOfFirst { child ->
+            child.tagName == "Condition" &&
+                (0 until child.getElementsByTagName("Expression").length).any { idx ->
+                    (child.getElementsByTagName("Expression").item(idx) as Element)
+                        .textContent
+                        .contains("[WEATHER.IS_AVAILABLE]")
+                }
+        }
+        val subdialRingIndex = moonChildren.indexOfFirst { child ->
+            child.tagName == "PartImage" &&
+                directChildElements(child).any { it.tagName == "Image" && it.getAttribute("resource") == "subdial_ring" }
+        }
+        assertTrue("moon_phase_subdial must include a [MOON_PHASE_TYPE] Condition", moonPhaseConditionIndex >= 0)
+        assertTrue("moon_phase_subdial must include a [WEATHER.IS_AVAILABLE] Condition", weatherConditionIndex >= 0)
+        assertTrue(
+            "Weather temperature must render above the moon_phase artwork",
+            weatherConditionIndex > moonPhaseConditionIndex,
+        )
+        assertTrue(
+            "Weather temperature must render beneath the moon subdial gold border ring",
+            subdialRingIndex > weatherConditionIndex,
+        )
+        val weatherCondition = moonChildren[weatherConditionIndex]
+        val weatherExprBlock = directChildElements(weatherCondition).single { it.tagName == "Expressions" }
+        val weatherExpr = directChildElements(weatherExprBlock).single { it.tagName == "Expression" }
+        val weatherExprName = weatherExpr.getAttribute("name")
+        assertTrue("Weather expression must have a non-blank name", weatherExprName.isNotBlank())
+        assertEquals(
+            "[WEATHER.IS_AVAILABLE] && ![WEATHER.IS_ERROR]",
+            weatherExpr.textContent.trim(),
+        )
+        val weatherCompare = directChildElements(weatherCondition).single { it.tagName == "Compare" }
+        assertEquals(
+            "Weather Compare must reference the weather Expression by name",
+            weatherExprName,
+            weatherCompare.getAttribute("expression"),
+        )
+        assertEquals(
+            "Weather Condition should stay hidden when unavailable or errored",
+            0,
+            directChildElements(weatherCondition).count { it.tagName == "Default" },
+        )
+        val weatherPartText = directChildElements(weatherCompare).single { it.tagName == "PartText" }
+        val weatherX = weatherPartText.getAttribute("x").toInt()
+        val weatherY = weatherPartText.getAttribute("y").toInt()
+        val weatherW = weatherPartText.getAttribute("width").toInt()
+        val weatherH = weatherPartText.getAttribute("height").toInt()
+        val moonSubdialWidth = moonSubdialGroup.getAttribute("width").toInt()
+        assertTrue("Temperature PartText x must be within subdial", weatherX >= 0 && weatherW > 0)
+        assertTrue(
+            "Temperature PartText must stay within subdial horizontal bounds",
+            weatherX + weatherW <= moonSubdialWidth,
+        )
+        assertEquals(
+            "Temperature PartText must be horizontally centered inside moon_phase_subdial",
+            moonSubdialWidth,
+            2 * weatherX + weatherW,
+        )
+        assertTrue(
+            "Temperature PartText must sit inside the lower cloud space below the scalloped rim",
+            weatherY >= 70,
+        )
+        assertTrue(
+            "Temperature PartText must stay clear of the bottom gold ring",
+            weatherY + weatherH <= 112,
+        )
+        val weatherFont = weatherPartText.getElementsByTagName("Font").item(0) as Element
+        assertEquals("classic_serif", weatherFont.getAttribute("family"))
+        val weatherParams = weatherPartText.getElementsByTagName("Parameter")
+        assertEquals(1, weatherParams.length)
+        assertEquals(
+            "round([WEATHER.TEMPERATURE])",
+            (weatherParams.item(0) as Element).getAttribute("expression"),
+        )
+        val weatherTemplate = weatherPartText.getElementsByTagName("Template").item(0) as Element
+        assertEquals(
+            "Temperature template must format rounded integer with degree symbol",
+            "%d°",
+            weatherTemplate.textContent.trim(),
+        )
+
         val fontFamilies = (0 until doc.getElementsByTagName("Font").length)
             .map { (doc.getElementsByTagName("Font").item(it) as Element).getAttribute("family") }
             .toSet()
@@ -256,5 +349,42 @@ class WatchFaceXmlValidationTest {
             }
         }
         assertEquals(expected, foundDirectBootAware)
+    }
+
+    private fun locateWatchFaceManifestFile(): File {
+        val candidates = listOf(
+            File("../watchface/src/main/AndroidManifest.xml"),
+            File("watchface/src/main/AndroidManifest.xml"),
+            File("app/android/watchface/src/main/AndroidManifest.xml"),
+        )
+        return candidates.firstOrNull { it.exists() }
+            ?: error("Could not locate watchface AndroidManifest.xml from ${File(".").absolutePath}")
+    }
+
+    @Test
+    fun watchFaceManifestDeclaresWffVersion2OrHigher() {
+        val manifest = locateWatchFaceManifestFile()
+        val doc = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+        }.newDocumentBuilder().parse(manifest)
+
+        val properties = doc.getElementsByTagName("property")
+        val formatVersions = (0 until properties.length)
+            .map { properties.item(it) as Element }
+            .filter {
+                it.getAttributeNS("http://schemas.android.com/apk/res/android", "name") ==
+                    "com.google.wear.watchface.format.version"
+            }
+            .map { it.getAttributeNS("http://schemas.android.com/apk/res/android", "value").toIntOrNull() }
+        assertEquals(
+            "WatchFace AndroidManifest must declare exactly one com.google.wear.watchface.format.version property",
+            1,
+            formatVersions.size,
+        )
+        val formatVersion = formatVersions.single()
+        assertTrue(
+            "WatchFace AndroidManifest must declare WFF format version >= 2 for [WEATHER.*] support, found $formatVersion",
+            formatVersion != null && formatVersion >= 2,
+        )
     }
 }
