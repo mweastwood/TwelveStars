@@ -2,7 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/lectionary_resolver.dart';
+import 'package:twelve_stars/routing/app_router.dart';
 
 void main() {
   group(
@@ -281,5 +284,191 @@ void main() {
         }
       },
     );
+
+    group('resolveReadingBibleTarget', () {
+      test('resolves standard single-chapter reading range', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 51,
+          defaultChapter: 1,
+          defaultVerseRange: '26-38',
+          citation: 'Luke 1:26-38',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(
+            bookNumber: 51,
+            chapter: 1,
+            startVerse: 26,
+            endVerse: 38,
+          ),
+        );
+      });
+
+      test('maps Modern Psalm chapter and verses to Vulgate coordinates', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 21,
+          defaultChapter: 23,
+          defaultVerseRange: '1-6',
+          citation: 'Psalm 23:1-6',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(
+            bookNumber: 21,
+            chapter: 22,
+            startVerse: 1,
+            endVerse: 6,
+          ),
+        );
+      });
+
+      test(
+        'highlights only first contiguous verse run for disjoint Psalms',
+        () {
+          final target = resolveReadingBibleTarget(
+            bookNumber: 21,
+            defaultChapter: 116,
+            defaultVerseRange: '12-13, 15-16, 17-18',
+            citation: 'Psalm 116:12-13, 15-16, 17-18',
+          );
+          // Modern Psalm 116:12-13 -> Vulgate Psalm 115:3-4
+          expect(
+            target,
+            const LectionaryBibleTarget(
+              bookNumber: 21,
+              chapter: 115,
+              startVerse: 3,
+              endVerse: 4,
+            ),
+          );
+        },
+      );
+
+      test('resolves multi-chapter crossing to starting chapter and verse', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 2,
+          defaultChapter: 11,
+          defaultVerseRange: '10',
+          citation: 'Exodus 11:10—12:14',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(
+            bookNumber: 2,
+            chapter: 11,
+            startVerse: 10,
+            endVerse: 10,
+          ),
+        );
+      });
+
+      test('resolves whole-chapter reading without verse highlight', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 21,
+          defaultChapter: 117,
+          defaultVerseRange: 'all',
+          citation: 'Psalm 117',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(bookNumber: 21, chapter: 116),
+        );
+      });
+
+      test('preserves contiguous range across half-verse duplicate splits', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 21,
+          defaultChapter: 23,
+          defaultVerseRange: '1-3a, 3b-4, 5, 6',
+          citation: 'Psalm 23:1-3a, 3b-4, 5, 6',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(
+            bookNumber: 21,
+            chapter: 22,
+            startVerse: 1,
+            endVerse: 6,
+          ),
+        );
+      });
+
+      test(
+        'every reading in lectionary.json resolves to a valid canonical chapter and Bible route',
+        () {
+          final file = File('assets/bible/lectionary.json');
+          final List<dynamic> data =
+              jsonDecode(file.readAsStringSync()) as List<dynamic>;
+
+          expect(data, isNotEmpty);
+          int id = 1;
+          for (final raw in data) {
+            final entry = raw as Map<String, dynamic>;
+            final bookNumber = entry['book_number'] as int;
+            final chapter = entry['chapter'] as int;
+            final verseRange = entry['verse_range'] as String;
+            final citation = entry['citation'] as String;
+            final readingKey = entry['reading_key'] as String;
+            final readingType = entry['reading_type'] as String;
+
+            final book = catholicBooksByNumber[bookNumber];
+            expect(
+              book,
+              isNotNull,
+              reason: 'Unknown book $bookNumber in $readingKey ($readingType)',
+            );
+
+            final target = resolveReadingBibleTarget(
+              bookNumber: bookNumber,
+              defaultChapter: chapter,
+              defaultVerseRange: verseRange,
+              citation: citation,
+            );
+            expect(
+              target.chapter,
+              inInclusiveRange(1, book!.chaptersCount),
+              reason:
+                  'Out-of-bounds chapter ${target.chapter} for $readingKey ($readingType): $citation',
+            );
+            if (target.startVerse != null) {
+              expect(
+                target.startVerse,
+                greaterThanOrEqualTo(1),
+                reason:
+                    'Invalid startVerse in $readingKey ($readingType): $citation',
+              );
+              if (target.endVerse != null) {
+                expect(
+                  target.endVerse,
+                  greaterThanOrEqualTo(target.startVerse!),
+                  reason:
+                      'Inverted verse range in $readingKey ($readingType): $citation',
+                );
+              }
+            }
+
+            final path = AppRoutes.biblePathForReading(
+              LectionaryReading(
+                id: id++,
+                readingKey: readingKey,
+                readingType: readingType,
+                bookNumber: bookNumber,
+                bookName: book.bookName,
+                chapter: chapter,
+                verseRange: verseRange,
+                citation: citation,
+              ),
+            );
+            expect(
+              path,
+              isNotNull,
+              reason:
+                  'Null biblePathForReading for $readingKey ($readingType): $citation',
+            );
+            expect(path, startsWith('${AppRoutes.bible}/'));
+          }
+        },
+      );
+    });
   });
 }

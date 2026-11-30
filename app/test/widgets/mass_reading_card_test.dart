@@ -79,10 +79,13 @@ void main() {
     expect(find.text('Gospel'), findsOneWidget);
     expect(find.text('Luke 1:26-38'), findsOneWidget);
     expect(find.byIcon(Icons.auto_stories), findsOneWidget);
+    expect(find.byIcon(Icons.open_in_new_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.expand_less), findsNothing);
+    expect(find.byIcon(Icons.expand_more), findsNothing);
   });
 
   testWidgets(
-    'MassReadingCard loads and shows verses on separate lines using BibleVerseRow, and toggles collapse',
+    'MassReadingCard loads and shows verses on separate lines using BibleVerseRow, and invokes onOpenInBible on header tap',
     (WidgetTester tester) async {
       const reading = LectionaryReading(
         id: 1,
@@ -123,9 +126,15 @@ void main() {
             ),
           );
 
+      LectionaryReading? openedReading;
       await tester.pumpWidget(
         buildTestableWidget(
-          child: const Scaffold(body: MassReadingCard(reading: reading)),
+          child: Scaffold(
+            body: MassReadingCard(
+              reading: reading,
+              onOpenInBible: (r) => openedReading = r,
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -148,17 +157,11 @@ void main() {
       );
       expect(find.text('And the earth was void and empty.'), findsOneWidget);
 
-      // Tap header to collapse
-      await tester.tap(find.text('First Reading'));
+      // Tap header to jump to reading in Bible (verses stay expanded, not collapsed)
+      await tester.tap(find.byKey(const ValueKey('open_in_bible_first')));
       await tester.pumpAndSettle();
 
-      // Verses should be collapsed
-      expect(find.byType(BibleVerseRow), findsNothing);
-
-      // Tap header to re-expand
-      await tester.tap(find.text('First Reading'));
-      await tester.pumpAndSettle();
-
+      expect(openedReading, equals(reading));
       expect(find.byType(BibleVerseRow), findsNWidgets(2));
     },
   );
@@ -1200,9 +1203,7 @@ void main() {
     },
   );
 
-  testGoldens('MassReadingCard renders correctly expanded and collapsed', (
-    tester,
-  ) async {
+  testGoldens('MassReadingCard renders correctly', (tester) async {
     const reading = LectionaryReading(
       id: 1,
       readingKey: 'feast_annunciation',
@@ -1255,85 +1256,69 @@ void main() {
     await tester.pumpAndSettle();
 
     await screenMatchesGolden(tester, 'mass_reading_card_expanded_golden');
-
-    // Tap header to collapse
-    await tester.tap(find.text('First Reading'));
-    await tester.pumpAndSettle();
-
-    await screenMatchesGolden(tester, 'mass_reading_card_collapsed_golden');
   });
 
-  testGoldens(
-    'MassReadingCard renders Gospel reading correctly expanded and collapsed',
-    (tester) async {
-      const reading = LectionaryReading(
-        id: 4,
-        readingKey: 'feast_annunciation',
-        readingType: 'gospel',
-        bookNumber: 51, // Luke
-        bookName: 'Luke',
-        chapter: 1,
-        verseRange: '26-27',
-        citation: 'Luke 1:26-27',
-      );
+  testGoldens('MassReadingCard renders Gospel reading correctly', (
+    tester,
+  ) async {
+    const reading = LectionaryReading(
+      id: 4,
+      readingKey: 'feast_annunciation',
+      readingType: 'gospel',
+      bookNumber: 51, // Luke
+      bookName: 'Luke',
+      chapter: 1,
+      verseRange: '26-27',
+      citation: 'Luke 1:26-27',
+    );
 
-      await testDb
-          .into(testDb.bibleVerses)
-          .insert(
-            const BibleVerse(
-              id: 1,
-              bookNumber: 51,
-              bookName: 'Luke',
-              chapter: 1,
-              verseNumber: 26,
-              verseText:
-                  'And in the sixth month, the angel Gabriel was sent from God into a city of Galilee, called Nazareth,',
-              translationCode: 'CPDV',
-            ),
-          );
-      await testDb
-          .into(testDb.bibleVerses)
-          .insert(
-            const BibleVerse(
-              id: 2,
-              bookNumber: 51,
-              bookName: 'Luke',
-              chapter: 1,
-              verseNumber: 27,
-              verseText:
-                  'To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name was Mary.',
-              translationCode: 'CPDV',
-            ),
-          );
-
-      final builder = GoldenBuilder.column()
-        ..addScenario(
-          'Mass Reading Card Gospel Expanded (Default)',
-          const MassReadingCard(reading: reading),
+    await testDb
+        .into(testDb.bibleVerses)
+        .insert(
+          const BibleVerse(
+            id: 1,
+            bookNumber: 51,
+            bookName: 'Luke',
+            chapter: 1,
+            verseNumber: 26,
+            verseText:
+                'And in the sixth month, the angel Gabriel was sent from God into a city of Galilee, called Nazareth,',
+            translationCode: 'CPDV',
+          ),
+        );
+    await testDb
+        .into(testDb.bibleVerses)
+        .insert(
+          const BibleVerse(
+            id: 2,
+            bookNumber: 51,
+            bookName: 'Luke',
+            chapter: 1,
+            verseNumber: 27,
+            verseText:
+                'To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name was Mary.',
+            translationCode: 'CPDV',
+          ),
         );
 
-      await tester.pumpWidgetBuilder(
-        builder.build(),
-        wrapper: materialAppWrapper(),
-        surfaceSize: const Size(450, 680),
-      );
-      await tester.pumpAndSettle();
-
-      await screenMatchesGolden(
-        tester,
-        'mass_reading_card_gospel_expanded_golden',
+    final builder = GoldenBuilder.column()
+      ..addScenario(
+        'Mass Reading Card Gospel Expanded (Default)',
+        const MassReadingCard(reading: reading),
       );
 
-      // Tap header to collapse
-      await tester.tap(find.text('Gospel'));
-      await tester.pumpAndSettle();
+    await tester.pumpWidgetBuilder(
+      builder.build(),
+      wrapper: materialAppWrapper(),
+      surfaceSize: const Size(450, 680),
+    );
+    await tester.pumpAndSettle();
 
-      await screenMatchesGolden(
-        tester,
-        'mass_reading_card_gospel_collapsed_golden',
-      );
-    },
-  );
+    await screenMatchesGolden(
+      tester,
+      'mass_reading_card_gospel_expanded_golden',
+    );
+  });
 
   testGoldens('BibleVerseRow renders all visual states correctly', (
     tester,

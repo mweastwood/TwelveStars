@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/bible_metadata.dart';
+import 'package:twelve_stars/logic/lectionary_resolver.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
@@ -62,10 +63,20 @@ class AppRoutes {
     return '$missal?date=$y-$m-$d';
   }
 
-  static String biblePath({String? bookSlug, int? chapter, int? verse}) {
+  static String biblePath({
+    String? bookSlug,
+    int? chapter,
+    int? verse,
+    int? endVerse,
+  }) {
     if (bookSlug == null || chapter == null) return bible;
     final base = '$bible/${Uri.encodeComponent(bookSlug)}/$chapter';
-    if (verse != null) return '$base?v=$verse';
+    if (verse != null) {
+      if (endVerse != null && endVerse > verse) {
+        return '$base?v=$verse&end=$endVerse';
+      }
+      return '$base?v=$verse';
+    }
     return base;
   }
 
@@ -132,6 +143,7 @@ class AppRoutes {
       bookSlug: bookSlug(book),
       chapter: fav.chapter,
       verse: fav.startVerse,
+      endVerse: fav.endVerse,
     );
   }
 
@@ -149,6 +161,38 @@ class AppRoutes {
       bookSlug: bookSlug(book),
       chapter: comment.sectionIndex,
       verse: verse,
+    );
+  }
+
+  static BibleDeepLinkTarget? bibleTargetForReading(LectionaryReading reading) {
+    final target = resolveReadingBibleTarget(
+      bookNumber: reading.bookNumber,
+      defaultChapter: reading.chapter,
+      defaultVerseRange: reading.verseRange,
+      citation: reading.citation,
+    );
+    final book = catholicBooksByNumber[target.bookNumber];
+    if (book == null ||
+        target.chapter < 1 ||
+        target.chapter > book.chaptersCount) {
+      return null;
+    }
+    return BibleDeepLinkTarget(
+      book: book,
+      chapter: target.chapter,
+      verse: target.startVerse,
+      endVerse: target.endVerse,
+    );
+  }
+
+  static String? biblePathForReading(LectionaryReading reading) {
+    final target = bibleTargetForReading(reading);
+    if (target == null) return null;
+    return biblePath(
+      bookSlug: bookSlug(target.book),
+      chapter: target.chapter,
+      verse: target.verse,
+      endVerse: target.endVerse,
     );
   }
 
@@ -229,11 +273,13 @@ class BibleDeepLinkTarget {
   final BibleBook book;
   final int chapter;
   final int? verse;
+  final int? endVerse;
 
   const BibleDeepLinkTarget({
     required this.book,
     required this.chapter,
     this.verse,
+    this.endVerse,
   });
 
   @override
@@ -242,10 +288,11 @@ class BibleDeepLinkTarget {
       other is BibleDeepLinkTarget &&
           book.bookNumber == other.book.bookNumber &&
           chapter == other.chapter &&
-          verse == other.verse;
+          verse == other.verse &&
+          endVerse == other.endVerse;
 
   @override
-  int get hashCode => Object.hash(book.bookNumber, chapter, verse);
+  int get hashCode => Object.hash(book.bookNumber, chapter, verse, endVerse);
 }
 
 GoRouter createAppRouter({
@@ -283,10 +330,20 @@ GoRouter createAppRouter({
                 final verse = int.tryParse(
                   state.uri.queryParameters['v'] ?? '',
                 );
+                final rawEndVerse = int.tryParse(
+                  state.uri.queryParameters['end'] ?? '',
+                );
+                final endVerse =
+                    (verse != null &&
+                        rawEndVerse != null &&
+                        rawEndVerse >= verse)
+                    ? rawEndVerse
+                    : null;
                 bibleTarget = BibleDeepLinkTarget(
                   book: book,
                   chapter: chapter,
                   verse: verse,
+                  endVerse: endVerse,
                 );
               }
             }

@@ -1,8 +1,13 @@
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
+import 'package:twelve_stars/logic/psalm_response_service.dart';
+import 'package:twelve_stars/logic/saint_database.dart';
+import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
@@ -16,6 +21,7 @@ import 'package:twelve_stars/screens/saints_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
+import 'package:twelve_stars/widgets/bible_chapter_view.dart';
 
 void main() {
   setUp(() {
@@ -80,6 +86,30 @@ void main() {
           verse: 16,
         ),
         '/bible/john/3?v=16',
+      );
+      expect(
+        AppRoutes.biblePath(
+          bookSlug: AppRoutes.bookSlug(john),
+          chapter: 3,
+          verse: 16,
+          endVerse: 18,
+        ),
+        '/bible/john/3?v=16&end=18',
+      );
+      expect(
+        AppRoutes.biblePathForReading(
+          const LectionaryReading(
+            id: 1,
+            readingKey: 'psalm_23',
+            readingType: 'psalm',
+            bookNumber: 21,
+            bookName: 'Psalms',
+            chapter: 23,
+            verseRange: '1-6',
+            citation: 'Psalm 23:1-6',
+          ),
+        ),
+        '/bible/psalms/22?v=1&end=6',
       );
       expect(
         AppRoutes.findBibleBook('1-corinthians')?.bookNumber,
@@ -169,7 +199,9 @@ void main() {
     testWidgets('/bible/:book/:chapter?v=... opens BibleTab at target verse', (
       tester,
     ) async {
-      final router = createAppRouter(initialLocation: '/bible/john/3?v=16');
+      final router = createAppRouter(
+        initialLocation: '/bible/john/3?v=16&end=18',
+      );
       addTearDown(router.dispose);
 
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
@@ -182,7 +214,99 @@ void main() {
       expect(home.initialBibleTarget?.book.abbrev, 'JHN');
       expect(home.initialBibleTarget?.chapter, 3);
       expect(home.initialBibleTarget?.verse, 16);
+      expect(home.initialBibleTarget?.endVerse, 18);
     });
+
+    testWidgets(
+      'tapping MassReadingCard header in MissalTab jumps to reading in context in BibleTab and supports re-jumping after returning',
+      (tester) async {
+        TimeHelper.setCustomTime(DateTime(2026, 3, 25));
+        final previousDb = BibleDatabaseHelper.db;
+        final testDb = BibleDatabase(NativeDatabase.memory());
+        BibleDatabaseHelper.db = testDb;
+        SaintDatabase.mockSaints = const [];
+        PsalmResponseService.setEmptyForTesting();
+        PrayerDatabase.mockSettings = UserSettings(missalReadingsOnly: true);
+        UserSettingsController.instance.resetForTesting();
+        addTearDown(() async {
+          TimeHelper.setCustomTime(null);
+          BibleDatabaseHelper.db = previousDb;
+          SaintDatabase.mockSaints = null;
+          PsalmResponseService.clear();
+          await testDb.close();
+        });
+
+        // Deterministically pre-seed the in-memory lectionary before mounting.
+        await tester.runAsync(() => testDb.getReadings('feast_annunciation'));
+
+        final router = createAppRouter(
+          initialLocation: '/missal?date=2026-03-25',
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+
+        Future<void> waitForMissalReadingsLoaded() async {
+          for (var i = 0; i < 50; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 20)),
+            );
+            await tester.pump();
+            if (find
+                    .byKey(const ValueKey('open_in_bible_gospel'))
+                    .evaluate()
+                    .isNotEmpty &&
+                find.byType(CircularProgressIndicator).evaluate().isEmpty &&
+                find.text('Loading scripture...').evaluate().isEmpty) {
+              break;
+            }
+          }
+        }
+
+        await waitForMissalReadingsLoaded();
+
+        Future<void> tapGospelAndAssertBibleTarget() async {
+          final jumpTarget = find.byKey(const ValueKey('open_in_bible_gospel'));
+          expect(jumpTarget, findsOneWidget);
+          await tester.ensureVisible(jumpTarget);
+          await tester.pump();
+          await tester.tap(jumpTarget);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(find.byType(BibleTab), findsOneWidget);
+          expect(
+            router.routeInformationProvider.value.uri.toString(),
+            '/bible/luke/1?v=26&end=38',
+          );
+          final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+          expect(home.selectedTab, 2);
+          expect(home.initialBibleTarget?.book.abbrev, 'LUK');
+          expect(home.initialBibleTarget?.chapter, 1);
+          expect(home.initialBibleTarget?.verse, 26);
+          expect(home.initialBibleTarget?.endVerse, 38);
+
+          final chapterViews = tester
+              .widgetList<BibleChapterView>(find.byType(BibleChapterView))
+              .where((view) => view.book.abbrev == 'LUK' && view.chapter == 1)
+              .toList();
+          expect(chapterViews, hasLength(1));
+          final chapterView = chapterViews.single;
+          expect(chapterView.scrollToVerse, 26);
+          expect(chapterView.highlightStartVerse, 26);
+          expect(chapterView.highlightEndVerse, 38);
+        }
+
+        await tapGospelAndAssertBibleTarget();
+
+        // Return to Missal and jump to the same reading a second time.
+        await tester.tap(find.text('Missal'));
+        await tester.pump();
+        await waitForMissalReadingsLoaded();
+
+        await tapGospelAndAssertBibleTarget();
+      },
+    );
 
     testWidgets('/bible/notes renders BibleNotesScreen', (tester) async {
       final router = createAppRouter(initialLocation: AppRoutes.bibleNotes);

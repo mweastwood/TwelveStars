@@ -59,6 +59,7 @@ class MissalTab extends StatefulWidget {
   final Animation<double>? languageSelectorAnimation;
   final ScrollController? scrollController;
   final double fontSize;
+  final ValueChanged<LectionaryReading>? onOpenReadingInBible;
 
   const MissalTab({
     super.key,
@@ -68,6 +69,7 @@ class MissalTab extends StatefulWidget {
     this.languageSelectorAnimation,
     this.scrollController,
     this.fontSize = 16.0,
+    this.onOpenReadingInBible,
   });
 
   @override
@@ -626,6 +628,7 @@ class _MissalTabState extends State<MissalTab>
                                         _activeSelection = selection;
                                       });
                                     },
+                                    onOpenInBible: widget.onOpenReadingInBible,
                                   ),
                                 );
                               }),

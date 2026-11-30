@@ -114,6 +114,7 @@ class _HomeScreenState extends State<HomeScreen>
           target.book,
           target.chapter,
           verse: target.verse,
+          endVerse: target.endVerse,
         );
       });
     }
@@ -147,6 +148,7 @@ class _HomeScreenState extends State<HomeScreen>
           target.book,
           target.chapter,
           verse: target.verse,
+          endVerse: target.endVerse,
         );
       });
     }
@@ -287,6 +289,46 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  void _openReadingInBible(LectionaryReading reading) {
+    final target = AppRoutes.bibleTargetForReading(reading);
+    if (target == null) return;
+
+    if (_currentTab != 2 &&
+        _languageSelectorController.animationController.isAnimating) {
+      _languageSelectorController.syncExpanded(
+        _languageSelectorController.isExpanded,
+      );
+    }
+
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(
+        AppRoutes.biblePath(
+          bookSlug: AppRoutes.bookSlug(target.book),
+          chapter: target.chapter,
+          verse: target.verse,
+          endVerse: target.endVerse,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _currentTab = 2;
+      if (_isSearching) {
+        _closeSearch();
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bibleTabKey.currentState?.navigateToChapter(
+        target.book,
+        target.chapter,
+        verse: target.verse,
+        endVerse: target.endVerse,
+      );
+    });
+  }
+
   Widget _buildActiveTab(ThemeData theme, {required bool isWide}) {
     switch (_currentTab) {
       case 0:
@@ -297,6 +339,7 @@ class _HomeScreenState extends State<HomeScreen>
           languageSelectorAnimation: _languageSelectorController.animation,
           scrollController: _missalScrollController,
           fontSize: _fontSize,
+          onOpenReadingInBible: _openReadingInBible,
         );
       case 1:
         if (_loading) {
