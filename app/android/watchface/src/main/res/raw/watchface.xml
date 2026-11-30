@@ -128,13 +128,13 @@
             <!-- Current temperature nestled in the dark cloud space below the moon -->
             <Condition>
                 <Expressions>
-                    <Expression name="has_weather">[WEATHER.IS_AVAILABLE]</Expression>
+                    <Expression name="has_weather"><![CDATA[[WEATHER.IS_AVAILABLE] && ![WEATHER.IS_ERROR]]]></Expression>
                 </Expressions>
                 <Compare expression="has_weather">
                     <PartText x="21" y="73" width="80" height="32">
                         <Text align="CENTER" ellipsis="TRUE">
                             <Font family="classic_serif" size="23" weight="NORMAL" color="[CONFIGURATION.liturgicalTheme.2]">
-                                <Template>%d°<Parameter expression="[WEATHER.TEMPERATURE]" /></Template>
+                                <Template>%d°<Parameter expression="round([WEATHER.TEMPERATURE])" /></Template>
                             </Font>
                         </Text>
                     </PartText>
