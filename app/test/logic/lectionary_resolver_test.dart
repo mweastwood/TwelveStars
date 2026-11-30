@@ -281,5 +281,96 @@ void main() {
         }
       },
     );
+
+    group('resolveReadingBibleTarget', () {
+      test('resolves standard single-chapter reading range', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 51,
+          defaultChapter: 1,
+          defaultVerseRange: '26-38',
+          citation: 'Luke 1:26-38',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(
+            bookNumber: 51,
+            chapter: 1,
+            startVerse: 26,
+            endVerse: 38,
+          ),
+        );
+      });
+
+      test('maps Modern Psalm chapter and verses to Vulgate coordinates', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 21,
+          defaultChapter: 23,
+          defaultVerseRange: '1-6',
+          citation: 'Psalm 23:1-6',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(
+            bookNumber: 21,
+            chapter: 22,
+            startVerse: 1,
+            endVerse: 6,
+          ),
+        );
+      });
+
+      test(
+        'highlights only first contiguous verse run for disjoint Psalms',
+        () {
+          final target = resolveReadingBibleTarget(
+            bookNumber: 21,
+            defaultChapter: 116,
+            defaultVerseRange: '12-13, 15-16, 17-18',
+            citation: 'Psalm 116:12-13, 15-16, 17-18',
+          );
+          // Modern Psalm 116:12-13 -> Vulgate Psalm 115:3-4
+          expect(
+            target,
+            const LectionaryBibleTarget(
+              bookNumber: 21,
+              chapter: 115,
+              startVerse: 3,
+              endVerse: 4,
+            ),
+          );
+        },
+      );
+
+      test('resolves multi-chapter crossing to starting chapter and verse', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 2,
+          defaultChapter: 11,
+          defaultVerseRange: '10',
+          citation: 'Exodus 11:10—12:14',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(
+            bookNumber: 2,
+            chapter: 11,
+            startVerse: 10,
+            endVerse: 10,
+          ),
+        );
+      });
+
+      test('resolves whole-chapter reading without verse highlight', () {
+        final target = resolveReadingBibleTarget(
+          bookNumber: 21,
+          defaultChapter: 117,
+          defaultVerseRange: 'all',
+          citation: 'Psalm 117',
+        );
+        expect(
+          target,
+          const LectionaryBibleTarget(bookNumber: 21, chapter: 116),
+        );
+      });
+    });
   });
 }

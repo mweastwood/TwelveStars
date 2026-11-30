@@ -1,8 +1,12 @@
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
+import 'package:twelve_stars/logic/psalm_response_service.dart';
+import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
@@ -80,6 +84,30 @@ void main() {
           verse: 16,
         ),
         '/bible/john/3?v=16',
+      );
+      expect(
+        AppRoutes.biblePath(
+          bookSlug: AppRoutes.bookSlug(john),
+          chapter: 3,
+          verse: 16,
+          endVerse: 18,
+        ),
+        '/bible/john/3?v=16&end=18',
+      );
+      expect(
+        AppRoutes.biblePathForReading(
+          const LectionaryReading(
+            id: 1,
+            readingKey: 'psalm_23',
+            readingType: 'psalm',
+            bookNumber: 21,
+            bookName: 'Psalms',
+            chapter: 23,
+            verseRange: '1-6',
+            citation: 'Psalm 23:1-6',
+          ),
+        ),
+        '/bible/psalms/22?v=1&end=6',
       );
       expect(
         AppRoutes.findBibleBook('1-corinthians')?.bookNumber,
@@ -169,7 +197,9 @@ void main() {
     testWidgets('/bible/:book/:chapter?v=... opens BibleTab at target verse', (
       tester,
     ) async {
-      final router = createAppRouter(initialLocation: '/bible/john/3?v=16');
+      final router = createAppRouter(
+        initialLocation: '/bible/john/3?v=16&end=18',
+      );
       addTearDown(router.dispose);
 
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
@@ -182,7 +212,65 @@ void main() {
       expect(home.initialBibleTarget?.book.abbrev, 'JHN');
       expect(home.initialBibleTarget?.chapter, 3);
       expect(home.initialBibleTarget?.verse, 16);
+      expect(home.initialBibleTarget?.endVerse, 18);
     });
+
+    testWidgets(
+      'tapping MassReadingCard header in MissalTab jumps to reading in context in BibleTab',
+      (tester) async {
+        final previousDb = BibleDatabaseHelper.db;
+        final testDb = BibleDatabase(NativeDatabase.memory());
+        BibleDatabaseHelper.db = testDb;
+        SaintDatabase.mockSaints = const [];
+        PsalmResponseService.setEmptyForTesting();
+        PrayerDatabase.mockSettings = UserSettings(missalReadingsOnly: true);
+        UserSettingsController.instance.resetForTesting();
+        addTearDown(() async {
+          BibleDatabaseHelper.db = previousDb;
+          SaintDatabase.mockSaints = null;
+          PsalmResponseService.clear();
+          await testDb.close();
+        });
+
+        final router = createAppRouter(
+          initialLocation: '/missal?date=2026-03-25',
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        // Let MissalTab._loadData finish so FutureBuilder mounts and invokes getReadings.
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        // Let Drift seed the lectionary and resolve getReadings for Annunciation (Luke 1:26-38).
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+        await tester.pump();
+
+        final jumpTarget = find.byKey(const ValueKey('open_in_bible_gospel'));
+        expect(jumpTarget, findsOneWidget);
+        await tester.ensureVisible(jumpTarget);
+        await tester.pump();
+        await tester.tap(jumpTarget);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(BibleTab), findsOneWidget);
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          '/bible/luke/1?v=26&end=38',
+        );
+        final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+        expect(home.selectedTab, 2);
+        expect(home.initialBibleTarget?.book.abbrev, 'LUK');
+        expect(home.initialBibleTarget?.chapter, 1);
+        expect(home.initialBibleTarget?.verse, 26);
+        expect(home.initialBibleTarget?.endVerse, 38);
+      },
+    );
 
     testWidgets('/bible/notes renders BibleNotesScreen', (tester) async {
       final router = createAppRouter(initialLocation: AppRoutes.bibleNotes);

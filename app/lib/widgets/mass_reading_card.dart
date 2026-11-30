@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
@@ -12,6 +13,7 @@ import 'package:twelve_stars/logic/reader/reader_node_id.dart';
 import 'package:twelve_stars/logic/reader/reader_selection_controller.dart';
 import 'package:twelve_stars/logic/reverse_citation_service.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
+import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/widgets/bible_verse_row.dart';
 import 'package:twelve_stars/widgets/reader/bible_verse_modals.dart';
 import 'package:twelve_stars/widgets/reader/mass_psalm_widgets.dart';
@@ -68,6 +70,7 @@ class MassReadingCard extends StatefulWidget {
   final PrayerLanguage? compareLanguage;
   final bool isSelected;
   final ValueChanged<MassReadingSelection?>? onSelectionChanged;
+  final ValueChanged<LectionaryReading>? onOpenInBible;
 
   const MassReadingCard({
     super.key,
@@ -77,6 +80,7 @@ class MassReadingCard extends StatefulWidget {
     this.compareLanguage,
     this.isSelected = false,
     this.onSelectionChanged,
+    this.onOpenInBible,
   });
 
   @override
@@ -84,7 +88,6 @@ class MassReadingCard extends StatefulWidget {
 }
 
 class _MassReadingCardState extends State<MassReadingCard> {
-  bool _isExpanded = true;
   bool _isLoading = false;
   List<BibleVerse>? _verses;
   List<List<BibleVerse>>? _psalmStanzas;
@@ -537,15 +540,17 @@ class _MassReadingCardState extends State<MassReadingCard> {
     return (spec: spec, verses: orderedResponse);
   }
 
-  void _toggleExpanded() {
-    setState(() {
-      _isExpanded = !_isExpanded;
-      if (!_isExpanded) {
-        _clearSelection();
+  void _handleOpenInBible() {
+    if (widget.onOpenInBible != null) {
+      widget.onOpenInBible!(widget.reading);
+      return;
+    }
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      final path = AppRoutes.biblePathForReading(widget.reading);
+      if (path != null) {
+        router.go(path);
       }
-    });
-    if (_isExpanded) {
-      _loadVerses();
     }
   }
 
@@ -885,104 +890,109 @@ class _MassReadingCardState extends State<MassReadingCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header row
-            InkWell(
-              onTap: _toggleExpanded,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4.0),
-                child: Row(
-                  children: [
-                    Icon(
-                      _readingIcon,
-                      color: theme.colorScheme.primary,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      _readingTitle,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _displayHeaderCitation,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                          fontWeight: FontWeight.w500,
+            // Header row (tap to jump to this reading in context in the Bible tab)
+            Tooltip(
+              message: 'Read in Bible',
+              child: InkWell(
+                key: ValueKey('open_in_bible_${widget.reading.readingType}'),
+                onTap: _handleOpenInBible,
+                borderRadius: BorderRadius.circular(8),
+                child: Semantics(
+                  button: true,
+                  label: 'Read $_displayHeaderCitation in Bible',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4.0),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _readingIcon,
+                          color: theme.colorScheme.primary,
+                          size: 22,
                         ),
-                        textAlign: TextAlign.end,
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                      ),
+                        const SizedBox(width: 10),
+                        Text(
+                          _readingTitle,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _displayHeaderCitation,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontStyle: FontStyle.italic,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            textAlign: TextAlign.end,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.open_in_new_rounded,
+                          size: 18,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      _isExpanded ? Icons.expand_less : Icons.expand_more,
-                      size: 20,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-            // Expanded content
-            if (_isExpanded) ...[
-              const SizedBox(height: 12),
-              Divider(
-                height: 1,
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-              ),
-              const SizedBox(height: 12),
-              if (_isLoading)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: Text(
-                    'Loading scripture...',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    ),
+            const SizedBox(height: 12),
+            Divider(
+              height: 1,
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+            ),
+            const SizedBox(height: 12),
+            if (_isLoading)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                child: Text(
+                  'Loading scripture...',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontStyle: FontStyle.italic,
                   ),
-                )
-              else if (_errorMessage != null)
-                Text(
-                  'Error loading scripture: $_errorMessage',
-                  style: TextStyle(color: theme.colorScheme.error),
-                )
-              else if (_verses == null || _verses!.isEmpty)
-                const Text('No verses found for this reading range.')
-              else ...[
-                if (widget.reading.readingType.toLowerCase() == 'gospel')
-                  MassReadingIntroDialogue(
-                    reading: widget.reading,
-                    primaryLanguage: widget.primaryLanguage,
-                    compareLanguage: widget.compareLanguage,
-                    fontSize: widget.fontSize,
-                  ),
-                if (_isPsalm &&
-                    _psalmStanzas != null &&
-                    _psalmStanzas!.isNotEmpty)
-                  ..._buildPsalmContent()
-                else
-                  ..._verses!.asMap().entries.map(
-                    (entry) => _buildVerseRow(entry.value, entry.key),
-                  ),
-                if (!_isPsalm)
-                  MassReadingConcludingDialogue(
-                    reading: widget.reading,
-                    primaryLanguage: widget.primaryLanguage,
-                    compareLanguage: widget.compareLanguage,
-                    fontSize: widget.fontSize,
-                  ),
-                if (widget.onSelectionChanged == null &&
-                    _selectionController.hasSelection)
-                  _buildSelectionActionBar(theme),
-              ],
+                ),
+              )
+            else if (_errorMessage != null)
+              Text(
+                'Error loading scripture: $_errorMessage',
+                style: TextStyle(color: theme.colorScheme.error),
+              )
+            else if (_verses == null || _verses!.isEmpty)
+              const Text('No verses found for this reading range.')
+            else ...[
+              if (widget.reading.readingType.toLowerCase() == 'gospel')
+                MassReadingIntroDialogue(
+                  reading: widget.reading,
+                  primaryLanguage: widget.primaryLanguage,
+                  compareLanguage: widget.compareLanguage,
+                  fontSize: widget.fontSize,
+                ),
+              if (_isPsalm &&
+                  _psalmStanzas != null &&
+                  _psalmStanzas!.isNotEmpty)
+                ..._buildPsalmContent()
+              else
+                ..._verses!.asMap().entries.map(
+                  (entry) => _buildVerseRow(entry.value, entry.key),
+                ),
+              if (!_isPsalm)
+                MassReadingConcludingDialogue(
+                  reading: widget.reading,
+                  primaryLanguage: widget.primaryLanguage,
+                  compareLanguage: widget.compareLanguage,
+                  fontSize: widget.fontSize,
+                ),
+              if (widget.onSelectionChanged == null &&
+                  _selectionController.hasSelection)
+                _buildSelectionActionBar(theme),
             ],
           ],
         ),

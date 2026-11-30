@@ -460,19 +460,31 @@ class BibleTabState extends State<BibleTab>
     }
   }
 
-  void navigateToChapter(BibleBook book, int chapterNum, {int? verse}) =>
-      _navigateToChapter(book, chapterNum, verse: verse);
+  void navigateToChapter(
+    BibleBook book,
+    int chapterNum, {
+    int? verse,
+    int? endVerse,
+  }) => _navigateToChapter(book, chapterNum, verse: verse, endVerse: endVerse);
 
-  void _navigateToChapter(BibleBook book, int chapterNum, {int? verse}) {
+  void _navigateToChapter(
+    BibleBook book,
+    int chapterNum, {
+    int? verse,
+    int? endVerse,
+  }) {
     final pageIndex = getCanonicalChapterIndex(book.bookNumber, chapterNum);
     if (pageIndex != -1) {
       if (verse != null) {
+        final effectiveEnd = (endVerse != null && endVerse >= verse)
+            ? endVerse
+            : verse;
         setState(() {
           _targetBookNumber = book.bookNumber;
           _targetChapter = chapterNum;
           _scrollToVerse = verse;
           _highlightStartVerse = verse;
-          _highlightEndVerse = verse;
+          _highlightEndVerse = effectiveEnd;
           _navigationSessionId = DateTime.now().millisecondsSinceEpoch
               .toString();
         });

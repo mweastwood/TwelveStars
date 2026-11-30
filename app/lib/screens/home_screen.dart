@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/bible_metadata.dart';
+import 'package:twelve_stars/logic/lectionary_resolver.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
@@ -114,6 +116,7 @@ class _HomeScreenState extends State<HomeScreen>
           target.book,
           target.chapter,
           verse: target.verse,
+          endVerse: target.endVerse,
         );
       });
     }
@@ -147,6 +150,7 @@ class _HomeScreenState extends State<HomeScreen>
           target.book,
           target.chapter,
           verse: target.verse,
+          endVerse: target.endVerse,
         );
       });
     }
@@ -287,6 +291,56 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  void _openReadingInBible(LectionaryReading reading) {
+    final target = resolveReadingBibleTarget(
+      bookNumber: reading.bookNumber,
+      defaultChapter: reading.chapter,
+      defaultVerseRange: reading.verseRange,
+      citation: reading.citation,
+    );
+    final book = catholicBooksByNumber[target.bookNumber];
+    if (book == null ||
+        target.chapter < 1 ||
+        target.chapter > book.chaptersCount) {
+      return;
+    }
+
+    if (_currentTab != 2 &&
+        _languageSelectorController.animationController.isAnimating) {
+      _languageSelectorController.syncExpanded(
+        _languageSelectorController.isExpanded,
+      );
+    }
+
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(
+        AppRoutes.biblePath(
+          bookSlug: AppRoutes.bookSlug(book),
+          chapter: target.chapter,
+          verse: target.startVerse,
+          endVerse: target.endVerse,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _currentTab = 2;
+      if (_isSearching) {
+        _closeSearch();
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bibleTabKey.currentState?.navigateToChapter(
+        book,
+        target.chapter,
+        verse: target.startVerse,
+        endVerse: target.endVerse,
+      );
+    });
+  }
+
   Widget _buildActiveTab(ThemeData theme, {required bool isWide}) {
     switch (_currentTab) {
       case 0:
@@ -297,6 +351,7 @@ class _HomeScreenState extends State<HomeScreen>
           languageSelectorAnimation: _languageSelectorController.animation,
           scrollController: _missalScrollController,
           fontSize: _fontSize,
+          onOpenReadingInBible: _openReadingInBible,
         );
       case 1:
         if (_loading) {

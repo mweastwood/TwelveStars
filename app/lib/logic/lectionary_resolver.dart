@@ -941,3 +941,107 @@ String formatPsalmResponseCitation({
   }
   return '$displayBook $vulStr ($modStr)';
 }
+
+/// Canonical Vulgate coordinates for jumping from a Mass lectionary reading
+/// to its full chapter context in the Bible reader.
+class LectionaryBibleTarget {
+  final int bookNumber;
+  final int chapter;
+  final int? startVerse;
+  final int? endVerse;
+
+  const LectionaryBibleTarget({
+    required this.bookNumber,
+    required this.chapter,
+    this.startVerse,
+    this.endVerse,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LectionaryBibleTarget &&
+          runtimeType == other.runtimeType &&
+          bookNumber == other.bookNumber &&
+          chapter == other.chapter &&
+          startVerse == other.startVerse &&
+          endVerse == other.endVerse;
+
+  @override
+  int get hashCode => Object.hash(bookNumber, chapter, startVerse, endVerse);
+
+  @override
+  String toString() =>
+      'LectionaryBibleTarget(bookNumber: $bookNumber, chapter: $chapter, startVerse: $startVerse, endVerse: $endVerse)';
+}
+
+/// Resolves a lectionary reading into canonical Vulgate coordinates for the
+/// Bible reader, highlighting the first contiguous verse run in the starting
+/// chapter so omitted verses are not highlighted.
+LectionaryBibleTarget resolveReadingBibleTarget({
+  required int bookNumber,
+  required int defaultChapter,
+  required String defaultVerseRange,
+  required String citation,
+}) {
+  final ranges = resolveReadingRanges(
+    bookNumber: bookNumber,
+    defaultChapter: defaultChapter,
+    defaultVerseRange: defaultVerseRange,
+    citation: citation,
+  );
+  if (ranges.isEmpty) {
+    final mapped = BibleVerseResolver.mapLectionaryToVulgateRanges(
+      bookNumber: bookNumber,
+      chapter: defaultChapter,
+      verses: const [],
+    );
+    final targetChapter = mapped.isNotEmpty
+        ? mapped.first.chapter
+        : defaultChapter;
+    return LectionaryBibleTarget(
+      bookNumber: bookNumber,
+      chapter: targetChapter,
+    );
+  }
+
+  final first = ranges.first;
+  final verses = first.verses;
+  if (verses != null && verses.isNotEmpty) {
+    final start = verses.first;
+    var end = start;
+    for (int i = 1; i < verses.length; i++) {
+      if (verses[i] == end + 1) {
+        end = verses[i];
+      } else {
+        break;
+      }
+    }
+    return LectionaryBibleTarget(
+      bookNumber: bookNumber,
+      chapter: first.chapter,
+      startVerse: start,
+      endVerse: end,
+    );
+  }
+
+  if (first.startVerseLimit != null) {
+    return LectionaryBibleTarget(
+      bookNumber: bookNumber,
+      chapter: first.chapter,
+      startVerse: first.startVerseLimit,
+      endVerse: first.startVerseLimit,
+    );
+  }
+
+  if (first.endVerseLimit != null) {
+    return LectionaryBibleTarget(
+      bookNumber: bookNumber,
+      chapter: first.chapter,
+      startVerse: 1,
+      endVerse: first.endVerseLimit,
+    );
+  }
+
+  return LectionaryBibleTarget(bookNumber: bookNumber, chapter: first.chapter);
+}
