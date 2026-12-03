@@ -221,13 +221,8 @@ class MainActivity : ComponentActivity() {
         refreshStatusJob?.cancel()
         refreshStatusJob = lifecycleScope.launch {
             val todayColor = currentLiturgicalColor()
-            val todayThemeKey = WatchFacePushController.themeKeyForColor(todayColor)
-            val prefs = getSharedPreferences(PREFS_WATCHFACE, MODE_PRIVATE)
-            if (prefs.getString(KEY_LAST_THEME, null) != todayThemeKey) {
-                if (watchFacePushController.syncColorIfInstalled(todayColor)) {
-                    prefs.edit().putString(KEY_LAST_THEME, todayThemeKey).apply()
-                }
-            }
+            // Check active state and update UI before updateWatchFace() per Watch Face Push
+            // guidance, so the chip stays accurate and cannot race a mid-flight swap.
             val active = watchFacePushController.isBundledWatchFaceActive()
             if (!watchFaceBusyState) {
                 watchFaceActiveState = active
@@ -236,6 +231,7 @@ class MainActivity : ComponentActivity() {
                     watchFaceStatusDetailState = null
                 }
             }
+            watchFacePushController.syncColorIfInstalled(todayColor)
         }
     }
 
@@ -269,19 +265,11 @@ class MainActivity : ComponentActivity() {
                     WatchFacePushOutcome.Activated,
                     WatchFacePushOutcome.AlreadyActive,
                     -> {
-                        getSharedPreferences(PREFS_WATCHFACE, MODE_PRIVATE)
-                            .edit()
-                            .putString(KEY_LAST_THEME, WatchFacePushController.themeKeyForColor(todayColor))
-                            .apply()
                         watchFaceActiveState = true
                         watchFaceButtonLabelState = LABEL_WATCH_FACE_ACTIVE
                         watchFaceStatusDetailState = null
                     }
                     is WatchFacePushOutcome.InstalledPickInGallery -> {
-                        getSharedPreferences(PREFS_WATCHFACE, MODE_PRIVATE)
-                            .edit()
-                            .putString(KEY_LAST_THEME, WatchFacePushController.themeKeyForColor(todayColor))
-                            .apply()
                         watchFaceActiveState = false
                         watchFaceButtonLabelState = LABEL_ADDED_TO_PICKER
                         watchFaceStatusDetailState = outcome.detail
@@ -303,8 +291,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_GOSPEL = "extra_open_gospel"
         private const val STATE_SHOW_ROSARY = "state_show_rosary"
         private const val STATE_SHOW_GOSPEL = "state_show_gospel"
-        private const val PREFS_WATCHFACE = "twelve_stars_watchface_push"
-        private const val KEY_LAST_THEME = "last_pushed_liturgical_theme_v2"
         private const val LABEL_SET_WATCH_FACE = "Set Watch Face"
         private const val LABEL_SETTING_WATCH_FACE = "Setting..."
         private const val LABEL_WATCH_FACE_ACTIVE = "Watch Face Active"

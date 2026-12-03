@@ -3,45 +3,33 @@ package com.mweastwood.twelve_stars.wear.watchfacepush
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.mweastwood.twelve_stars.wear.R
-import com.mweastwood.twelve_stars.wear.data.LiturgicalColor
-import com.mweastwood.twelve_stars.wear.data.LiturgicalRepository
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
-import java.time.LocalDate
+import android.os.UserManager
 
 /**
- * Keeps the pushed Twelve Stars watch face up to date whenever the Wear OS app is upgraded.
+ * Keeps the pushed Twelve Stars watch face up to date when the Wear OS app is upgraded
+ * or when system time/timezone changes cross into a new liturgical day by delegating
+ * the APK push to [WatchFaceSyncWorker] outside the 10-second BroadcastReceiver ANR window.
  */
-class WatchFaceUpdateReceiver : BroadcastReceiver() {
+class WatchFaceUpdateReceiver internal constructor(
+    private val isSupportedCheck: (Context) -> Boolean,
+    private val enqueueSync: (Context, Boolean) -> Unit,
+) : BroadcastReceiver() {
+    constructor() : this(
+        isSupportedCheck = { WatchFacePushController(it).isSupported() },
+        enqueueSync = WatchFaceSyncWorker::enqueue,
+    )
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        val controller = WatchFacePushController(context)
-        if (!controller.isSupported()) return
+        val action = intent.action ?: return
+        val isPackageUpgrade = action == Intent.ACTION_MY_PACKAGE_REPLACED
+        val isTimeChange = action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED
+        if (!isPackageUpgrade && !isTimeChange) return
 
-        val pendingResult = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                withTimeout(UPDATE_TIMEOUT_MS) {
-                    val todayColor = runCatching {
-                        context.resources.openRawResource(R.raw.liturgical_calendar).use { stream ->
-                            LiturgicalRepository.loadFromStream(stream).dayForDate(LocalDate.now())?.color
-                        }
-                    }.getOrNull() ?: LiturgicalColor.GREEN
-                    controller.installOrUpdateWatchFace(todayColor)
-                }
-            } catch (_: Exception) {
-                // Best-effort update; users can also update/activate from the main screen.
-            } finally {
-                pendingResult.finish()
-            }
-        }
-    }
+        val userManager = context.getSystemService(UserManager::class.java)
+        if (userManager != null && !userManager.isUserUnlocked) return
 
-    companion object {
-        private const val UPDATE_TIMEOUT_MS = 8_000L
+        if (!isSupportedCheck(context)) return
+
+        enqueueSync(context, isPackageUpgrade)
     }
 }
