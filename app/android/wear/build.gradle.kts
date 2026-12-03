@@ -49,6 +49,9 @@ abstract class PrepareDefaultWatchFaceTask : DefaultTask() {
     @get:Input
     abstract val callerPackageName: Property<String>
 
+    @get:Input
+    abstract val bundledWatchFaceVersionCode: Property<Int>
+
     @get:OutputDirectory
     abstract val assetsOutputDir: DirectoryProperty
 
@@ -110,11 +113,13 @@ abstract class PrepareDefaultWatchFaceTask : DefaultTask() {
         // Also provide default_watchface.apk for Wear OS 6+ automatic default watch face install.
         greenWatchFaceApk.get().asFile.copyTo(File(assetsDir, "default_watchface.apk"), overwrite = true)
 
+        val wfVersionCode = bundledWatchFaceVersionCode.get()
         val valuesDir = File(resOutputDir.get().asFile, "values")
         valuesDir.mkdirs()
         File(valuesDir, "watchface_push_token.xml").writeText(
             """<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <integer name="bundled_watchface_version_code">$wfVersionCode</integer>
     <string name="default_wf_token" translatable="false">$greenToken</string>
     <string name="wf_token_green" translatable="false">$greenToken</string>
     <string name="wf_token_purple" translatable="false">$purpleToken</string>
@@ -261,6 +266,9 @@ androidComponents {
             roseWatchFaceApk.set(themedApk("rose"))
             validatorClasspath.from(watchFaceValidator)
             callerPackageName.set(variant.applicationId)
+            bundledWatchFaceVersionCode.set(
+                (project.findProperty("watchfaceVersionCode") as String?)?.toIntOrNull() ?: 1,
+            )
         }
 
         variant.sources.assets?.addGeneratedSourceDirectory(
@@ -344,6 +352,7 @@ dependencies {
     implementation("androidx.wear.compose:compose-foundation:1.4.1")
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1")
     implementation("androidx.wear.watchfacepush:watchfacepush:1.0.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.wear.tiles:tiles:1.4.1")
     implementation("androidx.wear.protolayout:protolayout:1.2.1")
     implementation("androidx.wear.protolayout:protolayout-material:1.2.1")
@@ -354,6 +363,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250107")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.work:work-testing:2.10.0")
     testImplementation(platform("androidx.compose:compose-bom:2025.02.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.42.0")

@@ -221,10 +221,9 @@ class MainActivity : ComponentActivity() {
         refreshStatusJob?.cancel()
         refreshStatusJob = lifecycleScope.launch {
             val todayColor = currentLiturgicalColor()
-            // Check active state before updateWatchFace() per Watch Face Push guidance,
-            // since active state may transiently change while the system swaps APKs.
+            // Check active state and update UI before updateWatchFace() per Watch Face Push
+            // guidance, so the chip stays accurate and cannot race a mid-flight swap.
             val active = watchFacePushController.isBundledWatchFaceActive()
-            watchFacePushController.syncColorIfInstalled(todayColor)
             if (!watchFaceBusyState) {
                 watchFaceActiveState = active
                 watchFaceButtonLabelState = if (active) LABEL_WATCH_FACE_ACTIVE else LABEL_SET_WATCH_FACE
@@ -232,6 +231,7 @@ class MainActivity : ComponentActivity() {
                     watchFaceStatusDetailState = null
                 }
             }
+            watchFacePushController.syncColorIfInstalled(todayColor)
         }
     }
 

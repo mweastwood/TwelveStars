@@ -17,7 +17,7 @@ import com.mweastwood.twelve_stars.wear.MainActivity
 import com.mweastwood.twelve_stars.wear.R
 import com.mweastwood.twelve_stars.wear.data.LiturgicalDayInfo
 import com.mweastwood.twelve_stars.wear.data.LiturgicalRepository
-import com.mweastwood.twelve_stars.wear.watchfacepush.WatchFacePushController
+import com.mweastwood.twelve_stars.wear.watchfacepush.WatchFaceSyncWorker
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -143,7 +143,7 @@ class LiturgicalComplicationService : SuspendingComplicationDataSourceService() 
             }
         }.getOrNull()
 
-        dayInfo?.let { WatchFacePushController.syncColorInBackground(this, it.color) }
+        dayInfo?.let { WatchFaceSyncWorker.enqueueIfNeeded(this, it.color) }
 
         return buildComplicationData(
             type = request.complicationType,
