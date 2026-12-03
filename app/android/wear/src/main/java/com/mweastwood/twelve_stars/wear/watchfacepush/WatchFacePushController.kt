@@ -2,12 +2,19 @@ package com.mweastwood.twelve_stars.wear.watchfacepush
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
+import android.os.UserManager
+import android.util.Log
 import androidx.wear.watchfacepush.WatchFacePushManager
 import androidx.wear.watchfacepush.WatchFacePushManagerFactory
 import com.mweastwood.twelve_stars.wear.R
 import com.mweastwood.twelve_stars.wear.data.LiturgicalColor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -81,44 +88,69 @@ class WatchFacePushController(
         color: LiturgicalColor = LiturgicalColor.GREEN,
     ): WatchFacePushManager.WatchFaceDetails =
         withContext(Dispatchers.IO) {
-            val manager = managerProvider()
-            val token = validationTokenProvider(color)
-            require(token.isNotBlank()) { "Watch face validation token is blank" }
-
-            val response = manager.listWatchFaces()
-            val existing = response.installedWatchFaceDetails.firstOrNull()
-            val (pfd, cleanup) = openApkFd(color)
-            try {
-                when {
-                    existing != null -> manager.updateWatchFace(existing.slotId, pfd, token)
-                    response.remainingSlotCount > 0 -> manager.addWatchFace(pfd, token)
-                    else -> throw IllegalStateException("No Watch Face Push slots available")
-                }
-            } finally {
-                cleanup()
+            syncMutex.withLock {
+                installOrUpdateWatchFaceLocked(managerProvider(), color)
             }
         }
 
-    suspend fun syncColorIfInstalled(color: LiturgicalColor): Boolean =
+    private suspend fun installOrUpdateWatchFaceLocked(
+        manager: WatchFacePushManager,
+        color: LiturgicalColor,
+    ): WatchFacePushManager.WatchFaceDetails {
+        val token = validationTokenProvider(color)
+        require(token.isNotBlank()) { "Watch face validation token is blank" }
+
+        val response = manager.listWatchFaces()
+        val existing = response.installedWatchFaceDetails.firstOrNull()
+        val (pfd, cleanup) = openApkFd(color)
+        try {
+            return when {
+                existing != null -> manager.updateWatchFace(existing.slotId, pfd, token)
+                response.remainingSlotCount > 0 -> manager.addWatchFace(pfd, token)
+                else -> throw IllegalStateException("No Watch Face Push slots available")
+            }
+        } finally {
+            cleanup()
+        }
+    }
+
+    /**
+     * Checks the actually installed watch face APK's [META_LITURGICAL_THEME] property and
+     * pushes the matching color variant only when it differs (or when [force] is true).
+     *
+     * Returns `true` if the watch face slot was updated, `false` if no update was needed or
+     * if the push could not be completed.
+     */
+    suspend fun syncColorIfInstalled(
+        color: LiturgicalColor,
+        force: Boolean = false,
+    ): Boolean =
         withContext(Dispatchers.IO) {
             if (!isSupported()) return@withContext false
-            try {
-                val manager = managerProvider()
-                val existing = manager.listWatchFaces().installedWatchFaceDetails.firstOrNull()
-                    ?: return@withContext false
-                val token = validationTokenProvider(color)
-                if (token.isBlank()) return@withContext false
-                val (pfd, cleanup) = openApkFd(color)
+            syncMutex.withLock {
                 try {
-                    manager.updateWatchFace(existing.slotId, pfd, token)
-                    true
-                } finally {
-                    cleanup()
+                    val manager = managerProvider()
+                    val existing = manager.listWatchFaces().installedWatchFaceDetails.firstOrNull()
+                        ?: return@withLock false
+                    val targetTheme = themeKeyForColor(color)
+                    if (!force && installedThemeKey(existing) == targetTheme) {
+                        return@withLock false
+                    }
+                    val token = validationTokenProvider(color)
+                    if (token.isBlank()) return@withLock false
+                    val (pfd, cleanup) = openApkFd(color)
+                    try {
+                        manager.updateWatchFace(existing.slotId, pfd, token)
+                        true
+                    } finally {
+                        cleanup()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to sync watch face color to $color", e)
+                    false
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
             }
         }
 
@@ -130,39 +162,78 @@ class WatchFacePushController(
             if (!isSupported()) {
                 return@withContext WatchFacePushOutcome.Failed("Requires Wear OS 6+")
             }
-            try {
-                val manager = managerProvider()
-                val details = installOrUpdateWatchFace(color)
-                if (manager.isWatchFaceActive(details.packageName)) {
-                    return@withContext WatchFacePushOutcome.AlreadyActive
-                }
-                if (!canSetActive) {
-                    return@withContext WatchFacePushOutcome.InstalledPickInGallery("Permission denied")
-                }
+            syncMutex.withLock {
                 try {
-                    manager.setWatchFaceAsActive(details.slotId)
-                    WatchFacePushOutcome.Activated
-                } catch (e: WatchFacePushManager.SetWatchFaceAsActiveException) {
-                    // System limits automatic activation; the watch face is installed in the gallery.
-                    WatchFacePushOutcome.InstalledPickInGallery("Set active code ${e.errorCode}")
-                } catch (_: SecurityException) {
-                    WatchFacePushOutcome.InstalledPickInGallery("Set active permission")
+                    val manager = managerProvider()
+                    val existingBefore = manager.listWatchFaces().installedWatchFaceDetails.firstOrNull()
+                    // Per Watch Face Push guidance, check active state before updateWatchFace()
+                    // because the system swap finishes asynchronously.
+                    val wasAlreadyActive = existingBefore != null &&
+                        manager.isWatchFaceActive(existingBefore.packageName)
+                    val details = installOrUpdateWatchFaceLocked(manager, color)
+                    if (wasAlreadyActive) {
+                        return@withLock WatchFacePushOutcome.AlreadyActive
+                    }
+                    if (existingBefore == null && manager.isWatchFaceActive(details.packageName)) {
+                        return@withLock WatchFacePushOutcome.AlreadyActive
+                    }
+                    if (!canSetActive) {
+                        return@withLock WatchFacePushOutcome.InstalledPickInGallery("Permission denied")
+                    }
+                    try {
+                        manager.setWatchFaceAsActive(details.slotId)
+                        WatchFacePushOutcome.Activated
+                    } catch (e: WatchFacePushManager.SetWatchFaceAsActiveException) {
+                        // System limits automatic activation; the watch face is installed in the gallery.
+                        WatchFacePushOutcome.InstalledPickInGallery("Set active code ${e.errorCode}")
+                    } catch (_: SecurityException) {
+                        WatchFacePushOutcome.InstalledPickInGallery("Set active permission")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: WatchFacePushManager.AddWatchFaceException) {
+                    WatchFacePushOutcome.Failed("Add error ${e.errorCode}")
+                } catch (e: WatchFacePushManager.UpdateWatchFaceException) {
+                    WatchFacePushOutcome.Failed("Update error ${e.errorCode}")
+                } catch (e: Exception) {
+                    WatchFacePushOutcome.Failed(e.message ?: "Unable to install watch face")
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: WatchFacePushManager.AddWatchFaceException) {
-                WatchFacePushOutcome.Failed("Add error ${e.errorCode}")
-            } catch (e: WatchFacePushManager.UpdateWatchFaceException) {
-                WatchFacePushOutcome.Failed("Update error ${e.errorCode}")
-            } catch (e: Exception) {
-                WatchFacePushOutcome.Failed(e.message ?: "Unable to install watch face")
             }
         }
 
     companion object {
+        private const val TAG = "WatchFacePushController"
         const val DEFAULT_WATCHFACE_ASSET = "default_watchface.apk"
+        const val META_LITURGICAL_THEME = "com.mweastwood.twelve_stars.liturgical_theme"
         const val PERMISSION_SET_ACTIVE =
             "com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE"
+
+        private val syncMutex = Mutex()
+        private val backgroundSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /**
+         * Best-effort, non-blocking liturgical color sync safe to invoke from background
+         * entry points such as the hourly liturgical complication update. Skips during
+         * Direct Boot before user unlock and no-ops when the installed watch face APK's
+         * [META_LITURGICAL_THEME] already matches [color].
+         */
+        fun syncColorInBackground(context: Context, color: LiturgicalColor) {
+            val appContext = context.applicationContext
+            val userManager = appContext.getSystemService(UserManager::class.java)
+            if (userManager != null && !userManager.isUserUnlocked) return
+            val controller = WatchFacePushController(appContext)
+            if (!controller.isSupported()) return
+            backgroundSyncScope.launch {
+                controller.syncColorIfInstalled(color)
+            }
+        }
+
+        internal fun installedThemeKey(details: WatchFacePushManager.WatchFaceDetails): String? =
+            runCatching { details.getMetaData(META_LITURGICAL_THEME).invoke().firstOrNull() }
+                .getOrNull()
+                ?.trim()
+                ?.lowercase()
+                ?.takeIf { it.isNotEmpty() }
 
         fun themeKeyForColor(color: LiturgicalColor): String = when (color) {
             LiturgicalColor.GREEN -> "green"

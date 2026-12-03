@@ -28,11 +28,15 @@ class WatchFacePushControllerTest {
         var setActiveCalls = 0
         var lastToken: String? = null
         var lastUpdatedSlotId: String? = null
+        val callLog = mutableListOf<String>()
 
-        override suspend fun listWatchFaces(): WatchFacePushManager.ListWatchFacesResponse =
-            WatchFacePushManager.ListWatchFacesResponse(installed.toList(), remainingSlots)
+        override suspend fun listWatchFaces(): WatchFacePushManager.ListWatchFacesResponse {
+            callLog.add("listWatchFaces")
+            return WatchFacePushManager.ListWatchFacesResponse(installed.toList(), remainingSlots)
+        }
 
         override suspend fun removeWatchFace(slotId: String) {
+            callLog.add("removeWatchFace")
             installed.removeAll { it.slotId == slotId }
             remainingSlots++
         }
@@ -41,6 +45,7 @@ class WatchFacePushControllerTest {
             apkFd: ParcelFileDescriptor,
             validationToken: String,
         ): WatchFacePushManager.WatchFaceDetails {
+            callLog.add("addWatchFace")
             addCalls++
             lastToken = validationToken
             if (failAdd) throw IllegalStateException("Simulated add failure")
@@ -60,6 +65,7 @@ class WatchFacePushControllerTest {
             apkFd: ParcelFileDescriptor,
             validationToken: String,
         ): WatchFacePushManager.WatchFaceDetails {
+            callLog.add("updateWatchFace")
             updateCalls++
             lastToken = validationToken
             lastUpdatedSlotId = slotId
@@ -74,10 +80,13 @@ class WatchFacePushControllerTest {
             return updated
         }
 
-        override suspend fun isWatchFaceActive(watchfacePackageName: String): Boolean =
-            activePackageName == watchfacePackageName
+        override suspend fun isWatchFaceActive(watchfacePackageName: String): Boolean {
+            callLog.add("isWatchFaceActive")
+            return activePackageName == watchfacePackageName
+        }
 
         override suspend fun setWatchFaceAsActive(slotId: String) {
+            callLog.add("setWatchFaceAsActive")
             setActiveCalls++
             if (failSetActiveWithSecurityException) {
                 throw SecurityException("Missing SET_PUSHED_WATCH_FACE_AS_ACTIVE")
@@ -128,7 +137,7 @@ class WatchFacePushControllerTest {
     }
 
     @Test
-    fun installAndActivate_updatesExistingSlotAndSkipsActivationWhenAlreadyActive() = runBlocking {
+    fun installAndActivate_updatesExistingSlotAndChecksActiveBeforeUpdate() = runBlocking {
         val pkg = "com.mweastwood.twelve_stars.watchfacepush.twelve_stars"
         val existing = WatchFacePushManager.WatchFaceDetails(
             slotId = "slot-existing",
@@ -155,15 +164,28 @@ class WatchFacePushControllerTest {
         assertEquals(1, manager.updateCalls)
         assertEquals("slot-existing", manager.lastUpdatedSlotId)
         assertEquals(0, manager.setActiveCalls)
+        val activeCheckIdx = manager.callLog.indexOf("isWatchFaceActive")
+        val updateIdx = manager.callLog.indexOf("updateWatchFace")
+        assertTrue(
+            "isWatchFaceActive must be checked before updateWatchFace, log=${manager.callLog}",
+            activeCheckIdx in 0 until updateIdx,
+        )
+        assertEquals(
+            "isWatchFaceActive must not be called again right after updateWatchFace",
+            activeCheckIdx,
+            manager.callLog.lastIndexOf("isWatchFaceActive"),
+        )
     }
 
     @Test
-    fun syncColorIfInstalled_updatesExistingSlotWithNewColor() = runBlocking {
+    fun syncColorIfInstalled_updatesWhenInstalledMetadataMissingOrMismatched() = runBlocking {
         val existing = WatchFacePushManager.WatchFaceDetails(
             slotId = "slot-1",
             versionCode = 1L,
             packageName = "com.mweastwood.twelve_stars.watchfacepush.twelve_stars",
-            getMetaDataFunc = { emptyList() },
+            getMetaDataFunc = { key ->
+                if (key == WatchFacePushController.META_LITURGICAL_THEME) listOf("green") else emptyList()
+            },
         )
         val manager = FakeWatchFacePushManager(
             installed = mutableListOf(existing),
@@ -176,9 +198,44 @@ class WatchFacePushControllerTest {
             openApkFd = { openTempFd {} },
         )
 
-        assertTrue(controller.syncColorIfInstalled(LiturgicalColor.RED))
+        assertTrue(controller.syncColorIfInstalled(LiturgicalColor.PURPLE))
         assertEquals(1, manager.updateCalls)
-        assertEquals("token-red", manager.lastToken)
+        assertEquals("token-purple", manager.lastToken)
+    }
+
+    @Test
+    fun syncColorIfInstalled_skipsUpdateWhenInstalledMetadataAlreadyMatchesColor() = runBlocking {
+        val existing = WatchFacePushManager.WatchFaceDetails(
+            slotId = "slot-1",
+            versionCode = 1L,
+            packageName = "com.mweastwood.twelve_stars.watchfacepush.twelve_stars",
+            getMetaDataFunc = { key ->
+                if (key == WatchFacePushController.META_LITURGICAL_THEME) listOf("purple") else emptyList()
+            },
+        )
+        val manager = FakeWatchFacePushManager(
+            installed = mutableListOf(existing),
+            remainingSlots = 0,
+        )
+        var openCalls = 0
+        val controller = WatchFacePushController(
+            managerProvider = { manager },
+            isSupportedCheck = { true },
+            validationTokenProvider = { color -> "token-${color.name.lowercase()}" },
+            openApkFd = {
+                openCalls++
+                openTempFd {}
+            },
+        )
+
+        assertFalse(controller.syncColorIfInstalled(LiturgicalColor.PURPLE))
+        assertEquals(0, manager.updateCalls)
+        assertEquals(0, openCalls)
+
+        // force=true still pushes even when metadata matches.
+        assertTrue(controller.syncColorIfInstalled(LiturgicalColor.PURPLE, force = true))
+        assertEquals(1, manager.updateCalls)
+        assertEquals(1, openCalls)
     }
 
     @Test

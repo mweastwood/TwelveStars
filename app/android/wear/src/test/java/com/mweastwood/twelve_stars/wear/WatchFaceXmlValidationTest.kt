@@ -386,5 +386,18 @@ class WatchFaceXmlValidationTest {
             "WatchFace AndroidManifest must declare WFF format version >= 2 for [WEATHER.*] support, found $formatVersion",
             formatVersion != null && formatVersion >= 2,
         )
+
+        val liturgicalThemes = (0 until properties.length)
+            .map { properties.item(it) as Element }
+            .filter {
+                it.getAttributeNS("http://schemas.android.com/apk/res/android", "name") ==
+                    "com.mweastwood.twelve_stars.liturgical_theme"
+            }
+            .map { it.getAttributeNS("http://schemas.android.com/apk/res/android", "value") }
+        assertEquals(
+            "WatchFace AndroidManifest must declare com.mweastwood.twelve_stars.liturgical_theme property once",
+            listOf("\${liturgicalTheme}"),
+            liturgicalThemes,
+        )
     }
 }

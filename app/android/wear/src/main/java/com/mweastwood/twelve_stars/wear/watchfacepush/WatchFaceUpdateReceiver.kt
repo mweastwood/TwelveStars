@@ -3,6 +3,8 @@ package com.mweastwood.twelve_stars.wear.watchfacepush
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.UserManager
+import android.util.Log
 import com.mweastwood.twelve_stars.wear.R
 import com.mweastwood.twelve_stars.wear.data.LiturgicalColor
 import com.mweastwood.twelve_stars.wear.data.LiturgicalRepository
@@ -14,11 +16,20 @@ import kotlinx.coroutines.withTimeout
 import java.time.LocalDate
 
 /**
- * Keeps the pushed Twelve Stars watch face up to date whenever the Wear OS app is upgraded.
+ * Keeps the pushed Twelve Stars watch face up to date when the Wear OS app is upgraded
+ * or when system time/timezone changes cross into a new liturgical day.
  */
 class WatchFaceUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val action = intent.action ?: return
+        val isPackageUpgrade = action == Intent.ACTION_MY_PACKAGE_REPLACED
+        val isTimeChange = action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED
+        if (!isPackageUpgrade && !isTimeChange) return
+
+        val userManager = context.getSystemService(UserManager::class.java)
+        if (userManager != null && !userManager.isUserUnlocked) return
+
         val controller = WatchFacePushController(context)
         if (!controller.isSupported()) return
 
@@ -31,10 +42,14 @@ class WatchFaceUpdateReceiver : BroadcastReceiver() {
                             LiturgicalRepository.loadFromStream(stream).dayForDate(LocalDate.now())?.color
                         }
                     }.getOrNull() ?: LiturgicalColor.GREEN
-                    controller.installOrUpdateWatchFace(todayColor)
+                    if (isPackageUpgrade) {
+                        controller.installOrUpdateWatchFace(todayColor)
+                    } else {
+                        controller.syncColorIfInstalled(todayColor)
+                    }
                 }
-            } catch (_: Exception) {
-                // Best-effort update; users can also update/activate from the main screen.
+            } catch (e: Exception) {
+                Log.w(TAG, "Watch face update failed for action=$action", e)
             } finally {
                 pendingResult.finish()
             }
@@ -42,6 +57,7 @@ class WatchFaceUpdateReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private const val UPDATE_TIMEOUT_MS = 8_000L
+        private const val TAG = "WatchFaceUpdateReceiver"
+        private const val UPDATE_TIMEOUT_MS = 25_000L
     }
 }

@@ -104,11 +104,26 @@ android {
             applicationId = "com.mweastwood.twelve_stars.watchfacepush.twelve_stars"
             resValue("string", "watchface_app_name", "Twelve Stars Watch Face")
         }
-        create("green") { dimension = "theme" }
-        create("purple") { dimension = "theme" }
-        create("red") { dimension = "theme" }
-        create("white") { dimension = "theme" }
-        create("rose") { dimension = "theme" }
+        create("green") {
+            dimension = "theme"
+            manifestPlaceholders["liturgicalTheme"] = "green"
+        }
+        create("purple") {
+            dimension = "theme"
+            manifestPlaceholders["liturgicalTheme"] = "purple"
+        }
+        create("red") {
+            dimension = "theme"
+            manifestPlaceholders["liturgicalTheme"] = "red"
+        }
+        create("white") {
+            dimension = "theme"
+            manifestPlaceholders["liturgicalTheme"] = "white"
+        }
+        create("rose") {
+            dimension = "theme"
+            manifestPlaceholders["liturgicalTheme"] = "rose"
+        }
     }
 
     val hasReleaseSigning = System.getenv("ANDROID_KEYSTORE_PATH") != null ||
