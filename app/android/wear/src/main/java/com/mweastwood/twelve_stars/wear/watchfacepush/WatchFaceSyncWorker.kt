@@ -3,6 +3,7 @@ package com.mweastwood.twelve_stars.wear.watchfacepush
 import android.content.Context
 import android.os.UserManager
 import android.util.Log
+import androidx.work.Configuration
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -67,6 +68,18 @@ class WatchFaceSyncWorker(
 
         fun enqueue(context: Context, forceUpdate: Boolean) {
             val appContext = context.applicationContext
+            val userManager = appContext.getSystemService(UserManager::class.java)
+            if (userManager != null && !userManager.isUserUnlocked) return
+
+            // Complication services are directBootAware="true", so after reboot the process may
+            // start before unlock when InitializationProvider (directBootAware="false") is skipped.
+            // Lazily initialize WorkManager once unlocked if it has not been initialized yet.
+            if (!WorkManager.isInitialized()) {
+                runCatching {
+                    WorkManager.initialize(appContext, Configuration.Builder().build())
+                }
+            }
+
             val request = OneTimeWorkRequestBuilder<WatchFaceSyncWorker>()
                 .setInputData(workDataOf(KEY_FORCE_UPDATE to forceUpdate))
                 .build()

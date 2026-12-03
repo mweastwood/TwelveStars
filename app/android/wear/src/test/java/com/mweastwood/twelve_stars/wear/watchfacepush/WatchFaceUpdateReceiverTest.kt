@@ -113,4 +113,22 @@ class WatchFaceUpdateReceiverTest {
             ),
         )
     }
+
+    @Test
+    fun watchFaceSyncWorker_enqueueSkipsWhenLockedInDirectBoot() {
+        val ctx = context()
+        val config = Configuration.Builder()
+            .setExecutor(SynchronousExecutor())
+            .build()
+        WorkManagerTestInitHelper.initializeTestWorkManager(ctx, config)
+        val userManager = ctx.getSystemService(UserManager::class.java)!!
+        shadowOf(userManager).setUserUnlocked(false)
+
+        WatchFaceSyncWorker.enqueue(ctx, forceUpdate = true)
+
+        val workInfos = WorkManager.getInstance(ctx)
+            .getWorkInfosForUniqueWork(WatchFaceSyncWorker.UNIQUE_WORK_NAME)
+            .get()
+        assertTrue(workInfos.isEmpty())
+    }
 }
