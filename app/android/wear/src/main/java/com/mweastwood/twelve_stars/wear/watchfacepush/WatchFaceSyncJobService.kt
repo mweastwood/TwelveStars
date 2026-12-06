@@ -14,16 +14,17 @@ import com.mweastwood.twelve_stars.wear.data.LiturgicalColor
 import com.mweastwood.twelve_stars.wear.data.LiturgicalRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Lightweight [JobService] that pushes the matching liturgical-color Watch Face Format APK
@@ -31,8 +32,15 @@ import java.util.concurrent.atomic.AtomicInteger
  * guarantees, without pulling in WorkManager/Room or startup ContentProvider overhead.
  */
 class WatchFaceSyncJobService : JobService() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var activeJob: Job? = null
+
+    internal var syncRunner: suspend (Context, Boolean) -> Unit = { ctx, force ->
+        executeSync(ctx, force)
+    }
+    internal var jobFinishedCallback: (JobParameters, Boolean) -> Unit = { params, wantsReschedule ->
+        jobFinished(params, wantsReschedule)
+    }
 
     override fun onStartJob(params: JobParameters): Boolean {
         val userManager = applicationContext.getSystemService(UserManager::class.java)
@@ -42,15 +50,20 @@ class WatchFaceSyncJobService : JobService() {
 
         val forceUpdate = params.extras.getBoolean(KEY_FORCE_UPDATE, false)
         activeJob?.cancel()
-        val job = serviceScope.launch {
+        val job = serviceScope.launch(start = CoroutineStart.LAZY) {
             var wantsReschedule = false
             try {
-                executeSync(applicationContext, forceUpdate)
-                consecutiveFailures.set(0)
+                syncRunner(applicationContext, forceUpdate)
+                withContext(Dispatchers.IO) {
+                    resetConsecutiveFailures(applicationContext)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val failures = consecutiveFailures.incrementAndGet()
+                coroutineContext.ensureActive()
+                val failures = withContext(Dispatchers.IO) {
+                    incrementConsecutiveFailures(applicationContext)
+                }
                 val retryable = e !is IllegalArgumentException &&
                     e !is IllegalStateException &&
                     e !is SecurityException
@@ -66,10 +79,11 @@ class WatchFaceSyncJobService : JobService() {
                 }
             }
             if (isActive) {
-                jobFinished(params, wantsReschedule)
+                jobFinishedCallback(params, wantsReschedule)
             }
         }
         activeJob = job
+        job.start()
         return true
     }
 
@@ -87,13 +101,34 @@ class WatchFaceSyncJobService : JobService() {
 
     companion object {
         private const val TAG = "WatchFaceSyncJobService"
+        private const val PREFS_NAME = "watchface_sync_job"
+        private const val KEY_CONSECUTIVE_FAILURES = "consecutive_failures"
         const val JOB_ID = 12_001
         const val KEY_FORCE_UPDATE = "force_update"
-        private const val MAX_RETRIES = 2
+        internal const val MAX_RETRIES = 2
         private const val INITIAL_BACKOFF_MS = 30_000L
         private const val NEEDS_SYNC_TIMEOUT_MS = 1_500L
 
-        internal val consecutiveFailures = AtomicInteger(0)
+        internal fun resetConsecutiveFailures(context: Context) {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(KEY_CONSECUTIVE_FAILURES, 0)
+                .apply()
+        }
+
+        internal fun incrementConsecutiveFailures(context: Context): Int {
+            val prefs = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val next = prefs.getInt(KEY_CONSECUTIVE_FAILURES, 0) + 1
+            prefs.edit().putInt(KEY_CONSECUTIVE_FAILURES, next).commit()
+            return next
+        }
+
+        internal fun getConsecutiveFailures(context: Context): Int =
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getInt(KEY_CONSECUTIVE_FAILURES, 0)
 
         fun enqueue(context: Context, forceUpdate: Boolean) {
             val appContext = context.applicationContext
@@ -106,7 +141,7 @@ class WatchFaceSyncJobService : JobService() {
                 return
             }
 
-            consecutiveFailures.set(0)
+            resetConsecutiveFailures(appContext)
             val extras = PersistableBundle().apply {
                 putBoolean(KEY_FORCE_UPDATE, forceUpdate)
             }
@@ -115,7 +150,6 @@ class WatchFaceSyncJobService : JobService() {
                 ComponentName(appContext, WatchFaceSyncJobService::class.java),
             )
                 .setExtras(extras)
-                .setOverrideDeadline(0L)
                 .setBackoffCriteria(INITIAL_BACKOFF_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
                 .build()
 
@@ -134,11 +168,15 @@ class WatchFaceSyncJobService : JobService() {
          * the installed watch face APK actually needs a color or version update, avoiding
          * background job overhead on hourly ticks where nothing changed.
          */
-        suspend fun enqueueIfNeeded(context: Context, color: LiturgicalColor) {
+        suspend fun enqueueIfNeeded(
+            context: Context,
+            color: LiturgicalColor,
+            controllerFactory: (Context) -> WatchFacePushController = { WatchFacePushController(it) },
+        ) {
             val appContext = context.applicationContext
             val userManager = appContext.getSystemService(UserManager::class.java)
             if (userManager != null && !userManager.isUserUnlocked) return
-            val controller = WatchFacePushController(appContext)
+            val controller = controllerFactory(appContext)
             if (!controller.isSupported()) return
             val needsUpdate = withTimeoutOrNull(NEEDS_SYNC_TIMEOUT_MS) {
                 controller.needsSync(color)
