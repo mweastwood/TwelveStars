@@ -8,7 +8,7 @@ import android.os.UserManager
 /**
  * Keeps the pushed Twelve Stars watch face up to date when the Wear OS app is upgraded
  * or when system time/timezone changes cross into a new liturgical day by delegating
- * the APK push to [WatchFaceSyncWorker] outside the 10-second BroadcastReceiver ANR window.
+ * the APK push to [WatchFaceSyncJobService] outside the 10-second BroadcastReceiver ANR window.
  */
 class WatchFaceUpdateReceiver internal constructor(
     private val isSupportedCheck: (Context) -> Boolean,
@@ -16,7 +16,7 @@ class WatchFaceUpdateReceiver internal constructor(
 ) : BroadcastReceiver() {
     constructor() : this(
         isSupportedCheck = { WatchFacePushController(it).isSupported() },
-        enqueueSync = WatchFaceSyncWorker::enqueue,
+        enqueueSync = WatchFaceSyncJobService::enqueue,
     )
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
