@@ -412,6 +412,210 @@ class WatchFaceUpdateReceiverTest {
         }
     }
 
+    @Test
+    fun watchFaceSyncJobService_executeSyncThrowsOnNonForcedSyncFailureForRetry() = runBlocking {
+        val ctx = context()
+        val userManager = ctx.getSystemService(UserManager::class.java)!!
+        shadowOf(userManager).setUserUnlocked(true)
+
+        val tempFile = File.createTempFile("sync_fail_test_", ".apk", ctx.cacheDir)
+        try {
+            val installed = WatchFacePushManager.WatchFaceDetails(
+                slotId = "slot-1",
+                versionCode = 1L,
+                packageName = "com.mweastwood.twelve_stars.watchfacepush.twelve_stars",
+                getMetaDataFunc = { key ->
+                    if (key == WatchFacePushController.META_LITURGICAL_THEME) listOf("green") else emptyList()
+                },
+            )
+            val failingManager = object : WatchFacePushManager {
+                override suspend fun listWatchFaces() =
+                    WatchFacePushManager.ListWatchFacesResponse(listOf(installed), 0)
+                override suspend fun removeWatchFace(slotId: String) = Unit
+                override suspend fun addWatchFace(
+                    apkFd: ParcelFileDescriptor,
+                    validationToken: String,
+                ): WatchFacePushManager.WatchFaceDetails = error("unexpected add")
+                override suspend fun updateWatchFace(
+                    slotId: String,
+                    apkFd: ParcelFileDescriptor,
+                    validationToken: String,
+                ): WatchFacePushManager.WatchFaceDetails {
+                    throw WatchFacePushManager.UpdateWatchFaceException(
+                        WatchFacePushManager.UpdateWatchFaceException.ERROR_UNKNOWN,
+                        RuntimeException("ipc timeout"),
+                    )
+                }
+                override suspend fun isWatchFaceActive(watchfacePackageName: String) = true
+                override suspend fun setWatchFaceAsActive(slotId: String) = Unit
+            }
+            val controller = WatchFacePushController(
+                managerProvider = { failingManager },
+                isSupportedCheck = { true },
+                validationTokenProvider = { color -> "token-${WatchFacePushController.themeKeyForColor(color)}" },
+                openApkFd = {
+                    val pfd = ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                    pfd to { runCatching { pfd.close() } }
+                },
+                bundledVersionCodeProvider = { 1L },
+            )
+
+            var caught: Throwable? = null
+            try {
+                WatchFaceSyncJobService.executeSync(
+                    context = ctx,
+                    forceUpdate = false,
+                    controller = controller,
+                    todayProvider = { LocalDate.of(2026, 11, 29) },
+                )
+            } catch (e: IOException) {
+                caught = e
+            }
+            assertNotNull("Non-forced sync failure must throw IOException so JobScheduler retries", caught)
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    @Test
+    fun watchFaceSyncJobService_nonRetryableNonForcedFailureDoesNotReschedule() {
+        val ctx = context()
+        val userManager = ctx.getSystemService(UserManager::class.java)!!
+        shadowOf(userManager).setUserUnlocked(true)
+        WatchFaceSyncJobService.resetConsecutiveFailures(ctx)
+
+        val tempFile = File.createTempFile("sync_nonretryable_test_", ".apk", ctx.cacheDir)
+        try {
+            val installed = WatchFacePushManager.WatchFaceDetails(
+                slotId = "slot-1",
+                versionCode = 1L,
+                packageName = "com.mweastwood.twelve_stars.watchfacepush.twelve_stars",
+                getMetaDataFunc = { key ->
+                    if (key == WatchFacePushController.META_LITURGICAL_THEME) listOf("green") else emptyList()
+                },
+            )
+            val badTokenManager = object : WatchFacePushManager {
+                override suspend fun listWatchFaces() =
+                    WatchFacePushManager.ListWatchFacesResponse(listOf(installed), 0)
+                override suspend fun removeWatchFace(slotId: String) = Unit
+                override suspend fun addWatchFace(
+                    apkFd: ParcelFileDescriptor,
+                    validationToken: String,
+                ): WatchFacePushManager.WatchFaceDetails = error("unexpected add")
+                override suspend fun updateWatchFace(
+                    slotId: String,
+                    apkFd: ParcelFileDescriptor,
+                    validationToken: String,
+                ): WatchFacePushManager.WatchFaceDetails {
+                    throw WatchFacePushManager.UpdateWatchFaceException(
+                        WatchFacePushManager.UpdateWatchFaceException.ERROR_INVALID_VALIDATION_TOKEN,
+                        RuntimeException("invalid token"),
+                    )
+                }
+                override suspend fun isWatchFaceActive(watchfacePackageName: String) = true
+                override suspend fun setWatchFaceAsActive(slotId: String) = Unit
+            }
+            val controller = WatchFacePushController(
+                managerProvider = { badTokenManager },
+                isSupportedCheck = { true },
+                validationTokenProvider = { "token-purple" },
+                openApkFd = {
+                    val pfd = ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                    pfd to { runCatching { pfd.close() } }
+                },
+                bundledVersionCodeProvider = { 1L },
+            )
+
+            val service = Robolectric.buildService(WatchFaceSyncJobService::class.java).create().get()
+            val rescheduleOutcomes = mutableListOf<Boolean>()
+            service.syncRunner = { serviceCtx, force ->
+                WatchFaceSyncJobService.executeSync(
+                    context = serviceCtx,
+                    forceUpdate = force,
+                    controller = controller,
+                    todayProvider = { LocalDate.of(2026, 11, 29) },
+                )
+            }
+            service.jobFinishedCallback = { _, reschedule -> rescheduleOutcomes.add(reschedule) }
+
+            assertTrue(service.onStartJob(newJobParams(forceUpdate = false)))
+            drainMainUntil { rescheduleOutcomes.isNotEmpty() }
+
+            assertEquals(listOf(false), rescheduleOutcomes)
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    @Test
+    fun watchFaceSyncJobService_enqueueIfNeededTimesOutCleanlyAndReleasesMutex() = runBlocking {
+        val ctx = context()
+        val scheduler = ctx.getSystemService(JobScheduler::class.java)!!
+        val userManager = ctx.getSystemService(UserManager::class.java)!!
+        shadowOf(userManager).setUserUnlocked(true)
+        scheduler.cancelAll()
+
+        val tempFile = File.createTempFile("enqueue_timeout_", ".apk", ctx.cacheDir)
+        try {
+            val hungManager = object : WatchFacePushManager {
+                override suspend fun listWatchFaces(): WatchFacePushManager.ListWatchFacesResponse {
+                    CompletableDeferred<Unit>().await()
+                    error("unreachable")
+                }
+                override suspend fun removeWatchFace(slotId: String) = Unit
+                override suspend fun addWatchFace(
+                    apkFd: ParcelFileDescriptor,
+                    validationToken: String,
+                ): WatchFacePushManager.WatchFaceDetails = error("unexpected")
+                override suspend fun updateWatchFace(
+                    slotId: String,
+                    apkFd: ParcelFileDescriptor,
+                    validationToken: String,
+                ): WatchFacePushManager.WatchFaceDetails = error("unexpected")
+                override suspend fun isWatchFaceActive(watchfacePackageName: String) = false
+                override suspend fun setWatchFaceAsActive(slotId: String) = Unit
+            }
+            val hungController = WatchFacePushController(
+                managerProvider = { hungManager },
+                isSupportedCheck = { true },
+                validationTokenProvider = { "token-purple" },
+                openApkFd = {
+                    val pfd = ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                    pfd to { runCatching { pfd.close() } }
+                },
+                queryTimeoutMs = 10_000L,
+            )
+
+            // Outer withTimeoutOrNull cancels hung needsSync cleanly without scheduling or leaking syncMutex.
+            WatchFaceSyncJobService.enqueueIfNeeded(
+                context = ctx,
+                color = LiturgicalColor.PURPLE,
+                timeoutMs = 50L,
+            ) { hungController }
+            assertNull(scheduler.getPendingJob(WatchFaceSyncJobService.JOB_ID))
+
+            // Verify syncMutex was released so a healthy call succeeds immediately.
+            val installed = mutableListOf(
+                WatchFacePushManager.WatchFaceDetails(
+                    slotId = "slot-1",
+                    versionCode = 1L,
+                    packageName = "com.mweastwood.twelve_stars.watchfacepush.twelve_stars",
+                    getMetaDataFunc = { key ->
+                        if (key == WatchFacePushController.META_LITURGICAL_THEME) listOf("green") else emptyList()
+                    },
+                ),
+            )
+            val healthyController = createController(tempFile, installed, mutableListOf(), supported = true)
+            WatchFaceSyncJobService.enqueueIfNeeded(
+                context = ctx,
+                color = LiturgicalColor.PURPLE,
+            ) { healthyController }
+            assertNotNull(scheduler.getPendingJob(WatchFaceSyncJobService.JOB_ID))
+        } finally {
+            tempFile.delete()
+        }
+    }
+
     private fun createController(
         tempFile: File,
         installed: MutableList<WatchFacePushManager.WatchFaceDetails>,

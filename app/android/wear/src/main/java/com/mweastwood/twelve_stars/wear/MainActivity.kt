@@ -1,5 +1,6 @@
 package com.mweastwood.twelve_stars.wear
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -46,6 +47,7 @@ import com.mweastwood.twelve_stars.wear.ui.WearGospelScreen
 import com.mweastwood.twelve_stars.wear.ui.WearRosaryScreen
 import com.mweastwood.twelve_stars.wear.watchfacepush.WatchFacePushController
 import com.mweastwood.twelve_stars.wear.watchfacepush.WatchFacePushOutcome
+import com.mweastwood.twelve_stars.wear.watchfacepush.WatchFaceSyncOutcome
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -62,20 +64,34 @@ class MainActivity : ComponentActivity() {
     private var showRosaryState by mutableStateOf(false)
     private var showGospelState by mutableStateOf(false)
     private var watchFaceSupportedState by mutableStateOf(false)
-    private var watchFaceBusyState by mutableStateOf(false)
-    private var watchFaceActiveState by mutableStateOf(false)
-    private var watchFaceButtonLabelState by mutableStateOf(LABEL_SET_WATCH_FACE)
-    private var watchFaceStatusDetailState by mutableStateOf<String?>(null)
+    internal var watchFaceBusyState by mutableStateOf(false)
+        private set
+    internal var watchFaceActiveState by mutableStateOf(false)
+        private set
+    internal var watchFaceButtonLabelState by mutableStateOf(LABEL_SET_WATCH_FACE)
+        private set
+    internal var watchFaceStatusDetailState by mutableStateOf<String?>(null)
+        private set
+    internal var requestingSetActivePermission = false
+        private set
+    internal var permissionRequester: (String) -> Unit = { permission ->
+        setActivePermissionLauncher.launch(permission)
+    }
 
     private val setActivePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        onSetActivePermissionResult(granted)
+    }
+
+    internal fun onSetActivePermissionResult(granted: Boolean) {
+        requestingSetActivePermission = false
         runWatchFaceInstall(canSetActive = granted)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        watchFacePushController = WatchFacePushController(this)
+        watchFacePushController = watchFacePushControllerFactory(this)
         watchFaceSupportedState = watchFacePushController.isSupported()
         liturgicalRepository = runCatching {
             resources.openRawResource(R.raw.liturgical_calendar).use { stream ->
@@ -216,39 +232,99 @@ class MainActivity : ComponentActivity() {
     private fun currentLiturgicalColor(): LiturgicalColor =
         todayInfoState?.color ?: LiturgicalColor.GREEN
 
-    private fun refreshWatchFaceStatus() {
-        if (!watchFaceSupportedState || watchFaceBusyState) return
+    internal fun refreshWatchFaceStatus() {
+        if (!watchFaceSupportedState || watchFaceBusyState || requestingSetActivePermission) return
         refreshStatusJob?.cancel()
         refreshStatusJob = lifecycleScope.launch {
             val todayColor = currentLiturgicalColor()
-            // Check active state and update UI before updateWatchFace() per Watch Face Push
-            // guidance, so the chip stays accurate and cannot race a mid-flight swap.
-            val active = watchFacePushController.isBundledWatchFaceActive()
-            if (!watchFaceBusyState) {
-                watchFaceActiveState = active
-                watchFaceButtonLabelState = if (active) LABEL_WATCH_FACE_ACTIVE else LABEL_SET_WATCH_FACE
-                if (active) {
-                    watchFaceStatusDetailState = null
-                }
+            val status = watchFacePushController.inspectStatus(todayColor)
+            if (watchFaceBusyState || requestingSetActivePermission) return@launch
+
+            if (status.errorDetail != null) {
+                watchFaceActiveState = false
+                watchFaceButtonLabelState = LABEL_SET_WATCH_FACE
+                watchFaceStatusDetailState = status.errorDetail
+                return@launch
             }
-            watchFacePushController.syncColorIfInstalled(todayColor)
+
+            if (status.isInstalled && status.needsSync) {
+                watchFaceBusyState = true
+                watchFaceActiveState = status.isActive
+                watchFaceButtonLabelState = LABEL_UPDATING_WATCH_FACE
+                watchFaceStatusDetailState = null
+                try {
+                    when (val syncOutcome = watchFacePushController.syncColorIfInstalledDetailed(todayColor)) {
+                        WatchFaceSyncOutcome.Updated,
+                        WatchFaceSyncOutcome.UpToDate,
+                        -> {
+                            watchFaceActiveState = status.isActive
+                            watchFaceButtonLabelState = if (status.isActive) {
+                                LABEL_WATCH_FACE_ACTIVE
+                            } else {
+                                LABEL_SET_WATCH_FACE
+                            }
+                            watchFaceStatusDetailState = null
+                        }
+                        WatchFaceSyncOutcome.NotInstalled -> {
+                            watchFaceActiveState = false
+                            watchFaceButtonLabelState = LABEL_SET_WATCH_FACE
+                            watchFaceStatusDetailState = null
+                        }
+                        is WatchFaceSyncOutcome.Failed -> {
+                            watchFaceActiveState = false
+                            watchFaceButtonLabelState = if (status.isActive) {
+                                LABEL_UPDATE_WATCH_FACE
+                            } else {
+                                LABEL_RETRY_WATCH_FACE
+                            }
+                            watchFaceStatusDetailState = syncOutcome.reason
+                        }
+                    }
+                } finally {
+                    watchFaceBusyState = false
+                    if (watchFaceButtonLabelState == LABEL_UPDATING_WATCH_FACE) {
+                        watchFaceActiveState = false
+                        watchFaceButtonLabelState = if (status.isActive) {
+                            LABEL_UPDATE_WATCH_FACE
+                        } else {
+                            LABEL_SET_WATCH_FACE
+                        }
+                    }
+                }
+            } else {
+                watchFaceActiveState = status.isActive
+                watchFaceButtonLabelState = if (status.isActive) {
+                    LABEL_WATCH_FACE_ACTIVE
+                } else {
+                    LABEL_SET_WATCH_FACE
+                }
+                watchFaceStatusDetailState = null
+            }
         }
     }
 
-    private fun onSetWatchFaceClicked() {
-        if (watchFaceBusyState || watchFaceActiveState) return
+    internal fun onSetWatchFaceClicked() {
+        if (watchFaceBusyState || watchFaceActiveState || requestingSetActivePermission) return
         val hasPermission = ContextCompat.checkSelfPermission(
             this,
             WatchFacePushController.PERMISSION_SET_ACTIVE,
         ) == PackageManager.PERMISSION_GRANTED
-        if (hasPermission) {
-            runWatchFaceInstall(canSetActive = true)
+        if (hasPermission || watchFaceButtonLabelState == LABEL_UPDATE_WATCH_FACE) {
+            runWatchFaceInstall(canSetActive = hasPermission)
         } else {
-            setActivePermissionLauncher.launch(WatchFacePushController.PERMISSION_SET_ACTIVE)
+            refreshStatusJob?.cancel()
+            requestingSetActivePermission = true
+            try {
+                permissionRequester(WatchFacePushController.PERMISSION_SET_ACTIVE)
+            } catch (e: Exception) {
+                requestingSetActivePermission = false
+                throw e
+            }
         }
     }
 
     private fun runWatchFaceInstall(canSetActive: Boolean) {
+        if (watchFaceBusyState) return
         refreshStatusJob?.cancel()
         watchFaceBusyState = true
         watchFaceButtonLabelState = LABEL_SETTING_WATCH_FACE
@@ -282,6 +358,9 @@ class MainActivity : ComponentActivity() {
                 }
             } finally {
                 watchFaceBusyState = false
+                if (watchFaceButtonLabelState == LABEL_SETTING_WATCH_FACE) {
+                    watchFaceButtonLabelState = LABEL_RETRY_WATCH_FACE
+                }
             }
         }
     }
@@ -291,11 +370,16 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_GOSPEL = "extra_open_gospel"
         private const val STATE_SHOW_ROSARY = "state_show_rosary"
         private const val STATE_SHOW_GOSPEL = "state_show_gospel"
-        private const val LABEL_SET_WATCH_FACE = "Set Watch Face"
-        private const val LABEL_SETTING_WATCH_FACE = "Setting..."
-        private const val LABEL_WATCH_FACE_ACTIVE = "Watch Face Active"
-        private const val LABEL_ADDED_TO_PICKER = "Added to Picker"
-        private const val LABEL_RETRY_WATCH_FACE = "Retry Watch Face"
+        internal const val LABEL_SET_WATCH_FACE = "Set Watch Face"
+        internal const val LABEL_SETTING_WATCH_FACE = "Setting..."
+        internal const val LABEL_UPDATING_WATCH_FACE = "Updating..."
+        internal const val LABEL_UPDATE_WATCH_FACE = "Update Watch Face"
+        internal const val LABEL_WATCH_FACE_ACTIVE = "Watch Face Active"
+        internal const val LABEL_ADDED_TO_PICKER = "Added to Picker"
+        internal const val LABEL_RETRY_WATCH_FACE = "Retry Watch Face"
+        internal var watchFacePushControllerFactory: (Context) -> WatchFacePushController = {
+            WatchFacePushController(it)
+        }
     }
 }
 

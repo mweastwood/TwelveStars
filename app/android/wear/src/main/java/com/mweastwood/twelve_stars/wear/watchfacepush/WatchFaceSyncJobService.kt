@@ -24,6 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.time.LocalDate
 
 /**
@@ -107,7 +108,7 @@ class WatchFaceSyncJobService : JobService() {
         const val KEY_FORCE_UPDATE = "force_update"
         internal const val MAX_RETRIES = 2
         private const val INITIAL_BACKOFF_MS = 30_000L
-        private const val NEEDS_SYNC_TIMEOUT_MS = 1_500L
+        private const val NEEDS_SYNC_TIMEOUT_MS = 4_000L
 
         internal fun resetConsecutiveFailures(context: Context) {
             context.applicationContext
@@ -171,6 +172,7 @@ class WatchFaceSyncJobService : JobService() {
         suspend fun enqueueIfNeeded(
             context: Context,
             color: LiturgicalColor,
+            timeoutMs: Long = NEEDS_SYNC_TIMEOUT_MS,
             controllerFactory: (Context) -> WatchFacePushController = { WatchFacePushController(it) },
         ) {
             val appContext = context.applicationContext
@@ -178,7 +180,7 @@ class WatchFaceSyncJobService : JobService() {
             if (userManager != null && !userManager.isUserUnlocked) return
             val controller = controllerFactory(appContext)
             if (!controller.isSupported()) return
-            val needsUpdate = withTimeoutOrNull(NEEDS_SYNC_TIMEOUT_MS) {
+            val needsUpdate = withTimeoutOrNull(timeoutMs) {
                 controller.needsSync(color)
             } ?: false
             if (needsUpdate) {
@@ -205,7 +207,14 @@ class WatchFaceSyncJobService : JobService() {
             if (forceUpdate) {
                 controller.installOrUpdateWatchFace(dayInfo?.color ?: LiturgicalColor.GREEN)
             } else if (dayInfo != null) {
-                controller.syncColorIfInstalled(dayInfo.color)
+                val outcome = controller.syncColorIfInstalledDetailed(dayInfo.color)
+                if (outcome is WatchFaceSyncOutcome.Failed) {
+                    if (outcome.retryable) {
+                        throw IOException("Watch face sync failed: ${outcome.reason}")
+                    } else {
+                        throw IllegalStateException("Watch face sync failed: ${outcome.reason}")
+                    }
+                }
             }
         }
     }
