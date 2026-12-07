@@ -46,6 +46,7 @@ import com.mweastwood.twelve_stars.wear.ui.WearGospelScreen
 import com.mweastwood.twelve_stars.wear.ui.WearRosaryScreen
 import com.mweastwood.twelve_stars.wear.watchfacepush.WatchFacePushController
 import com.mweastwood.twelve_stars.wear.watchfacepush.WatchFacePushOutcome
+import com.mweastwood.twelve_stars.wear.watchfacepush.WatchFaceSyncOutcome
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -221,17 +222,69 @@ class MainActivity : ComponentActivity() {
         refreshStatusJob?.cancel()
         refreshStatusJob = lifecycleScope.launch {
             val todayColor = currentLiturgicalColor()
-            // Check active state and update UI before updateWatchFace() per Watch Face Push
-            // guidance, so the chip stays accurate and cannot race a mid-flight swap.
-            val active = watchFacePushController.isBundledWatchFaceActive()
-            if (!watchFaceBusyState) {
-                watchFaceActiveState = active
-                watchFaceButtonLabelState = if (active) LABEL_WATCH_FACE_ACTIVE else LABEL_SET_WATCH_FACE
-                if (active) {
-                    watchFaceStatusDetailState = null
-                }
+            val status = watchFacePushController.inspectStatus(todayColor)
+            if (watchFaceBusyState) return@launch
+
+            if (status.errorDetail != null) {
+                watchFaceActiveState = false
+                watchFaceButtonLabelState = LABEL_SET_WATCH_FACE
+                watchFaceStatusDetailState = status.errorDetail
+                return@launch
             }
-            watchFacePushController.syncColorIfInstalled(todayColor)
+
+            if (status.isInstalled && status.needsSync) {
+                watchFaceBusyState = true
+                watchFaceActiveState = status.isActive
+                watchFaceButtonLabelState = LABEL_UPDATING_WATCH_FACE
+                watchFaceStatusDetailState = null
+                try {
+                    when (val syncOutcome = watchFacePushController.syncColorIfInstalledDetailed(todayColor)) {
+                        WatchFaceSyncOutcome.Updated,
+                        WatchFaceSyncOutcome.UpToDate,
+                        -> {
+                            watchFaceActiveState = status.isActive
+                            watchFaceButtonLabelState = if (status.isActive) {
+                                LABEL_WATCH_FACE_ACTIVE
+                            } else {
+                                LABEL_SET_WATCH_FACE
+                            }
+                            watchFaceStatusDetailState = null
+                        }
+                        WatchFaceSyncOutcome.NotInstalled -> {
+                            watchFaceActiveState = false
+                            watchFaceButtonLabelState = LABEL_SET_WATCH_FACE
+                            watchFaceStatusDetailState = null
+                        }
+                        is WatchFaceSyncOutcome.Failed -> {
+                            watchFaceActiveState = false
+                            watchFaceButtonLabelState = if (status.isActive) {
+                                LABEL_UPDATE_WATCH_FACE
+                            } else {
+                                LABEL_RETRY_WATCH_FACE
+                            }
+                            watchFaceStatusDetailState = syncOutcome.reason
+                        }
+                    }
+                } finally {
+                    watchFaceBusyState = false
+                    if (watchFaceButtonLabelState == LABEL_UPDATING_WATCH_FACE) {
+                        watchFaceActiveState = false
+                        watchFaceButtonLabelState = if (status.isActive) {
+                            LABEL_UPDATE_WATCH_FACE
+                        } else {
+                            LABEL_SET_WATCH_FACE
+                        }
+                    }
+                }
+            } else {
+                watchFaceActiveState = status.isActive
+                watchFaceButtonLabelState = if (status.isActive) {
+                    LABEL_WATCH_FACE_ACTIVE
+                } else {
+                    LABEL_SET_WATCH_FACE
+                }
+                watchFaceStatusDetailState = null
+            }
         }
     }
 
@@ -249,6 +302,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun runWatchFaceInstall(canSetActive: Boolean) {
+        if (watchFaceBusyState) return
         refreshStatusJob?.cancel()
         watchFaceBusyState = true
         watchFaceButtonLabelState = LABEL_SETTING_WATCH_FACE
@@ -282,6 +336,9 @@ class MainActivity : ComponentActivity() {
                 }
             } finally {
                 watchFaceBusyState = false
+                if (watchFaceButtonLabelState == LABEL_SETTING_WATCH_FACE) {
+                    watchFaceButtonLabelState = LABEL_RETRY_WATCH_FACE
+                }
             }
         }
     }
@@ -293,6 +350,8 @@ class MainActivity : ComponentActivity() {
         private const val STATE_SHOW_GOSPEL = "state_show_gospel"
         private const val LABEL_SET_WATCH_FACE = "Set Watch Face"
         private const val LABEL_SETTING_WATCH_FACE = "Setting..."
+        private const val LABEL_UPDATING_WATCH_FACE = "Updating..."
+        private const val LABEL_UPDATE_WATCH_FACE = "Update Watch Face"
         private const val LABEL_WATCH_FACE_ACTIVE = "Watch Face Active"
         private const val LABEL_ADDED_TO_PICKER = "Added to Picker"
         private const val LABEL_RETRY_WATCH_FACE = "Retry Watch Face"

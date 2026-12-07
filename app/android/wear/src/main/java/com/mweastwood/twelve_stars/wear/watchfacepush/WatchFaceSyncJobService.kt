@@ -24,6 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.time.LocalDate
 
 /**
@@ -107,7 +108,7 @@ class WatchFaceSyncJobService : JobService() {
         const val KEY_FORCE_UPDATE = "force_update"
         internal const val MAX_RETRIES = 2
         private const val INITIAL_BACKOFF_MS = 30_000L
-        private const val NEEDS_SYNC_TIMEOUT_MS = 1_500L
+        private const val NEEDS_SYNC_TIMEOUT_MS = 4_000L
 
         internal fun resetConsecutiveFailures(context: Context) {
             context.applicationContext
@@ -205,7 +206,10 @@ class WatchFaceSyncJobService : JobService() {
             if (forceUpdate) {
                 controller.installOrUpdateWatchFace(dayInfo?.color ?: LiturgicalColor.GREEN)
             } else if (dayInfo != null) {
-                controller.syncColorIfInstalled(dayInfo.color)
+                val outcome = controller.syncColorIfInstalledDetailed(dayInfo.color)
+                if (outcome is WatchFaceSyncOutcome.Failed) {
+                    throw IOException("Watch face sync failed: ${outcome.reason}")
+                }
             }
         }
     }
