@@ -36,7 +36,7 @@ sealed interface WatchFaceSyncOutcome {
     data object Updated : WatchFaceSyncOutcome
     data object UpToDate : WatchFaceSyncOutcome
     data object NotInstalled : WatchFaceSyncOutcome
-    data class Failed(val reason: String) : WatchFaceSyncOutcome
+    data class Failed(val reason: String, val retryable: Boolean = true) : WatchFaceSyncOutcome
 }
 
 private class StepTimeoutException(val step: String) : Exception("Timed out: $step")
@@ -162,6 +162,7 @@ class WatchFacePushController(
                         isActive = false,
                         needsSync = false,
                     )
+                var activeCheckError: String? = null
                 val active = try {
                     withStepTimeout("active", queryTimeoutMs) {
                         manager.isWatchFaceActive(existing.packageName)
@@ -169,12 +170,18 @@ class WatchFacePushController(
                 } catch (e: WatchFacePushManager.IsWatchFaceActiveException) {
                     Log.w(TAG, "Failed to query watch face active state (code=${e.errorCode})", e)
                     false
+                } catch (e: StepTimeoutException) {
+                    Log.w(TAG, "Timed out querying watch face active state", e)
+                    activeCheckError = formatError(e)
+                    false
                 }
+                val needsSync = needsSyncLocked(existing, targetColor)
                 WatchFaceStatus(
                     isInstalled = true,
                     isActive = active,
-                    needsSync = needsSyncLocked(existing, targetColor),
+                    needsSync = needsSync,
                     installedTheme = installedThemeKey(existing),
+                    errorDetail = if (needsSync) null else activeCheckError,
                 )
             }
         } catch (e: CancellationException) {
@@ -304,7 +311,10 @@ class WatchFacePushController(
                     }
                     val token = validationTokenProvider(color)
                     if (token.isBlank()) {
-                        return@withSyncLock WatchFaceSyncOutcome.Failed("Missing validation token")
+                        return@withSyncLock WatchFaceSyncOutcome.Failed(
+                            reason = "Missing validation token",
+                            retryable = false,
+                        )
                     }
                     val (pfd, cleanup) = openApkFd(color)
                     try {
@@ -320,7 +330,10 @@ class WatchFacePushController(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to sync watch face color to $color", e)
-                WatchFaceSyncOutcome.Failed(formatError(e))
+                WatchFaceSyncOutcome.Failed(
+                    reason = formatError(e),
+                    retryable = isRetryableError(e),
+                )
             }
         }
 
@@ -357,6 +370,9 @@ class WatchFacePushController(
                         } catch (e: WatchFacePushManager.IsWatchFaceActiveException) {
                             Log.w(TAG, "Failed pre-update active check (code=${e.errorCode})", e)
                             false
+                        } catch (e: StepTimeoutException) {
+                            Log.w(TAG, "Timed out pre-update active check", e)
+                            false
                         }
                     } else {
                         false
@@ -372,6 +388,9 @@ class WatchFacePushController(
                             }
                         } catch (e: WatchFacePushManager.IsWatchFaceActiveException) {
                             Log.w(TAG, "Failed post-add active check (code=${e.errorCode})", e)
+                            false
+                        } catch (e: StepTimeoutException) {
+                            Log.w(TAG, "Timed out post-add active check", e)
                             false
                         }
                         if (activeAfterAdd) {
@@ -391,6 +410,9 @@ class WatchFacePushController(
                         WatchFacePushOutcome.InstalledPickInGallery("Set active code ${e.errorCode}")
                     } catch (_: SecurityException) {
                         WatchFacePushOutcome.InstalledPickInGallery("Set active permission")
+                    } catch (e: StepTimeoutException) {
+                        // Watch face APK is already installed in the picker; surface timeout without claiming install failed.
+                        WatchFacePushOutcome.InstalledPickInGallery(formatError(e))
                     }
                 }
             } catch (e: CancellationException) {
@@ -425,6 +447,22 @@ class WatchFacePushController(
             is WatchFacePushManager.ListWatchFacesException -> "List error ${e.errorCode}"
             is WatchFacePushManager.IsWatchFaceActiveException -> "Active check error ${e.errorCode}"
             else -> e.message?.takeIf { it.isNotBlank() } ?: "Unable to install watch face"
+        }
+
+        private fun isRetryableError(e: Exception): Boolean = when (e) {
+            is IllegalArgumentException,
+            is IllegalStateException,
+            is SecurityException,
+            -> false
+            is WatchFacePushManager.UpdateWatchFaceException -> when (e.errorCode) {
+                WatchFacePushManager.UpdateWatchFaceException.ERROR_INVALID_VALIDATION_TOKEN,
+                WatchFacePushManager.UpdateWatchFaceException.ERROR_MALFORMED_WATCHFACE_APK,
+                WatchFacePushManager.UpdateWatchFaceException.ERROR_INVALID_PACKAGE_NAME,
+                WatchFacePushManager.UpdateWatchFaceException.ERROR_UNEXPECTED_CONTENT,
+                -> false
+                else -> true
+            }
+            else -> true
         }
 
         internal fun sweepStaleTempApks(cacheDir: File) {

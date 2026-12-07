@@ -35,6 +35,11 @@ class WatchFacePushControllerTest {
         var addDelayMs: Long = 0L,
         var updateDelayMs: Long = 0L,
         var setActiveDelayMs: Long = 0L,
+        var hangList: Boolean = false,
+        var hangActive: Boolean = false,
+        var hangAdd: Boolean = false,
+        var hangUpdate: Boolean = false,
+        var hangSetActive: Boolean = false,
         var failListException: Exception? = null,
         var failActiveException: Exception? = null,
         var failAddException: Exception? = null,
@@ -65,6 +70,7 @@ class WatchFacePushControllerTest {
         }
 
         override suspend fun listWatchFaces(): WatchFacePushManager.ListWatchFacesResponse {
+            if (hangList) CompletableDeferred<Unit>().await()
             if (listDelayMs > 0L) delay(listDelayMs)
             callLog.add("listWatchFaces")
             failListException?.let { throw it }
@@ -81,6 +87,7 @@ class WatchFacePushControllerTest {
             apkFd: ParcelFileDescriptor,
             validationToken: String,
         ): WatchFacePushManager.WatchFaceDetails {
+            if (hangAdd) CompletableDeferred<Unit>().await()
             if (addDelayMs > 0L) delay(addDelayMs)
             callLog.add("addWatchFace")
             addCalls++
@@ -109,6 +116,7 @@ class WatchFacePushControllerTest {
             }
             try {
                 onUpdateStarted?.complete(Unit)
+                if (hangUpdate) CompletableDeferred<Unit>().await()
                 releaseUpdate?.await()
                 if (updateDelayMs > 0L) delay(updateDelayMs)
                 callLog.add("updateWatchFace")
@@ -132,6 +140,7 @@ class WatchFacePushControllerTest {
         }
 
         override suspend fun isWatchFaceActive(watchfacePackageName: String): Boolean {
+            if (hangActive) CompletableDeferred<Unit>().await()
             if (activeDelayMs > 0L) delay(activeDelayMs)
             callLog.add("isWatchFaceActive")
             failActiveException?.let { throw it }
@@ -139,6 +148,7 @@ class WatchFacePushControllerTest {
         }
 
         override suspend fun setWatchFaceAsActive(slotId: String) {
+            if (hangSetActive) CompletableDeferred<Unit>().await()
             if (setActiveDelayMs > 0L) delay(setActiveDelayMs)
             callLog.add("setWatchFaceAsActive")
             setActiveCalls++
@@ -694,7 +704,7 @@ class WatchFacePushControllerTest {
             listErrorStatus.errorDetail,
         )
 
-        val slowListManager = FakeWatchFacePushManager(listDelayMs = 500L)
+        val slowListManager = FakeWatchFacePushManager(hangList = true)
         val slowListController = WatchFacePushController(
             managerProvider = { slowListManager },
             isSupportedCheck = { true },
@@ -704,25 +714,49 @@ class WatchFacePushControllerTest {
         )
         assertEquals("Timed out: list", slowListController.inspectStatus(LiturgicalColor.PURPLE).errorDetail)
 
-        val slowActiveManager = FakeWatchFacePushManager(
+        val hungActiveManager = FakeWatchFacePushManager(
             installed = mutableListOf(
                 WatchFacePushManager.WatchFaceDetails(
                     slotId = "slot-1",
                     versionCode = 2L,
                     packageName = pkg,
-                    getMetaDataFunc = { emptyList() },
+                    getMetaDataFunc = { key ->
+                        if (key == WatchFacePushController.META_LITURGICAL_THEME) listOf("green") else emptyList()
+                    },
                 ),
             ),
-            activeDelayMs = 500L,
+            hangActive = true,
         )
-        val slowActiveController = WatchFacePushController(
-            managerProvider = { slowActiveManager },
+        val hungActiveController = WatchFacePushController(
+            managerProvider = { hungActiveManager },
             isSupportedCheck = { true },
             validationTokenProvider = { "token-purple" },
             openApkFd = { openTempFd {} },
+            bundledVersionCodeProvider = { 2L },
             queryTimeoutMs = 40L,
         )
-        assertEquals("Timed out: active", slowActiveController.inspectStatus(LiturgicalColor.PURPLE).errorDetail)
+        // When sync is needed, active-check timeout must preserve isInstalled + needsSync so auto-sync still runs.
+        assertEquals(
+            WatchFaceStatus(
+                isInstalled = true,
+                isActive = false,
+                needsSync = true,
+                installedTheme = "green",
+                errorDetail = null,
+            ),
+            hungActiveController.inspectStatus(LiturgicalColor.PURPLE),
+        )
+        // When already up-to-date, active-check timeout is surfaced in errorDetail.
+        assertEquals(
+            WatchFaceStatus(
+                isInstalled = true,
+                isActive = false,
+                needsSync = false,
+                installedTheme = "green",
+                errorDetail = "Timed out: active",
+            ),
+            hungActiveController.inspectStatus(LiturgicalColor.GREEN),
+        )
     }
 
     @Test
@@ -751,7 +785,7 @@ class WatchFacePushControllerTest {
         val slowUpdateManager = FakeWatchFacePushManager(
             installed = mutableListOf(greenSlot),
             remainingSlots = 0,
-            updateDelayMs = 500L,
+            hangUpdate = true,
         )
         val controller = WatchFacePushController(
             managerProvider = { slowUpdateManager },
@@ -763,13 +797,13 @@ class WatchFacePushControllerTest {
         )
 
         assertEquals(
-            WatchFaceSyncOutcome.Failed("Timed out: update"),
+            WatchFaceSyncOutcome.Failed("Timed out: update", retryable = true),
             controller.syncColorIfInstalledDetailed(LiturgicalColor.PURPLE),
         )
         assertTrue("Temp APK FD must be cleaned up on timeout", cleanedUp)
 
         // Mutex must have been released after the timeout so a subsequent call succeeds immediately.
-        slowUpdateManager.updateDelayMs = 0L
+        slowUpdateManager.hangUpdate = false
         assertEquals(
             WatchFaceSyncOutcome.Updated,
             controller.syncColorIfInstalledDetailed(LiturgicalColor.PURPLE),
@@ -779,15 +813,42 @@ class WatchFacePushControllerTest {
             controller.syncColorIfInstalledDetailed(LiturgicalColor.PURPLE),
         )
 
+        // Deterministic token/APK errors are non-retryable.
         slowUpdateManager.failUpdateException = WatchFacePushManager.UpdateWatchFaceException(
             WatchFacePushManager.UpdateWatchFaceException.ERROR_INVALID_VALIDATION_TOKEN,
             RuntimeException("bad token"),
         )
         assertEquals(
             WatchFaceSyncOutcome.Failed(
-                "Update error ${WatchFacePushManager.UpdateWatchFaceException.ERROR_INVALID_VALIDATION_TOKEN}",
+                reason = "Update error ${WatchFacePushManager.UpdateWatchFaceException.ERROR_INVALID_VALIDATION_TOKEN}",
+                retryable = false,
             ),
             controller.syncColorIfInstalledDetailed(LiturgicalColor.RED, force = true),
+        )
+
+        // Unknown update errors remain retryable.
+        slowUpdateManager.failUpdateException = WatchFacePushManager.UpdateWatchFaceException(
+            WatchFacePushManager.UpdateWatchFaceException.ERROR_UNKNOWN,
+            RuntimeException("transient"),
+        )
+        assertEquals(
+            WatchFaceSyncOutcome.Failed(
+                reason = "Update error ${WatchFacePushManager.UpdateWatchFaceException.ERROR_UNKNOWN}",
+                retryable = true,
+            ),
+            controller.syncColorIfInstalledDetailed(LiturgicalColor.RED, force = true),
+        )
+
+        // Blank validation token is non-retryable.
+        val blankTokenController = WatchFacePushController(
+            managerProvider = { FakeWatchFacePushManager(installed = mutableListOf(greenSlot), remainingSlots = 0) },
+            isSupportedCheck = { true },
+            validationTokenProvider = { "  " },
+            openApkFd = { openTempFd {} },
+        )
+        assertEquals(
+            WatchFaceSyncOutcome.Failed("Missing validation token", retryable = false),
+            blankTokenController.syncColorIfInstalledDetailed(LiturgicalColor.PURPLE),
         )
     }
 
@@ -803,7 +864,7 @@ class WatchFacePushControllerTest {
 
         // 1. Hung listWatchFaces
         val hungList = WatchFacePushController(
-            managerProvider = { FakeWatchFacePushManager(listDelayMs = 500L) },
+            managerProvider = { FakeWatchFacePushManager(hangList = true) },
             isSupportedCheck = { true },
             validationTokenProvider = { "token-purple" },
             openApkFd = { openTempFd {} },
@@ -819,7 +880,7 @@ class WatchFacePushControllerTest {
         val hungUpdateManager = FakeWatchFacePushManager(
             installed = mutableListOf(existingSlot),
             remainingSlots = 0,
-            updateDelayMs = 500L,
+            hangUpdate = true,
         )
         val hungUpdate = WatchFacePushController(
             managerProvider = { hungUpdateManager },
@@ -837,7 +898,7 @@ class WatchFacePushControllerTest {
         // 3. Hung addWatchFace
         var cleanedUpAdd = false
         val hungAdd = WatchFacePushController(
-            managerProvider = { FakeWatchFacePushManager(addDelayMs = 500L) },
+            managerProvider = { FakeWatchFacePushManager(hangAdd = true) },
             isSupportedCheck = { true },
             validationTokenProvider = { "token-purple" },
             openApkFd = { openTempFd { cleanedUpAdd = true } },
@@ -849,20 +910,56 @@ class WatchFacePushControllerTest {
         )
         assertTrue(cleanedUpAdd)
 
-        // 4. Hung setWatchFaceAsActive
+        // 4. Hung setWatchFaceAsActive after successful install -> InstalledPickInGallery (already in picker)
         val hungActivate = WatchFacePushController(
-            managerProvider = { FakeWatchFacePushManager(setActiveDelayMs = 500L) },
+            managerProvider = { FakeWatchFacePushManager(hangSetActive = true) },
             isSupportedCheck = { true },
             validationTokenProvider = { "token-purple" },
             openApkFd = { openTempFd {} },
             queryTimeoutMs = 40L,
         )
         assertEquals(
-            WatchFacePushOutcome.Failed("Timed out: activate"),
+            WatchFacePushOutcome.InstalledPickInGallery("Timed out: activate"),
             hungActivate.installAndActivate(canSetActive = true, color = LiturgicalColor.PURPLE),
         )
 
-        // 5. After all timeouts, syncMutex is unlocked so a healthy call succeeds immediately.
+        // 5. Hung pre-update isWatchFaceActive falls back to false so update + activation still succeed.
+        val hungPreActiveManager = FakeWatchFacePushManager(
+            installed = mutableListOf(existingSlot),
+            remainingSlots = 0,
+            hangActive = true,
+        )
+        val hungPreActive = WatchFacePushController(
+            managerProvider = { hungPreActiveManager },
+            isSupportedCheck = { true },
+            validationTokenProvider = { "token-purple" },
+            openApkFd = { openTempFd {} },
+            queryTimeoutMs = 40L,
+        )
+        assertEquals(
+            WatchFacePushOutcome.Activated,
+            hungPreActive.installAndActivate(canSetActive = true, color = LiturgicalColor.PURPLE),
+        )
+        assertEquals(1, hungPreActiveManager.updateCalls)
+        assertEquals(1, hungPreActiveManager.setActiveCalls)
+
+        // 6. Hung post-add isWatchFaceActive falls back to false so activation still succeeds.
+        val hungPostActiveManager = FakeWatchFacePushManager(hangActive = true)
+        val hungPostActive = WatchFacePushController(
+            managerProvider = { hungPostActiveManager },
+            isSupportedCheck = { true },
+            validationTokenProvider = { "token-purple" },
+            openApkFd = { openTempFd {} },
+            queryTimeoutMs = 40L,
+        )
+        assertEquals(
+            WatchFacePushOutcome.Activated,
+            hungPostActive.installAndActivate(canSetActive = true, color = LiturgicalColor.PURPLE),
+        )
+        assertEquals(1, hungPostActiveManager.addCalls)
+        assertEquals(1, hungPostActiveManager.setActiveCalls)
+
+        // 7. After all timeouts, syncMutex is unlocked so a healthy call succeeds immediately.
         val healthy = WatchFacePushController(
             managerProvider = { FakeWatchFacePushManager() },
             isSupportedCheck = { true },

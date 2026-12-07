@@ -172,6 +172,7 @@ class WatchFaceSyncJobService : JobService() {
         suspend fun enqueueIfNeeded(
             context: Context,
             color: LiturgicalColor,
+            timeoutMs: Long = NEEDS_SYNC_TIMEOUT_MS,
             controllerFactory: (Context) -> WatchFacePushController = { WatchFacePushController(it) },
         ) {
             val appContext = context.applicationContext
@@ -179,7 +180,7 @@ class WatchFaceSyncJobService : JobService() {
             if (userManager != null && !userManager.isUserUnlocked) return
             val controller = controllerFactory(appContext)
             if (!controller.isSupported()) return
-            val needsUpdate = withTimeoutOrNull(NEEDS_SYNC_TIMEOUT_MS) {
+            val needsUpdate = withTimeoutOrNull(timeoutMs) {
                 controller.needsSync(color)
             } ?: false
             if (needsUpdate) {
@@ -208,7 +209,11 @@ class WatchFaceSyncJobService : JobService() {
             } else if (dayInfo != null) {
                 val outcome = controller.syncColorIfInstalledDetailed(dayInfo.color)
                 if (outcome is WatchFaceSyncOutcome.Failed) {
-                    throw IOException("Watch face sync failed: ${outcome.reason}")
+                    if (outcome.retryable) {
+                        throw IOException("Watch face sync failed: ${outcome.reason}")
+                    } else {
+                        throw IllegalStateException("Watch face sync failed: ${outcome.reason}")
+                    }
                 }
             }
         }
