@@ -261,6 +261,7 @@ class BookSearchResult {
   final String? volumeKey;
   final String? assetPath;
   final int? itemIndex;
+  final int? subIndex;
   final int? questionNumber;
 
   BookSearchResult({
@@ -272,6 +273,7 @@ class BookSearchResult {
     this.volumeKey,
     this.assetPath,
     this.itemIndex,
+    this.subIndex,
     this.questionNumber,
   });
 }

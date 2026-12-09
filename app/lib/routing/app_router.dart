@@ -86,6 +86,7 @@ class AppRoutes {
     String? sectionId,
     int? questionNumber,
     int? itemIndex,
+    int? subIndex,
   }) {
     final encodedId = Uri.encodeComponent(bookId);
     final path = (volumeKey != null && volumeKey.isNotEmpty)
@@ -100,6 +101,9 @@ class AppRoutes {
     }
     if (itemIndex != null) {
       query['item'] = itemIndex.toString();
+    }
+    if (subIndex != null && subIndex >= 0) {
+      query['sub'] = subIndex.toString();
     }
     if (query.isEmpty) return path;
     return Uri(path: path, queryParameters: query).toString();
@@ -239,6 +243,7 @@ class LibraryReaderRouteExtra {
   final int? initialSectionIndex;
   final int? initialQuestionNumber;
   final int? initialItemIndex;
+  final int? initialSubIndex;
   final String? navigationSessionId;
   final VoidCallback? onFavoriteSaved;
 
@@ -250,6 +255,7 @@ class LibraryReaderRouteExtra {
     this.initialSectionIndex,
     this.initialQuestionNumber,
     this.initialItemIndex,
+    this.initialSubIndex,
     this.navigationSessionId,
     this.onFavoriteSaved,
   });
@@ -520,6 +526,7 @@ Widget _buildLibraryReaderFromState(GoRouterState state) {
       initialSectionIndex: extra.initialSectionIndex,
       initialQuestionNumber: extra.initialQuestionNumber,
       initialItemIndex: extra.initialItemIndex,
+      initialSubIndex: extra.initialSubIndex,
       navigationSessionId: extra.navigationSessionId,
       onFavoriteSaved: extra.onFavoriteSaved,
     );
@@ -530,6 +537,7 @@ Widget _buildLibraryReaderFromState(GoRouterState state) {
   final sectionId = state.uri.queryParameters['section'];
   final questionNumber = int.tryParse(state.uri.queryParameters['q'] ?? '');
   final itemIndex = int.tryParse(state.uri.queryParameters['item'] ?? '');
+  final subIndex = int.tryParse(state.uri.queryParameters['sub'] ?? '');
 
   final target = LibraryDatabase.resolveTarget(
     bookId: bookId,
@@ -551,5 +559,6 @@ Widget _buildLibraryReaderFromState(GoRouterState state) {
     initialSectionId: sectionId,
     initialQuestionNumber: questionNumber,
     initialItemIndex: itemIndex,
+    initialSubIndex: subIndex,
   );
 }

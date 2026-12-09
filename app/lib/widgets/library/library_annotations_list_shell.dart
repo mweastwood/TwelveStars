@@ -12,6 +12,7 @@ typedef LibraryOpenReaderCallback =
       int? sectionIndex,
       String? sectionId,
       int? itemIndex,
+      int? subIndex,
       int? questionNumber,
     });
 
@@ -68,6 +69,7 @@ class LibraryAnnotationsListShell<T> extends StatefulWidget {
       sectionIndex: sectionIndex,
       sectionId: resolved.sectionId,
       itemIndex: resolved.itemIndex,
+      subIndex: resolved.subIndex,
       questionNumber: resolved.questionNumber,
     );
   }

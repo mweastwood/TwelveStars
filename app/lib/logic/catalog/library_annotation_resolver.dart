@@ -20,6 +20,7 @@ class ResolvedLibraryAnnotation {
   final String? assetPath;
   final String? sectionId;
   final int? itemIndex;
+  final int? subIndex;
   final int? questionNumber;
 
   const ResolvedLibraryAnnotation({
@@ -28,6 +29,7 @@ class ResolvedLibraryAnnotation {
     required this.assetPath,
     required this.sectionId,
     required this.itemIndex,
+    this.subIndex,
     required this.questionNumber,
   });
 }
@@ -39,7 +41,11 @@ ResolvedLibraryAnnotation resolveLibraryAnnotation({
   required String nodeId,
   required List<LibraryBookItem> catalog,
 }) {
-  final (volKey, itemIdx, qNum) = ReaderNodeId.parseLibrary(nodeId);
+  final parsed = ReaderNodeId.parseLibraryFull(nodeId);
+  final volKey = parsed.volumeKey;
+  final itemIdx = parsed.itemIndex;
+  final subIdx = parsed.subIndex;
+  final qNum = parsed.questionNumber;
   final resolvedTarget = LibraryCatalog.resolveTarget(
     bookId: documentId,
     volumeKey: volKey,
@@ -60,6 +66,7 @@ ResolvedLibraryAnnotation resolveLibraryAnnotation({
     assetPath: targetVol?.assetPath ?? resolvedTarget?.assetPath,
     sectionId: ReaderNodeId.parseLibrarySectionId(nodeId),
     itemIndex: itemIdx,
+    subIndex: subIdx,
     questionNumber: qNum,
   );
 }

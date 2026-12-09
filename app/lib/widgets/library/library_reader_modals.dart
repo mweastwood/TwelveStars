@@ -557,6 +557,7 @@ Widget buildLibraryReaderSectionContentView({
   required Map<int, Map<int, GlobalKey>> sectionQuestionKeys,
   required Map<int, Map<int, GlobalKey>> sectionItemKeys,
   required Map<String, List<UserComment>> sectionCommentsMap,
+  Set<String> sectionBookmarkedNodeIds = const {},
   required int? selectedStartIndex,
   required int? selectedEndIndex,
   required ValueChanged<int> onPageChanged,
@@ -595,6 +596,7 @@ Widget buildLibraryReaderSectionContentView({
             onItemLongPress: isCurrent ? onItemLongPress : null,
             onItemTap: isCurrent ? onItemTap : null,
             commentsMap: isCurrent ? sectionCommentsMap : null,
+            bookmarkedNodeIds: isCurrent ? sectionBookmarkedNodeIds : null,
             onTapComments: (nodeId, citation, textPreview, itemComments) =>
                 showLibraryReaderCommentsModal(
                   context: context,

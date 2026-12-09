@@ -39,6 +39,7 @@ void main() {
                   sectionIndex,
                   sectionId,
                   itemIndex,
+                  subIndex,
                   questionNumber,
                 }) {},
           ),
@@ -65,6 +66,7 @@ void main() {
                   sectionIndex,
                   sectionId,
                   itemIndex,
+                  subIndex,
                   questionNumber,
                 }) {},
           ),
@@ -132,6 +134,7 @@ void main() {
                     sectionIndex,
                     sectionId,
                     itemIndex,
+                    subIndex,
                     questionNumber,
                   }) {
                     openedBook = book;
@@ -215,6 +218,7 @@ void main() {
                     sectionIndex,
                     sectionId,
                     itemIndex,
+                    subIndex,
                     questionNumber,
                   }) {
                     openedBook = book;
@@ -284,6 +288,7 @@ void main() {
                     sectionIndex,
                     sectionId,
                     itemIndex,
+                    subIndex,
                     questionNumber,
                   }) {
                     openedBook = book;
@@ -309,4 +314,53 @@ void main() {
       expect(openedSectionId, equals('lesson_01'));
     },
   );
+
+  testWidgets('forwards subIndex when opening a sub-passage favorite', (
+    tester,
+  ) async {
+    final fav = LibraryBookmark(
+      id: 701,
+      documentId: 'augustine_confessions',
+      sectionIndex: 11,
+      nodeId: 'book8:sec_augustine_confessions_b8_12_0.2',
+      textPreview:
+          'The Confessions (Book VIII), Chapter 12, §3\nTake up and read.',
+      createdAt: DateTime(2026, 2, 1),
+    );
+
+    int? openedItemIndex;
+    int? openedSubIndex;
+    await tester.pumpWidget(
+      buildTestableWidget(
+        child: Scaffold(
+          body: LibraryFavoritesView(
+            favorites: [fav],
+            isLoading: false,
+            onRefresh: () {},
+            onOpenReader:
+                (
+                  book, {
+                  volumeKey,
+                  assetPath,
+                  sectionIndex,
+                  sectionId,
+                  itemIndex,
+                  subIndex,
+                  questionNumber,
+                }) {
+                  openedItemIndex = itemIndex;
+                  openedSubIndex = subIndex;
+                },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('The Confessions (Book VIII), Chapter 12, §3'));
+    await tester.pumpAndSettle();
+
+    expect(openedItemIndex, equals(0));
+    expect(openedSubIndex, equals(2));
+  });
 }

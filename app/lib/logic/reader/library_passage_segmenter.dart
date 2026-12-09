@@ -1,0 +1,960 @@
+import '../bible_citation_parser.dart';
+import 'library_models.dart';
+
+/// The display kind of a row produced by [LibraryPassageSegmenter].
+enum LibraryDisplayRowKind { heading, qa, passage }
+
+/// A single display row rendered inside `LibrarySectionView`.
+///
+/// Prose `'text'` [ContentItem]s are deterministically segmented into 1 or more
+/// digestible thought-unit [LibraryDisplayRowKind.passage] rows, while
+/// `'heading'` and `'qa'` items remain 1-to-1 with their source [ContentItem].
+class LibraryDisplayRow {
+  /// 0-based index in [SegmentedBookSection.rows].
+  final int displayIndex;
+
+  /// Original 0-based index into `BookSection.content`.
+  final int sourceItemIndex;
+
+  /// 0-based sub-passage index within `BookSection.content[sourceItemIndex]`.
+  /// Always `0` for `heading`, `qa`, and unsplit `passage` rows.
+  final int subIndex;
+
+  /// Total number of display rows emitted for `BookSection.content[sourceItemIndex]`.
+  final int subCount;
+
+  /// Source [ContentItem] from `BookSection.content[sourceItemIndex]`.
+  final ContentItem sourceItem;
+
+  /// Whether this row renders as a heading, Q&A entry, or numbered prose passage.
+  final LibraryDisplayRowKind kind;
+
+  /// 1-based sequential verse-style passage number within the section for
+  /// [LibraryDisplayRowKind.passage] rows; `null` for headings and Q&A rows.
+  final int? passageNumber;
+
+  /// Whether this passage starts a new paragraph (renders with a `¶` pilcrow
+  /// and extra top paragraph spacing).
+  final bool isParagraphStart;
+
+  /// Cleaned text for `passage` and `heading` rows (empty string for `qa`).
+  final String text;
+
+  const LibraryDisplayRow({
+    required this.displayIndex,
+    required this.sourceItemIndex,
+    required this.subIndex,
+    required this.subCount,
+    required this.sourceItem,
+    required this.kind,
+    required this.passageNumber,
+    required this.isParagraphStart,
+    required this.text,
+  });
+}
+
+/// Deterministic segmented view of a [BookSection], preserving full round-trip
+/// mapping between display rows and legacy `BookSection.content` item indices.
+class SegmentedBookSection {
+  final BookSection section;
+  final List<ContentItem> contentSnapshot;
+  final List<LibraryDisplayRow> rows;
+  final int passageCount;
+  final int paragraphCount;
+  final int estimatedMinutes;
+  final Map<int, int> firstDisplayIndexBySourceItem;
+  final Map<int, ({int start, int end})> displayRangeBySourceItem;
+  final Map<int, int> firstDisplayIndexByQuestionNumber;
+
+  const SegmentedBookSection._({
+    required this.section,
+    required this.contentSnapshot,
+    required this.rows,
+    required this.passageCount,
+    required this.paragraphCount,
+    required this.estimatedMinutes,
+    required this.firstDisplayIndexBySourceItem,
+    required this.displayRangeBySourceItem,
+    required this.firstDisplayIndexByQuestionNumber,
+  });
+
+  bool get _isValidForSection {
+    final current = section.content;
+    if (current.length != contentSnapshot.length) return false;
+    for (int i = 0; i < current.length; i++) {
+      if (!identical(current[i], contentSnapshot[i])) return false;
+    }
+    return true;
+  }
+
+  /// Returns the exact [displayIndex] for `(sourceItemIndex, subIndex)`,
+  /// clamping [subIndex] safely to the valid sub-passage range of that item.
+  int? displayIndexFor({int? itemIndex, int? subIndex, int? questionNumber}) {
+    if (itemIndex != null) {
+      final range = displayRangeBySourceItem[itemIndex];
+      if (range != null) {
+        if (subIndex == null || subIndex <= 0) {
+          return range.start;
+        }
+        final target = range.start + subIndex;
+        return target <= range.end ? target : range.end;
+      }
+    }
+    if (questionNumber != null) {
+      return firstDisplayIndexByQuestionNumber[questionNumber];
+    }
+    return null;
+  }
+
+  /// Resolves the inclusive display highlight range `[start, end]` for a
+  /// navigation target.
+  ///
+  /// When [subIndex] is explicitly specified (e.g. a saved passage bookmark or
+  /// comment on a specific sub-passage), only that single passage is
+  /// highlighted. When [subIndex] is omitted (e.g. a legacy bookmark, reverse
+  /// citation, or thematic passage pointing at a whole source item), the full
+  /// range of rows belonging to [itemIndex] is highlighted.
+  ({int start, int end})? resolveHighlightRange({
+    int? itemIndex,
+    int? subIndex,
+    int? questionNumber,
+  }) {
+    if (itemIndex != null) {
+      final range = displayRangeBySourceItem[itemIndex];
+      if (range != null) {
+        if (subIndex != null) {
+          final clamped = (range.start + subIndex).clamp(
+            range.start,
+            range.end,
+          );
+          return (start: clamped, end: clamped);
+        }
+        return range;
+      }
+    }
+    if (questionNumber != null) {
+      final idx = firstDisplayIndexByQuestionNumber[questionNumber];
+      if (idx != null) return (start: idx, end: idx);
+    }
+    return null;
+  }
+
+  /// Finds the best matching [subIndex] within [sourceItemIndex] for a search
+  /// query composed of lowercase [queryWords], or `0` if none matches better.
+  int findMatchingSubIndex(int sourceItemIndex, List<String> queryWords) {
+    final range = displayRangeBySourceItem[sourceItemIndex];
+    if (range == null || range.start == range.end || queryWords.isEmpty) {
+      return 0;
+    }
+    int bestSub = 0;
+    int bestScore = -1;
+    for (int d = range.start; d <= range.end; d++) {
+      final lower = rows[d].text.toLowerCase();
+      int score = 0;
+      for (final w in queryWords) {
+        if (lower.contains(w)) score++;
+      }
+      if (score == queryWords.length) {
+        return rows[d].subIndex;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestSub = rows[d].subIndex;
+      }
+    }
+    return bestSub;
+  }
+}
+
+/// Pure-Dart deterministic segmenter that transforms prose [BookSection] items
+/// into Bible-style numbered thought-unit passages while preserving paragraph
+/// boundaries, Q&A items, headings, and source-index compatibility.
+class LibraryPassageSegmenter {
+  const LibraryPassageSegmenter._();
+
+  /// Maximum combined character count when merging short sentences into a
+  /// thought-unit.
+  static const int targetMaxUnitChars = 320;
+
+  /// Sentences shorter than this threshold invite merging with the following
+  /// sentence (provided the combined unit stays within [targetMaxUnitChars]).
+  static const int shortBufferThreshold = 185;
+
+  /// Very short sentences (e.g., `"He answered:"`) are merged into the current
+  /// buffer even if the buffer is moderately full, up to [softMergeCeiling].
+  static const int tinySentenceThreshold = 65;
+  static const int softMergeCeiling = 380;
+
+  /// A single sentence longer than this (common in 19th-century patristic
+  /// translations) is gracefully split at a strong clause boundary
+  /// (`;`, `:`, `—`, `--`, or fallback `,`).
+  static const int maxSingleSentenceChars = 480;
+
+  /// Maximum length of a parenthetical / bracketed span within which sentence
+  /// splits are suppressed. Longer or unmatched openers are ignored so a stray
+  /// `(` or `[` never disables segmentation for the rest of a paragraph.
+  static const int maxEnclosedDelimiterSpan = 220;
+
+  /// Unbroken source paragraphs yielding at least this many thought-units get
+  /// gentle visual paragraph breaks every 4–5 units.
+  static const int softBreakMinUnits = 7;
+
+  static final Expando<SegmentedBookSection> _cache =
+      Expando<SegmentedBookSection>('SegmentedBookSection');
+
+  static final RegExp _leadingNumberRegex = RegExp(r'^(\d+)\.\s+');
+  static final RegExp _multiSpaceRegex = RegExp(r'\s+');
+  static final RegExp _leadingNonAlnumRegex = RegExp(r'^[^A-Za-z0-9]+');
+  static final RegExp _allDigitsRegex = RegExp(r'^\d+$');
+  static final RegExp _romanNumeralRegex = RegExp(
+    r'^(?:M{0,3})(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$',
+  );
+  static final RegExp _leadingParenCitationRegex = RegExp(
+    r'^(\([^)]{2,48}\)|\[[^\]]{2,48}\])(?:\s+(.*))?$',
+    dotAll: true,
+  );
+  static final RegExp _digitInTextRegex = RegExp(r'\d');
+  static final RegExp _scholarlyParenCitationRegex = RegExp(
+    r'^[\(\[]\s*(?:cf|cfr|v|vv|ver|vs|ch|chap|lib|ep|cap|hom|serm|op|ibid|ib|p|pp|vol|q|qq|art|dist|can|sess|tr|seq)\.\s*\d',
+    caseSensitive: false,
+  );
+
+  /// Unambiguous abbreviations that virtually never end a normal English
+  /// sentence (honorifics, Latin scholarly abbreviations, and Scripture book
+  /// abbreviations that do not collide with common English words).
+  static const Set<String> _unambiguousAbbreviations = {
+    // Honorifics & ecclesiastical titles
+    'st', 'ss', 'bl', 'ven', 'fr', 'sr', 'br', 'mr', 'mrs', 'ms', 'dr',
+    'rev', 'rt', 'msgr', 'card', 'abp', 'bp', 'pres', 'prof', 'mgr', 'hon',
+    // Scholarly / Latin abbreviations
+    'cf', 'cfr', 'seq', 'sq', 'sqq', 'eg', 'ie', 'viz', 'etc', 'al', 'ibid',
+    'ib', 'op', 'cit', 'loc', 'q', 'qq', 'obj', 'ad', 'sc', 'dist',
+    'hom', 'serm', 'lib', 'ep', 'c', 'cap', 'ch', 'chap', 'sec', 'sect',
+    'v', 'vv', 'ver', 'vs', 'p', 'pp', 'f', 'ff', 'vol', 'vols', 'nos',
+    'n', 'nn', 'tr', 'ed', 'eds', 'mss', 'fol', 'tit', 'sess',
+    'conc', 'decr', 'bk', 'pt', 'resp', 'sol', 'arg', 'vid', 'vide',
+    'comp', 'num', 'tom', 'col', 'cols', 'ser',
+    // Unambiguous Scripture book abbreviations
+    'gen', 'ex', 'exod', 'lev', 'deut', 'dt', 'josh', 'jos', 'judg', 'jg',
+    'jgs', 'rth', 'sam', 'kgs', 'ki', 'reg', 'chr', 'chron', 'paral', 'neh',
+    'tob', 'tb', 'jdt', 'esth', 'est', 'macc', 'mach', 'ps', 'pss', 'prov',
+    'prv', 'eccl', 'eccles', 'cant', 'wis', 'wisd', 'sap', 'sir', 'ecclus',
+    'isa', 'jer', 'lam', 'ezek', 'ez', 'dan', 'dn', 'hos', 'os',
+    'obad', 'abd', 'jon', 'mic', 'mich', 'nah', 'hab', 'zeph', 'soph', 'hag',
+    'agg', 'zech', 'zach', 'mal', 'matt', 'mt', 'mk', 'mrk', 'lk', 'luk',
+    'jn', 'joh', 'rom', 'cor', 'gal', 'eph', 'phil', 'php', 'thess', 'th',
+    'tim', 'philem', 'phlm', 'heb', 'jas', 'jac', 'pet', 'apoc',
+    // Common abbreviations
+    'a.d', 'b.c', 'b.c.e', 'c.e', 'e.g', 'i.e', 'a.m', 'p.m',
+  };
+
+  /// Abbreviations that collide with common English sentence-ending words
+  /// (`is.`, `art.`, `can.`, `no.`, `acts.`, `bar.`, `fig.`, `par.`). Only
+  /// treated as abbreviations when immediately followed by a digit or Roman
+  /// numeral (e.g. `Is. 53:5`, `Art. 2`, `Can. 4`, `No. 3`).
+  static const Set<String> _contextOnlyAbbreviations = {
+    'is',
+    'art',
+    'can',
+    'no',
+    'acts',
+    'bar',
+    'fig',
+    'par',
+  };
+
+  /// Returns the cached or newly computed [SegmentedBookSection] for [section].
+  static SegmentedBookSection segmentSection(BookSection section) {
+    final existing = _cache[section];
+    if (existing != null && existing._isValidForSection) {
+      return existing;
+    }
+    final computed = _computeSection(section);
+    _cache[section] = computed;
+    return computed;
+  }
+
+  static SegmentedBookSection _computeSection(BookSection section) {
+    final stripScraperNumbers = shouldStripSequentialPrefixes(section);
+    final rows = <LibraryDisplayRow>[];
+    final firstBySource = <int, int>{};
+    final rangeBySource = <int, ({int start, int end})>{};
+    final firstByQuestion = <int, int>{};
+
+    int nextPassageNumber = 1;
+    int paragraphCount = 0;
+    int totalWords = 0;
+
+    for (int i = 0; i < section.content.length; i++) {
+      final item = section.content[i];
+      if (item.type == 'heading') {
+        final displayIdx = rows.length;
+        rows.add(
+          LibraryDisplayRow(
+            displayIndex: displayIdx,
+            sourceItemIndex: i,
+            subIndex: 0,
+            subCount: 1,
+            sourceItem: item,
+            kind: LibraryDisplayRowKind.heading,
+            passageNumber: null,
+            isParagraphStart: false,
+            text: (item.text ?? '').trim(),
+          ),
+        );
+        firstBySource[i] = displayIdx;
+        rangeBySource[i] = (start: displayIdx, end: displayIdx);
+        continue;
+      }
+
+      if (item.type == 'qa') {
+        final displayIdx = rows.length;
+        rows.add(
+          LibraryDisplayRow(
+            displayIndex: displayIdx,
+            sourceItemIndex: i,
+            subIndex: 0,
+            subCount: 1,
+            sourceItem: item,
+            kind: LibraryDisplayRowKind.qa,
+            passageNumber: null,
+            isParagraphStart: false,
+            text: '',
+          ),
+        );
+        firstBySource[i] = displayIdx;
+        rangeBySource[i] = (start: displayIdx, end: displayIdx);
+        if (item.questionNumber != null) {
+          firstByQuestion.putIfAbsent(item.questionNumber!, () => displayIdx);
+        }
+        continue;
+      }
+
+      // Prose item ('text' or fallback 'paragraph')
+      var raw = (item.text ?? '').trim();
+      if (raw.isEmpty) {
+        continue;
+      }
+      if (stripScraperNumbers) {
+        final match = _leadingNumberRegex.firstMatch(raw);
+        if (match != null && match.end < raw.length) {
+          raw = raw.substring(match.end).trimLeft();
+        }
+      }
+
+      final units = segmentProseBlock(raw);
+      if (units.isEmpty) {
+        continue;
+      }
+      final softBreakIndices = _computeSoftParagraphBreakIndices(units.length);
+
+      final startDisplayIdx = rows.length;
+      for (int sub = 0; sub < units.length; sub++) {
+        final unitText = units[sub];
+        final isParaStart = sub == 0 || softBreakIndices.contains(sub);
+        if (isParaStart) paragraphCount++;
+        totalWords += _countWords(unitText);
+
+        rows.add(
+          LibraryDisplayRow(
+            displayIndex: rows.length,
+            sourceItemIndex: i,
+            subIndex: sub,
+            subCount: units.length,
+            sourceItem: item,
+            kind: LibraryDisplayRowKind.passage,
+            passageNumber: nextPassageNumber++,
+            isParagraphStart: isParaStart,
+            text: unitText,
+          ),
+        );
+      }
+      final endDisplayIdx = rows.length - 1;
+      firstBySource[i] = startDisplayIdx;
+      rangeBySource[i] = (start: startDisplayIdx, end: endDisplayIdx);
+    }
+
+    final estimatedMinutes = totalWords == 0
+        ? 0
+        : ((totalWords + 199) ~/ 200).clamp(1, 999);
+
+    return SegmentedBookSection._(
+      section: section,
+      contentSnapshot: List<ContentItem>.unmodifiable(section.content),
+      rows: List.unmodifiable(rows),
+      passageCount: nextPassageNumber - 1,
+      paragraphCount: paragraphCount,
+      estimatedMinutes: estimatedMinutes,
+      firstDisplayIndexBySourceItem: Map.unmodifiable(firstBySource),
+      displayRangeBySourceItem: Map.unmodifiable(rangeBySource),
+      firstDisplayIndexByQuestionNumber: Map.unmodifiable(firstByQuestion),
+    );
+  }
+
+  /// Detects section-wide sequential paragraph prefixes (`1. `, `2. `, `3. `)
+  /// inserted by upstream text scrapers, without touching Q&A sections,
+  /// resetting stanza lists, or embedded numbered lists inside unnumbered prose.
+  static bool shouldStripSequentialPrefixes(BookSection section) {
+    if (section.content.any((it) => it.type == 'qa')) {
+      return false;
+    }
+    int expected = 1;
+    int numberedCount = 0;
+    int proseCount = 0;
+    int firstNumberedProseIdx = -1;
+
+    for (final item in section.content) {
+      if (item.type == 'heading' || item.type == 'qa') continue;
+      final txt = (item.text ?? '').trim();
+      if (txt.isEmpty) continue;
+      final currentProseIdx = proseCount++;
+      final match = _leadingNumberRegex.firstMatch(txt);
+      if (match == null) continue;
+      final numVal = int.tryParse(match.group(1)!);
+      if (numVal == null || numVal != expected) {
+        return false;
+      }
+      if (firstNumberedProseIdx < 0) {
+        firstNumberedProseIdx = currentProseIdx;
+      }
+      expected++;
+      numberedCount++;
+    }
+
+    if (numberedCount == 0) return false;
+    // Scraper paragraph numbering always starts at the opening of the section
+    // (index 0, or index 1 after a single unnumbered salutation/intro line).
+    if (firstNumberedProseIdx > 1) return false;
+    // If only a single item is numbered in a multi-paragraph unnumbered
+    // section, treat it as an intentional author label rather than scraper numbering.
+    if (numberedCount == 1 && proseCount > 2) return false;
+    return true;
+  }
+
+  /// Finds the best matching `subIndex` within a single prose item [rawText]
+  /// for a search query composed of lowercase [queryWords].
+  static int findMatchingSubIndexInProse(
+    String rawText,
+    List<String> queryWords, {
+    bool stripLeadingNumber = false,
+  }) {
+    if (queryWords.isEmpty) return 0;
+    var text = rawText.trim();
+    if (stripLeadingNumber) {
+      final match = _leadingNumberRegex.firstMatch(text);
+      if (match != null && match.end < text.length) {
+        text = text.substring(match.end).trimLeft();
+      }
+    }
+    final units = segmentProseBlock(text);
+    if (units.length <= 1) return 0;
+    int bestSub = 0;
+    int bestScore = -1;
+    for (int sub = 0; sub < units.length; sub++) {
+      final lower = units[sub].toLowerCase();
+      int score = 0;
+      for (final w in queryWords) {
+        if (lower.contains(w)) score++;
+      }
+      if (score == queryWords.length) return sub;
+      if (score > bestScore) {
+        bestScore = score;
+        bestSub = sub;
+      }
+    }
+    return bestSub;
+  }
+
+  /// Splits a single prose paragraph into balanced 1–2 sentence thought-units.
+  static List<String> segmentProseBlock(String text) {
+    final normalized = text.trim().replaceAll(_multiSpaceRegex, ' ');
+    if (normalized.isEmpty) return const [];
+
+    final rawSentences = splitSentences(normalized);
+    if (rawSentences.isEmpty) return [normalized];
+
+    // Sub-divide ultra-long single sentences (common in 19th-c. translations).
+    final balancedSentences = <String>[];
+    for (final sentence in rawSentences) {
+      if (sentence.length > maxSingleSentenceChars) {
+        balancedSentences.addAll(_splitLongSentence(sentence));
+      } else {
+        balancedSentences.add(sentence);
+      }
+    }
+
+    // Group consecutive short sentences into balanced ~200–320 char units.
+    final units = <String>[];
+    String buffer = '';
+    for (final s in balancedSentences) {
+      if (buffer.isEmpty) {
+        buffer = s;
+      } else {
+        final combinedLen = buffer.length + 1 + s.length;
+        final shouldMergeStandard =
+            combinedLen <= targetMaxUnitChars &&
+            buffer.length < shortBufferThreshold;
+        final shouldMergeTiny =
+            s.length < tinySentenceThreshold && combinedLen <= softMergeCeiling;
+        if (shouldMergeStandard || shouldMergeTiny) {
+          buffer = '$buffer $s';
+        } else {
+          units.add(buffer);
+          buffer = s;
+        }
+      }
+    }
+    if (buffer.isNotEmpty) {
+      // Avoid leaving a tiny dangling fragment as the very last unit if it
+      // fits comfortably on the previous unit.
+      if (units.isNotEmpty &&
+          buffer.length < tinySentenceThreshold &&
+          units.last.length + 1 + buffer.length <= softMergeCeiling) {
+        units[units.length - 1] = '${units.last} $buffer';
+      } else {
+        units.add(buffer);
+      }
+    }
+    return units;
+  }
+
+  /// Precomputes a boolean mask marking character positions strictly inside
+  /// matched `(...)` or `[...]` spans no longer than [maxEnclosedDelimiterSpan].
+  ///
+  /// Stray unmatched openers (e.g. a missing `]` or `)` in OCR/scraped texts)
+  /// are ignored so they never suppress segmentation for the rest of a wall.
+  static List<bool> _computeEnclosedDelimiterMask(String text) {
+    final len = text.length;
+    final enclosed = List<bool>.filled(len, false);
+    final parenStack = <int>[];
+    final bracketStack = <int>[];
+
+    for (int i = 0; i < len; i++) {
+      final ch = text[i];
+      if (ch == '(') {
+        parenStack.add(i);
+      } else if (ch == ')') {
+        if (parenStack.isNotEmpty) {
+          final open = parenStack.removeLast();
+          if (i - open <= maxEnclosedDelimiterSpan) {
+            for (int k = open; k <= i; k++) {
+              enclosed[k] = true;
+            }
+          }
+        }
+      } else if (ch == '[') {
+        bracketStack.add(i);
+      } else if (ch == ']') {
+        if (bracketStack.isNotEmpty) {
+          final open = bracketStack.removeLast();
+          if (i - open <= maxEnclosedDelimiterSpan) {
+            for (int k = open; k <= i; k++) {
+              enclosed[k] = true;
+            }
+          }
+        }
+      }
+    }
+    return enclosed;
+  }
+
+  /// Splits [text] into sentences while respecting abbreviations, scripture
+  /// citations, matched parenthetical groups, and closing quotation marks.
+  static List<String> splitSentences(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return const [];
+
+    final enclosed = _computeEnclosedDelimiterMask(trimmed);
+    final rawChunks = <String>[];
+    int start = 0;
+    final len = trimmed.length;
+
+    int i = 0;
+    while (i < len) {
+      final ch = trimmed[i];
+      if (!enclosed[i] && (ch == '.' || ch == '!' || ch == '?')) {
+        // Consume repeated sentence-ending punctuation (e.g. `...` or `?!`).
+        int endPunct = i;
+        while (endPunct + 1 < len &&
+            (trimmed[endPunct + 1] == '.' ||
+                trimmed[endPunct + 1] == '!' ||
+                trimmed[endPunct + 1] == '?')) {
+          endPunct++;
+        }
+
+        // Consume trailing closing quotes/delimiters attached to this sentence.
+        int endIdx = endPunct;
+        while (endIdx + 1 < len && _isClosingQuote(trimmed[endIdx + 1])) {
+          endIdx++;
+        }
+
+        // Must be followed by whitespace and a plausible sentence start.
+        final nextSpaceIdx = endIdx + 1;
+        if (nextSpaceIdx < len && _isWhitespace(trimmed[nextSpaceIdx])) {
+          int nextWordIdx = nextSpaceIdx;
+          while (nextWordIdx < len && _isWhitespace(trimmed[nextWordIdx])) {
+            nextWordIdx++;
+          }
+
+          final isEllipsis = endPunct > i && trimmed[i] == '.';
+          final isAbbrev =
+              ch == '.' &&
+              !isEllipsis &&
+              _isAbbreviationEndingAt(trimmed, i, nextWordIdx, start);
+
+          if (!isAbbrev &&
+              nextWordIdx < len &&
+              _isPlausibleSentenceStart(trimmed, nextWordIdx)) {
+            final chunk = trimmed.substring(start, endIdx + 1).trim();
+            if (chunk.isNotEmpty) {
+              rawChunks.add(chunk);
+            }
+            start = nextWordIdx;
+            i = nextWordIdx;
+            continue;
+          }
+        }
+        i = endIdx + 1;
+        continue;
+      }
+      i++;
+    }
+
+    if (start < len) {
+      final tail = trimmed.substring(start).trim();
+      if (tail.isNotEmpty) {
+        rawChunks.add(tail);
+      }
+    }
+
+    return _reattachTrailingCitations(rawChunks);
+  }
+
+  /// Re-attaches standalone parenthetical or bare Scripture/reference citations
+  /// that immediately follow a sentence, e.g.:
+  /// - `"Go and sell..."` + `(Matthew 19:21) And by such oracle...`
+  ///   -> `"Go and sell..." (Matthew 19:21)` + `And by such oracle...`
+  /// - `"...hedged round about on every side."` + `Job 1:10 Of Your eternal life...`
+  ///   -> `"...hedged round about on every side. Job 1:10"` + `Of Your eternal life...`
+  ///
+  /// Preserves citations that act as the grammatical subject of the new
+  /// sentence (e.g. `John 1:1 declares...`, where the next word is lowercase),
+  /// as well as non-citation parentheticals like `(10)`, `(1.)`, or `(Book 1)`.
+  static List<String> _reattachTrailingCitations(List<String> chunks) {
+    if (chunks.length <= 1) return chunks;
+    final result = <String>[chunks.first];
+    for (int i = 1; i < chunks.length; i++) {
+      String current = chunks[i];
+      while (current.isNotEmpty) {
+        final match = _leadingParenCitationRegex.firstMatch(current);
+        if (match != null) {
+          final paren = match.group(1)!;
+          final remainder = (match.group(2) ?? '').trim();
+          if (_looksLikeInlineCitation(paren)) {
+            result[result.length - 1] = '${result.last} $paren';
+            current = remainder;
+            continue;
+          }
+        }
+
+        // Check for a bare trailing Scripture citation (e.g. `Job 1:10`,
+        // `1 Corinthians 13:12`) placed immediately after the previous period.
+        final probeLen = current.length < 48 ? current.length : 48;
+        final probe = current.substring(0, probeLen);
+        if (probe.contains(':') && _digitInTextRegex.hasMatch(probe)) {
+          final parsed = BibleCitationParser.parse(current);
+          if (parsed.isNotEmpty && parsed.first.isCitation) {
+            final rawCitation = parsed.first.citation!.rawMatch;
+            final remainder = current.substring(rawCitation.length).trimLeft();
+            final isTrailingCitation =
+                remainder.isEmpty || _isPlausibleSentenceStart(remainder, 0);
+            if (isTrailingCitation) {
+              result[result.length - 1] = '${result.last} $rawCitation';
+              current = remainder;
+              continue;
+            }
+          }
+        }
+        break;
+      }
+
+      if (current.isNotEmpty) {
+        result.add(current);
+      }
+    }
+    return result;
+  }
+
+  static bool _looksLikeInlineCitation(String paren) {
+    if (!_digitInTextRegex.hasMatch(paren)) return false;
+    // Direct chapter:verse citation such as `(John 8:12)` or `[1 Cor 13:4]`.
+    if (paren.contains(':')) return true;
+    // Scholarly Latin/patristic reference such as `(cf. 12)`, `(Lib. IV, c. 3)`.
+    if (_scholarlyParenCitationRegex.hasMatch(paren)) return true;
+    // Otherwise check whether BibleCitationParser recognizes a Scripture
+    // reference inside the parentheses (e.g. `(Psalm 23)`), avoiding false
+    // positives on numbered markers like `(10)`, `(1.)`, or `(Book 1)`.
+    final inner = paren.substring(1, paren.length - 1).trim();
+    final parsed = BibleCitationParser.parse(inner);
+    return parsed.any((seg) => seg.isCitation);
+  }
+
+  /// Splits an extraordinarily long single sentence at a strong clause
+  /// boundary (`;`, `:`, `—`, `--`, or fallback `,`) outside matched delimiters.
+  static List<String> _splitLongSentence(String sentence) {
+    final result = <String>[];
+    String remaining = sentence.trim();
+    while (remaining.length > maxSingleSentenceChars) {
+      final splitAt = _findBestClauseBreak(remaining);
+      if (splitAt <= 0 || splitAt >= remaining.length - 70) {
+        break;
+      }
+      final head = remaining.substring(0, splitAt).trim();
+      final tail = remaining.substring(splitAt).trim();
+      if (head.length < 100 || tail.length < 70) {
+        break;
+      }
+      result.add(head);
+      remaining = tail;
+    }
+    if (remaining.isNotEmpty) {
+      result.add(remaining);
+    }
+    return result;
+  }
+
+  static int _findBestClauseBreak(String text) {
+    // Aim for a split near ~280 chars (or half length if <= 640 chars).
+    final target = text.length <= 640 ? text.length ~/ 2 : 280;
+    const minPos = 140;
+    final maxPos = (text.length - 90).clamp(minPos, text.length);
+
+    final enclosed = _computeEnclosedDelimiterMask(text);
+    int bestSemicolon = -1;
+    int bestSemicolonDist = 1 << 30;
+    int bestSecondary = -1;
+    int bestSecondaryDist = 1 << 30;
+    int bestComma = -1;
+    int bestCommaDist = 1 << 30;
+
+    for (int i = minPos; i <= maxPos && i < text.length; i++) {
+      if (enclosed[i]) continue;
+      final ch = text[i];
+
+      if (ch == ';' && i + 1 < text.length && _isWhitespace(text[i + 1])) {
+        final dist = (i - target).abs();
+        if (dist < bestSemicolonDist) {
+          bestSemicolonDist = dist;
+          bestSemicolon = i + 1;
+        }
+      } else if (ch == ':' &&
+          i + 1 < text.length &&
+          _isWhitespace(text[i + 1])) {
+        // Avoid splitting right before a quotation that opens immediately.
+        final afterIdx = _skipWhitespace(text, i + 1);
+        final opensQuote =
+            afterIdx < text.length && _isOpeningQuote(text[afterIdx]);
+        if (!opensQuote) {
+          final dist = (i - target).abs();
+          if (dist < bestSecondaryDist) {
+            bestSecondaryDist = dist;
+            bestSecondary = i + 1;
+          }
+        }
+      } else if (ch == '—') {
+        final afterIdx = _skipWhitespace(text, i + 1);
+        final opensQuote =
+            afterIdx < text.length && _isOpeningQuote(text[afterIdx]);
+        if (!opensQuote) {
+          final dist = (i - target).abs();
+          if (dist < bestSecondaryDist) {
+            bestSecondaryDist = dist;
+            bestSecondary = i + 1;
+          }
+        }
+      } else if (ch == '-' && i + 1 < text.length && text[i + 1] == '-') {
+        final afterIdx = _skipWhitespace(text, i + 2);
+        final opensQuote =
+            afterIdx < text.length && _isOpeningQuote(text[afterIdx]);
+        if (!opensQuote) {
+          final dist = (i - target).abs();
+          if (dist < bestSecondaryDist) {
+            bestSecondaryDist = dist;
+            bestSecondary = i + 2;
+          }
+        }
+      } else if (ch == ',' &&
+          i + 1 < text.length &&
+          _isWhitespace(text[i + 1])) {
+        // Do not split numeric verse lists such as `Romans 6:3, 4`.
+        final afterIdx = _skipWhitespace(text, i + 1);
+        final followedByDigit =
+            afterIdx < text.length && _isAsciiDigit(text.codeUnitAt(afterIdx));
+        if (!followedByDigit) {
+          final dist = (i - target).abs();
+          if (dist < bestCommaDist) {
+            bestCommaDist = dist;
+            bestComma = i + 1;
+          }
+        }
+      }
+    }
+
+    if (bestSemicolon > 0) return bestSemicolon;
+    if (bestSecondary > 0) return bestSecondary;
+    return bestComma;
+  }
+
+  static Set<int> _computeSoftParagraphBreakIndices(int unitCount) {
+    if (unitCount < softBreakMinUnits) return const {};
+    final groupCount = (unitCount / 5).ceil();
+    final baseSize = unitCount ~/ groupCount;
+    final remainder = unitCount % groupCount;
+    final breaks = <int>{};
+    int cursor = 0;
+    for (int g = 0; g < groupCount - 1; g++) {
+      cursor += baseSize + (g < remainder ? 1 : 0);
+      breaks.add(cursor);
+    }
+    return breaks;
+  }
+
+  static String _extractWordAt(String text, int startIdx) {
+    int end = startIdx;
+    while (end < text.length && _isAlphaNumeric(text.codeUnitAt(end))) {
+      end++;
+    }
+    return text.substring(startIdx, end);
+  }
+
+  static bool _isAbbreviationEndingAt(
+    String text,
+    int periodIndex,
+    int nextWordIdx,
+    int chunkStart,
+  ) {
+    // Walk backwards to capture the token immediately preceding the period
+    // (including dotted abbreviations like `e.g`, `i.e`, `A.D`).
+    int tokenStart = periodIndex - 1;
+    while (tokenStart >= 0 && _isTokenChar(text[tokenStart])) {
+      tokenStart--;
+    }
+    tokenStart++;
+    if (tokenStart >= periodIndex) return false;
+
+    final rawToken = text.substring(tokenStart, periodIndex);
+    final cleaned = rawToken.replaceAll(_leadingNonAlnumRegex, '');
+    if (cleaned.isEmpty) return false;
+
+    // Single capital letter initial (e.g., `J. H. Newman`, `S. Augustine`),
+    // except `I.` which frequently ends first-person sentences (`...than I.`).
+    if (cleaned.length == 1 &&
+        _isAsciiUpper(cleaned.codeUnitAt(0)) &&
+        cleaned != 'I') {
+      return true;
+    }
+
+    final lower = cleaned.toLowerCase();
+    if (_unambiguousAbbreviations.contains(lower)) {
+      return true;
+    }
+
+    // Context-only abbreviations (`Is.`, `Art.`, `Can.`, `No.`, `Acts.`, etc.)
+    // collide with common English sentence-ending words; only suppress
+    // splitting when followed by a digit or Roman numeral (e.g. `Is. 53:5`).
+    if (_contextOnlyAbbreviations.contains(lower)) {
+      if (nextWordIdx < text.length) {
+        final nextWord = _extractWordAt(text, nextWordIdx);
+        if (nextWord.isNotEmpty &&
+            (_isAsciiDigit(nextWord.codeUnitAt(0)) ||
+                (nextWord.length <= 6 &&
+                    _romanNumeralRegex.hasMatch(nextWord)))) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Check just the final segment after any internal dot (e.g. `e.g.`).
+    if (lower.contains('.')) {
+      final tail = lower.split('.').last;
+      if (_unambiguousAbbreviations.contains(tail) || tail.length == 1) {
+        return true;
+      }
+    }
+
+    // Numeric list prefix (`1. First...`) at the beginning of a sentence/chunk
+    // should not split, whereas years/numbers ending a sentence (`in A.D. 397.`)
+    // are genuine sentence endings.
+    if (_allDigitsRegex.hasMatch(cleaned)) {
+      return tokenStart == chunkStart;
+    }
+    if (cleaned.length <= 6 && _romanNumeralRegex.hasMatch(cleaned)) {
+      // Treat Roman numeral as non-terminal when followed by a digit, a
+      // lowercase continuation, or a known Scripture/scholarly abbreviation
+      // (e.g. `Lib. IV. c. 3`, `II. Cor. 5:1`).
+      if (nextWordIdx < text.length) {
+        final nextChar = text.codeUnitAt(nextWordIdx);
+        if (_isAsciiDigit(nextChar) || _isAsciiLower(nextChar)) {
+          return true;
+        }
+        final nextWordLower = _extractWordAt(text, nextWordIdx).toLowerCase();
+        if (_unambiguousAbbreviations.contains(nextWordLower) ||
+            _contextOnlyAbbreviations.contains(nextWordLower)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  static bool _isPlausibleSentenceStart(String text, int index) {
+    int i = index;
+    while (i < text.length &&
+        (_isOpeningQuote(text[i]) || text[i] == '(' || text[i] == '[')) {
+      i++;
+    }
+    if (i >= text.length) return false;
+    final code = text.codeUnitAt(i);
+    // Uppercase ASCII, accented Latin uppercase, or digit.
+    return _isAsciiUpper(code) ||
+        _isAsciiDigit(code) ||
+        (code >= 0xC0 && code <= 0xDE && code != 0xD7);
+  }
+
+  static bool _isTokenChar(String ch) {
+    final c = ch.codeUnitAt(0);
+    return _isAlphaNumeric(c) || ch == '.';
+  }
+
+  static bool _isAlphaNumeric(int c) =>
+      _isAsciiUpper(c) || _isAsciiLower(c) || _isAsciiDigit(c);
+
+  static bool _isClosingQuote(String ch) =>
+      ch == '"' || ch == '\'' || ch == '”' || ch == '’' || ch == '»';
+
+  static bool _isOpeningQuote(String ch) =>
+      ch == '"' || ch == '\'' || ch == '“' || ch == '‘' || ch == '«';
+
+  static bool _isWhitespace(String ch) =>
+      ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r';
+
+  static int _skipWhitespace(String text, int idx) {
+    int i = idx;
+    while (i < text.length && _isWhitespace(text[i])) {
+      i++;
+    }
+    return i;
+  }
+
+  static bool _isAsciiUpper(int c) => c >= 0x41 && c <= 0x5A;
+  static bool _isAsciiLower(int c) => c >= 0x61 && c <= 0x7A;
+  static bool _isAsciiDigit(int c) => c >= 0x30 && c <= 0x39;
+
+  static int _countWords(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return 0;
+    return trimmed.split(_multiSpaceRegex).length;
+  }
+}

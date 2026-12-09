@@ -23,6 +23,7 @@ class LibraryCatalogView extends StatefulWidget {
     int? sectionIndex,
     int? questionNumber,
     int? itemIndex,
+    int? subIndex,
   })
   onOpenReader;
 

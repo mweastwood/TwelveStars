@@ -115,17 +115,24 @@ class LibraryReaderAdapter implements ReaderAdapter {
     ];
   }
 
-  /// Groups [comments] belonging to [sectionIndex] by their `nodeId`,
-  /// filtering out comments from other volumes when [isSeries] is true.
+  /// Groups [comments] belonging to [sectionIndex] (or matching [sectionId]
+  /// when provided) by their `nodeId`, filtering out comments from other
+  /// volumes when [isSeries] is true.
   static Map<String, List<UserComment>> groupCommentsForSection(
     List<UserComment> comments,
     int sectionIndex, {
+    String? sectionId,
     String? currentVolumeKey,
     bool isSeries = false,
   }) {
     final sectionCommentsMap = <String, List<UserComment>>{};
     for (final c in comments) {
-      if (c.sectionIndex == sectionIndex) {
+      final parsedSecId = ReaderNodeId.parseLibrarySectionId(c.nodeId);
+      final matchesSection =
+          (sectionId != null && sectionId.isNotEmpty && parsedSecId != null)
+          ? parsedSecId == sectionId
+          : c.sectionIndex == sectionIndex;
+      if (matchesSection) {
         final (commentVolKey, _, _) = ReaderNodeId.parseLibrary(c.nodeId);
         if (isSeries &&
             currentVolumeKey != null &&
@@ -137,6 +144,37 @@ class LibraryReaderAdapter implements ReaderAdapter {
       }
     }
     return sectionCommentsMap;
+  }
+
+  /// Groups [bookmarks] belonging to [sectionIndex] (or matching [sectionId]
+  /// when provided) into a set of matching `nodeId`s, filtering out bookmarks
+  /// from other volumes when [isSeries] is true.
+  static Set<String> groupBookmarkedNodeIdsForSection(
+    List<ReaderBookmark> bookmarks,
+    int sectionIndex, {
+    String? sectionId,
+    String? currentVolumeKey,
+    bool isSeries = false,
+  }) {
+    final ids = <String>{};
+    for (final b in bookmarks) {
+      final parsedSecId = ReaderNodeId.parseLibrarySectionId(b.nodeId);
+      final matchesSection =
+          (sectionId != null && sectionId.isNotEmpty && parsedSecId != null)
+          ? parsedSecId == sectionId
+          : b.sectionIndex == sectionIndex;
+      if (matchesSection) {
+        final (bmVolKey, _, _) = ReaderNodeId.parseLibrary(b.nodeId);
+        if (isSeries &&
+            currentVolumeKey != null &&
+            bmVolKey != null &&
+            bmVolKey != currentVolumeKey) {
+          continue;
+        }
+        ids.add(b.nodeId);
+      }
+    }
+    return ids;
   }
 
   /// Loads the parsed book data for [assetPath].
@@ -156,6 +194,7 @@ class LibraryReaderAdapter implements ReaderAdapter {
               volumeKey: r.volumeKey ?? volumeKey,
               assetPath: r.assetPath ?? assetPath,
               itemIndex: r.itemIndex,
+              subIndex: r.subIndex,
               questionNumber: r.questionNumber,
             ),
           )
@@ -192,6 +231,107 @@ class LibraryReaderAdapter implements ReaderAdapter {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Computes the formatted [citation], [textPreview], and canonical [nodeId]
+  /// for the selected display row range `[startDisplayIndex, endDisplayIndex]`
+  /// within [segmentedSection].
+  static ({String citation, String textPreview, String nodeId})
+  formatDisplayRowSelection({
+    required SegmentedBookSection segmentedSection,
+    required int startDisplayIndex,
+    required int endDisplayIndex,
+    String? volumeTitle,
+    String? volumeKey,
+  }) {
+    final section = segmentedSection.section;
+    final trimmedVol = volumeTitle?.trim();
+    final baseCitation = (trimmedVol != null && trimmedVol.isNotEmpty)
+        ? '$trimmedVol, ${section.title}'
+        : section.title;
+
+    if (segmentedSection.rows.isEmpty) {
+      return (
+        citation: baseCitation,
+        textPreview: '',
+        nodeId: ReaderNodeId.libraryItem(
+          sectionId: section.id,
+          itemIndex: 0,
+          volumeKey: volumeKey,
+        ),
+      );
+    }
+
+    final maxIndex = segmentedSection.rows.length - 1;
+    final clampedStart = min(
+      startDisplayIndex,
+      endDisplayIndex,
+    ).clamp(0, maxIndex);
+    final clampedEnd = max(
+      startDisplayIndex,
+      endDisplayIndex,
+    ).clamp(0, maxIndex);
+    final firstRow = segmentedSection.rows[clampedStart];
+
+    int? minQuestion;
+    int? maxQuestion;
+    int? minPassage;
+    int? maxPassage;
+    for (int i = clampedStart; i <= clampedEnd; i++) {
+      final row = segmentedSection.rows[i];
+      final q = row.sourceItem.questionNumber;
+      if (q != null) {
+        minQuestion = minQuestion == null ? q : min(minQuestion, q);
+        maxQuestion = maxQuestion == null ? q : max(maxQuestion, q);
+      }
+      final p = row.passageNumber;
+      if (p != null) {
+        minPassage = minPassage == null ? p : min(minPassage, p);
+        maxPassage = maxPassage == null ? p : max(maxPassage, p);
+      }
+    }
+
+    final citationSuffixes = <String>[];
+    if (minQuestion != null && maxQuestion != null) {
+      citationSuffixes.add(
+        minQuestion == maxQuestion
+            ? 'Q. $minQuestion'
+            : 'QQ. $minQuestion-$maxQuestion',
+      );
+    }
+    if (minPassage != null && maxPassage != null) {
+      citationSuffixes.add(
+        minPassage == maxPassage ? '§$minPassage' : '§$minPassage–$maxPassage',
+      );
+    }
+    final citation = citationSuffixes.isEmpty
+        ? baseCitation
+        : '$baseCitation, ${citationSuffixes.join(', ')}';
+
+    final parts = <String>[];
+    for (int i = clampedStart; i <= clampedEnd; i++) {
+      final row = segmentedSection.rows[i];
+      if (row.kind == LibraryDisplayRowKind.qa) {
+        final q = row.sourceItem.question ?? '';
+        final a = row.sourceItem.answer ?? '';
+        parts.add('Q. $q\nA. $a');
+      } else {
+        parts.add(row.text);
+      }
+    }
+
+    final nodeId = ReaderNodeId.libraryItem(
+      sectionId: section.id,
+      itemIndex: firstRow.sourceItemIndex,
+      subIndex: firstRow.subIndex,
+      volumeKey: volumeKey,
+    );
+
+    return (
+      citation: citation,
+      textPreview: parts.join('\n\n').trim(),
+      nodeId: nodeId,
+    );
   }
 
   /// Computes the formatted [citation] and [textPreview] for the selected

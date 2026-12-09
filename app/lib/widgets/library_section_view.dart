@@ -3,6 +3,7 @@ import 'package:twelve_stars/logic/bible_citation_parser.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
+import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
 import 'package:twelve_stars/widgets/reader/reader_annotation_chip.dart';
 
 class LibrarySectionView extends StatelessWidget {
@@ -19,6 +20,7 @@ class LibrarySectionView extends StatelessWidget {
   final ValueChanged<int>? onItemLongPress;
   final ValueChanged<int>? onItemTap;
   final Map<String, List<UserComment>>? commentsMap;
+  final Set<String>? bookmarkedNodeIds;
   final void Function(
     String nodeId,
     String citation,
@@ -42,10 +44,11 @@ class LibrarySectionView extends StatelessWidget {
     this.onItemLongPress,
     this.onItemTap,
     this.commentsMap,
+    this.bookmarkedNodeIds,
     this.onTapComments,
   });
 
-  bool _isItemSelected(int index) {
+  bool _isRowSelected(int displayIndex) {
     if (selectedStartIndex != null && selectedEndIndex != null) {
       final start = selectedStartIndex! < selectedEndIndex!
           ? selectedStartIndex!
@@ -53,45 +56,182 @@ class LibrarySectionView extends StatelessWidget {
       final end = selectedStartIndex! > selectedEndIndex!
           ? selectedStartIndex!
           : selectedEndIndex!;
-      return index >= start && index <= end;
+      return displayIndex >= start && displayIndex <= end;
     }
     return false;
   }
 
-  String _getItemCitation(ContentItem item, int index) {
-    if (item.type == 'qa' &&
+  String _getRowCitation(LibraryDisplayRow row) {
+    final item = row.sourceItem;
+    if (row.kind == LibraryDisplayRowKind.qa &&
         item.questionNumber != null &&
         item.questionNumber! > 0) {
       return '${section.title}, Q. ${item.questionNumber}';
     }
+    if (row.passageNumber != null) {
+      return '${section.title}, §${row.passageNumber}';
+    }
     return section.title;
   }
 
-  String _getItemTextPreview(ContentItem item) {
-    if (item.type == 'qa') {
+  String _getRowTextPreview(LibraryDisplayRow row) {
+    final item = row.sourceItem;
+    if (row.kind == LibraryDisplayRowKind.qa) {
       final q = item.question ?? '';
       final a = item.answer ?? '';
       return 'Q. $q\nA. $a';
     }
-    return item.text ?? '';
+    return row.text;
   }
 
-  Widget _buildCommentBadge({
+  int? _resolveDisplayIndexForNodeId(
+    SegmentedBookSection segmented,
+    String nodeId,
+  ) {
+    final parsedSecId = ReaderNodeId.parseLibrarySectionId(nodeId);
+    if (parsedSecId != null &&
+        parsedSecId.isNotEmpty &&
+        section.id.isNotEmpty &&
+        parsedSecId != section.id) {
+      return null;
+    }
+    final parsed = ReaderNodeId.parseLibraryFull(nodeId);
+    if (volumeKey != null &&
+        volumeKey!.isNotEmpty &&
+        parsed.volumeKey != null &&
+        parsed.volumeKey!.isNotEmpty &&
+        parsed.volumeKey != volumeKey) {
+      return null;
+    }
+    return segmented.displayIndexFor(
+      itemIndex: parsed.itemIndex,
+      subIndex: parsed.subIndex,
+      questionNumber: parsed.questionNumber,
+    );
+  }
+
+  Map<int, List<UserComment>> _indexCommentsByDisplayIndex(
+    SegmentedBookSection segmented,
+  ) {
+    final map = commentsMap;
+    if (map == null || map.isEmpty) return const {};
+    final resolved = <int, List<UserComment>>{};
+    final seenIds = <int, Set<int>>{};
+    for (final entry in map.entries) {
+      final displayIdx = _resolveDisplayIndexForNodeId(segmented, entry.key);
+      if (displayIdx == null) continue;
+      final bucket = resolved.putIfAbsent(displayIdx, () => []);
+      final seen = seenIds.putIfAbsent(displayIdx, () => {});
+      for (final comment in entry.value) {
+        if (seen.add(comment.id)) {
+          bucket.add(comment);
+        }
+      }
+    }
+    return resolved;
+  }
+
+  Set<int> _indexBookmarkedDisplayIndices(SegmentedBookSection segmented) {
+    final ids = bookmarkedNodeIds;
+    if (ids == null || ids.isEmpty) return const {};
+    final resolved = <int>{};
+    for (final nodeId in ids) {
+      final displayIdx = _resolveDisplayIndexForNodeId(segmented, nodeId);
+      if (displayIdx != null) {
+        resolved.add(displayIdx);
+      }
+    }
+    return resolved;
+  }
+
+  double _measureNumberColumnWidth({
+    required BuildContext context,
     required ThemeData theme,
+    required int maxPassageNumber,
+    required double numberFontSize,
+    required TextScaler textScaler,
+  }) {
+    final digitCount = '${maxPassageNumber > 0 ? maxPassageNumber : 1}'.length;
+    final sampleText = '¶ ${'8' * digitCount}';
+    final baseStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontSize: numberFontSize,
+      height: 1.5,
+      fontWeight: FontWeight.bold,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final painter = TextPainter(
+      text: TextSpan(text: sampleText, style: baseStyle),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: textScaler,
+    )..layout();
+    final measuredWidth = painter.width;
+    painter.dispose();
+    final minWidth = textScaler.scale(34.0).clamp(34.0, 96.0);
+    return (measuredWidth + 4.0).clamp(minWidth, double.infinity);
+  }
+
+  Widget _buildAnnotationChips({
+    required BuildContext context,
     required String nodeId,
     required String citation,
     required String textPreview,
     required List<UserComment> comments,
+    required bool isBookmarked,
   }) {
-    return ReaderAnnotationChip.comments(
-      count: comments.length,
-      onTap: () => onTapComments?.call(nodeId, citation, textPreview, comments),
+    final chips = <Widget>[
+      if (isBookmarked) const ReaderAnnotationChip.favorite(),
+      if (comments.isNotEmpty)
+        ReaderAnnotationChip.comments(
+          count: comments.length,
+          onTap: () =>
+              onTapComments?.call(nodeId, citation, textPreview, comments),
+        ),
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+
+    final isWide = isWideScreen(context);
+    if (isWide) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < chips.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            chips[i],
+          ],
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (int i = 0; i < chips.length; i++) ...[
+          if (i > 0) const SizedBox(height: 4),
+          chips[i],
+        ],
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final segmented = LibraryPassageSegmenter.segmentSection(section);
+    final commentsByDisplayIndex = _indexCommentsByDisplayIndex(segmented);
+    final bookmarkedDisplayIndices = _indexBookmarkedDisplayIndices(segmented);
+    final numberFontSize = (fontSize * 0.85).clamp(10.0, 20.0);
+    final numberColumnWidth = segmented.passageCount > 0
+        ? _measureNumberColumnWidth(
+            context: context,
+            theme: theme,
+            maxPassageNumber: segmented.passageCount,
+            numberFontSize: numberFontSize,
+            textScaler: textScaler,
+          )
+        : 34.0;
+    final numberTopOffset = (textScaler.scale(fontSize) * 0.12).clamp(1.5, 6.0);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 100.0),
@@ -116,13 +256,33 @@ class LibrarySectionView extends StatelessWidget {
               ),
             ),
           ],
+          if (segmented.passageCount > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              '${segmented.passageCount} ${segmented.passageCount == 1 ? 'passage' : 'passages'}'
+              '${segmented.estimatedMinutes > 0 ? ' · ${segmented.estimatedMinutes} min read' : ''}',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           const Divider(),
           const SizedBox(height: 12),
 
-          // Content Items
-          for (int i = 0; i < section.content.length; i++) ...[
-            _buildContentItem(context, theme, i, section.content[i]),
+          // Segmented Content Rows
+          for (int i = 0; i < segmented.rows.length; i++) ...[
+            _buildDisplayRow(
+              context,
+              theme,
+              segmented,
+              segmented.rows[i],
+              comments: commentsByDisplayIndex[i] ?? const [],
+              isBookmarked: bookmarkedDisplayIndices.contains(i),
+              numberFontSize: numberFontSize,
+              numberColumnWidth: numberColumnWidth,
+              numberTopOffset: numberTopOffset,
+            ),
           ],
           const SizedBox(height: 40),
         ],
@@ -130,43 +290,67 @@ class LibrarySectionView extends StatelessWidget {
     );
   }
 
-  Widget _buildContentItem(
+  Widget _buildDisplayRow(
     BuildContext context,
     ThemeData theme,
-    int index,
-    ContentItem item,
-  ) {
-    final isSelected = _isItemSelected(index);
+    SegmentedBookSection segmented,
+    LibraryDisplayRow row, {
+    required List<UserComment> comments,
+    required bool isBookmarked,
+    required double numberFontSize,
+    required double numberColumnWidth,
+    required double numberTopOffset,
+  }) {
+    final displayIndex = row.displayIndex;
+    final item = row.sourceItem;
+    final isSelected = _isRowSelected(displayIndex);
     final nodeId = ReaderNodeId.libraryItem(
       sectionId: section.id,
-      itemIndex: index,
+      itemIndex: row.sourceItemIndex,
+      subIndex: row.subIndex,
       volumeKey: volumeKey,
     );
-    final comments = commentsMap?[nodeId] ?? [];
-    final citation = _getItemCitation(item, index);
-    final textPreview = _getItemTextPreview(item);
+    final hasAnnotations = isBookmarked || comments.isNotEmpty;
+    final citation = _getRowCitation(row);
+    final textPreview = _getRowTextPreview(row);
 
-    final Key? primaryKey = (itemKeys != null && itemKeys!.containsKey(index))
-        ? itemKeys![index]
+    final Key? primaryKey =
+        (itemKeys != null && itemKeys!.containsKey(displayIndex))
+        ? itemKeys![displayIndex]
         : null;
     final bool isFirstForQuestionNumber =
-        item.type == 'qa' &&
+        row.kind == LibraryDisplayRowKind.qa &&
         item.questionNumber != null &&
-        section.content.indexWhere(
-              (it) =>
-                  it.type == 'qa' && it.questionNumber == item.questionNumber,
-            ) ==
-            index;
+        segmented.firstDisplayIndexByQuestionNumber[item.questionNumber!] ==
+            displayIndex;
     final Key? questionKey =
         (isFirstForQuestionNumber &&
             questionKeys != null &&
             questionKeys!.containsKey(item.questionNumber!))
         ? questionKeys![item.questionNumber!]
         : null;
-    final Key? itemKey = primaryKey ?? questionKey;
+    final Key? rowKey = primaryKey ?? questionKey;
+
+    final previousRow = displayIndex > 0
+        ? segmented.rows[displayIndex - 1]
+        : null;
+    final bool precededByPassage =
+        previousRow != null &&
+        previousRow.kind == LibraryDisplayRowKind.passage;
 
     Widget contentWidget;
-    if (item.type == 'heading') {
+    EdgeInsetsGeometry rowPadding = const EdgeInsets.symmetric(
+      horizontal: 8.0,
+      vertical: 8.0,
+    );
+    EdgeInsetsGeometry rowMargin = const EdgeInsets.symmetric(vertical: 4.0);
+    double borderRadius = 12.0;
+
+    if (row.kind == LibraryDisplayRowKind.heading) {
+      rowMargin = EdgeInsets.only(
+        top: precededByPassage ? 16.0 : 4.0,
+        bottom: 4.0,
+      );
       contentWidget = Padding(
         padding: const EdgeInsets.symmetric(vertical: 4.0),
         child: Row(
@@ -174,7 +358,7 @@ class LibrarySectionView extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                item.text ?? '',
+                row.text,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: theme.colorScheme.primary,
@@ -182,20 +366,21 @@ class LibrarySectionView extends StatelessWidget {
                 ),
               ),
             ),
-            if (comments.isNotEmpty) ...[
+            if (hasAnnotations) ...[
               const SizedBox(width: 8),
-              _buildCommentBadge(
-                theme: theme,
+              _buildAnnotationChips(
+                context: context,
                 nodeId: nodeId,
                 citation: citation,
                 textPreview: textPreview,
                 comments: comments,
+                isBookmarked: isBookmarked,
               ),
             ],
           ],
         ),
       );
-    } else if (item.type == 'qa') {
+    } else if (row.kind == LibraryDisplayRowKind.qa) {
       final qPrefix = (item.questionNumber != null && item.questionNumber! > 0)
           ? 'Q. ${item.questionNumber}. '
           : 'Q. ';
@@ -257,14 +442,15 @@ class LibrarySectionView extends StatelessWidget {
                   ],
                 ),
               ),
-              if (comments.isNotEmpty) ...[
+              if (hasAnnotations) ...[
                 const SizedBox(width: 8),
-                _buildCommentBadge(
-                  theme: theme,
+                _buildAnnotationChips(
+                  context: context,
                   nodeId: nodeId,
                   citation: citation,
                   textPreview: textPreview,
                   comments: comments,
+                  isBookmarked: isBookmarked,
                 ),
               ],
             ],
@@ -333,25 +519,90 @@ class LibrarySectionView extends StatelessWidget {
         ],
       );
     } else {
+      // Option 1: Two-tier paragraph spacing + classic pilcrow (¶) matching
+      // BibleVerseRow rhythm with a clean left edge for future ribbons.
+      final double topMargin = (row.isParagraphStart && precededByPassage)
+          ? 16.0
+          : 2.0;
+      rowMargin = EdgeInsets.only(top: topMargin, bottom: 2.0);
+      rowPadding = const EdgeInsets.symmetric(horizontal: 8.0, vertical: 5.0);
+      borderRadius = 8.0;
+
+      final passageNumText = '${row.passageNumber ?? ''}';
+
       contentWidget = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: _buildInteractiveTextWithCitations(
-              item.text ?? '',
-              theme,
-              fontSize: fontSize,
-              height: 1.6,
+          SizedBox(
+            width: numberColumnWidth,
+            child: Padding(
+              padding: EdgeInsets.only(top: numberTopOffset),
+              child: row.isParagraphStart
+                  ? Text.rich(
+                      TextSpan(
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: numberFontSize,
+                          height: 1.5,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                        children: [
+                          TextSpan(
+                            text: '¶ ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.primary.withValues(
+                                alpha: 0.65,
+                              ),
+                            ),
+                          ),
+                          TextSpan(
+                            text: passageNumText,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      softWrap: false,
+                    )
+                  : Text(
+                      passageNumText,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: numberFontSize,
+                        height: 1.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.primary.withValues(
+                          alpha: 0.72,
+                        ),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
             ),
           ),
-          if (comments.isNotEmpty) ...[
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildInteractiveTextWithCitations(
+              row.text,
+              theme,
+              fontSize: fontSize,
+              height: 1.5,
+            ),
+          ),
+          if (hasAnnotations) ...[
             const SizedBox(width: 8),
-            _buildCommentBadge(
-              theme: theme,
+            _buildAnnotationChips(
+              context: context,
               nodeId: nodeId,
               citation: citation,
               textPreview: textPreview,
               comments: comments,
+              isBookmarked: isBookmarked,
             ),
           ],
         ],
@@ -361,19 +612,19 @@ class LibrarySectionView extends StatelessWidget {
     Widget itemWidget = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: onItemLongPress != null
-          ? () => onItemLongPress!(index)
+          ? () => onItemLongPress!(displayIndex)
           : null,
-      onTap: onItemTap != null ? () => onItemTap!(index) : null,
+      onTap: onItemTap != null ? () => onItemTap!(displayIndex) : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
           color: isSelected
               ? theme.colorScheme.primaryContainer.withValues(alpha: 0.4)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(borderRadius),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-        margin: const EdgeInsets.symmetric(vertical: 4.0),
+        padding: rowPadding,
+        margin: rowMargin,
         child: contentWidget,
       ),
     );
@@ -385,7 +636,7 @@ class LibrarySectionView extends StatelessWidget {
       itemWidget = KeyedSubtree(key: questionKey, child: itemWidget);
     }
 
-    return KeyedSubtree(key: itemKey, child: itemWidget);
+    return KeyedSubtree(key: rowKey, child: itemWidget);
   }
 
   Widget _buildExplanationContent(

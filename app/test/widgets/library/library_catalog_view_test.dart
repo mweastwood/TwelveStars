@@ -37,6 +37,7 @@ void main() {
                   sectionIndex,
                   questionNumber,
                   itemIndex,
+                  subIndex,
                 }) {},
           ),
         ),
@@ -65,6 +66,7 @@ void main() {
                   sectionIndex,
                   questionNumber,
                   itemIndex,
+                  subIndex,
                 }) {},
           ),
         ),
@@ -96,6 +98,7 @@ void main() {
                   sectionIndex,
                   questionNumber,
                   itemIndex,
+                  subIndex,
                 }) {
                   openedBook = book;
                 },
@@ -135,6 +138,7 @@ void main() {
                   sectionIndex,
                   questionNumber,
                   itemIndex,
+                  subIndex,
                 }) {
                   openedBook = book;
                   openedVolKey = volumeKey;
@@ -186,6 +190,7 @@ void main() {
                     sectionIndex,
                     questionNumber,
                     itemIndex,
+                    subIndex,
                   }) {},
             ),
           ),
@@ -227,6 +232,7 @@ void main() {
                   sectionIndex,
                   questionNumber,
                   itemIndex,
+                  subIndex,
                 }) {},
           ),
         ),
@@ -274,6 +280,7 @@ void main() {
                     sectionIndex,
                     questionNumber,
                     itemIndex,
+                    subIndex,
                   }) {
                     openedBook = book;
                   },

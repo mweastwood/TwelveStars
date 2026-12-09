@@ -229,6 +229,7 @@ class _LibraryTabState extends State<LibraryTab> {
     int? sectionIndex,
     int? questionNumber,
     int? itemIndex,
+    int? subIndex,
   }) async {
     if (bookItem.isWeb) {
       if (!context.mounted) return;
@@ -292,6 +293,7 @@ class _LibraryTabState extends State<LibraryTab> {
               sectionId: targetSectionId,
               questionNumber: questionNumber,
               itemIndex: itemIndex,
+              subIndex: subIndex,
             ),
             extra: LibraryReaderRouteExtra(
               bookItem: bookItem,
@@ -301,6 +303,7 @@ class _LibraryTabState extends State<LibraryTab> {
               initialSectionIndex: targetSectionIndex,
               initialQuestionNumber: questionNumber,
               initialItemIndex: itemIndex,
+              initialSubIndex: subIndex,
               navigationSessionId: sessionId,
               onFavoriteSaved: _loadFavorites,
             ),
@@ -316,6 +319,7 @@ class _LibraryTabState extends State<LibraryTab> {
                 initialSectionIndex: targetSectionIndex,
                 initialQuestionNumber: questionNumber,
                 initialItemIndex: itemIndex,
+                initialSubIndex: subIndex,
                 navigationSessionId: sessionId,
                 onFavoriteSaved: _loadFavorites,
               ),
@@ -360,6 +364,7 @@ class _LibraryTabState extends State<LibraryTab> {
                     sectionIndex,
                     sectionId,
                     itemIndex,
+                    subIndex,
                     questionNumber,
                   }) {
                     Navigator.of(sheetContext).pop();
@@ -372,6 +377,7 @@ class _LibraryTabState extends State<LibraryTab> {
                       sectionId: sectionId,
                       sectionIndex: sectionIndex,
                       itemIndex: itemIndex,
+                      subIndex: subIndex,
                       questionNumber: questionNumber,
                     );
                   },
@@ -426,6 +432,7 @@ class _LibraryTabState extends State<LibraryTab> {
             sectionIndex,
             questionNumber,
             itemIndex,
+            subIndex,
           }) => _openReader(
             context,
             book,
@@ -435,6 +442,7 @@ class _LibraryTabState extends State<LibraryTab> {
             sectionIndex: sectionIndex,
             questionNumber: questionNumber,
             itemIndex: itemIndex,
+            subIndex: subIndex,
           ),
     );
   }
