@@ -413,7 +413,19 @@ class WatchFaceXmlValidationTest {
 
     private fun readPngDimensions(pngFile: File): Pair<Int, Int> {
         val bytes = pngFile.readBytes()
-        assertTrue("${pngFile.name} must be a valid PNG", bytes.size >= 24)
+        assertTrue("${pngFile.name} must be at least 24 bytes", bytes.size >= 24)
+        val expectedSignature = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        )
+        assertTrue(
+            "${pngFile.name} must have a valid PNG signature",
+            bytes.copyOfRange(0, 8).contentEquals(expectedSignature),
+        )
+        assertEquals(
+            "${pngFile.name} must start with an IHDR chunk",
+            "IHDR",
+            String(bytes, 12, 4, Charsets.US_ASCII),
+        )
         val width = ((bytes[16].toInt() and 0xFF) shl 24) or
             ((bytes[17].toInt() and 0xFF) shl 16) or
             ((bytes[18].toInt() and 0xFF) shl 8) or
@@ -425,12 +437,30 @@ class WatchFaceXmlValidationTest {
         return width to height
     }
 
-    private fun evaluateMonthDayExpression(expr: String, month: Int, day: Int): Boolean {
-        val clauseRegex = Regex("""\[MONTH]\s*==\s*(\d+)\s*&&\s*\[DAY]\s*==\s*(\d+)""")
-        val clauses = clauseRegex.findAll(expr).toList()
-        assertTrue("Expected at least one [MONTH]/[DAY] clause in: $expr", clauses.isNotEmpty())
-        return clauses.any { match ->
-            match.groupValues[1].toInt() == month && match.groupValues[2].toInt() == day
+    private fun parseAndValidateMonthDayExpression(expr: String): List<Pair<Int, Int>> {
+        val singleClause = Regex("""^\[MONTH]\s*==\s*(\d+)\s*&&\s*\[DAY]\s*==\s*(\d+)$""")
+        val parenthesizedClause = Regex("""^\(\s*\[MONTH]\s*==\s*(\d+)\s*&&\s*\[DAY]\s*==\s*(\d+)\s*\)$""")
+        val trimmed = expr.trim()
+        singleClause.matchEntire(trimmed)?.let { match ->
+            val month = match.groupValues[1].toInt()
+            val day = match.groupValues[2].toInt()
+            assertTrue("Invalid month $month in: $expr", month in 1..12)
+            assertTrue("Invalid day $day in: $expr", day in 1..31)
+            return listOf(month to day)
+        }
+        val parts = trimmed.split(Regex("""\s*\|\|\s*"""))
+        assertTrue(
+            "Multi-date WFF expression must be '||'-separated parenthesized [MONTH]/[DAY] clauses: $expr",
+            parts.size >= 2,
+        )
+        return parts.map { part ->
+            val match = parenthesizedClause.matchEntire(part)
+                ?: error("Malformed clause '$part' in WFF expression: $expr")
+            val month = match.groupValues[1].toInt()
+            val day = match.groupValues[2].toInt()
+            assertTrue("Invalid month $month in: $expr", month in 1..12)
+            assertTrue("Invalid day $day in: $expr", day in 1..31)
+            month to day
         }
     }
 
@@ -464,13 +494,18 @@ class WatchFaceXmlValidationTest {
         val conditions = groupChildren.filter { it.tagName == "Condition" }
         assertEquals("sacred_emblems must have exactly 2 Conditions (7:30 left and 4:30 right)", 2, conditions.size)
 
-        fun parseCondition(condition: Element, expectedX: Int): Pair<List<Pair<String, String>>, String> {
+        fun parseCondition(condition: Element, expectedX: Int): Pair<List<Pair<Set<Pair<Int, Int>>, String>>, String> {
             val exprBlock = directChildElements(condition).single { it.tagName == "Expressions" }
-            val exprByName = directChildElements(exprBlock).associate {
+            val exprElements = directChildElements(exprBlock).filter { it.tagName == "Expression" }
+            val exprByName = exprElements.associate {
                 it.getAttribute("name") to it.textContent.trim()
             }
+            assertEquals("Duplicate <Expression> names found in sacred_emblems", exprElements.size, exprByName.size)
+
             val compares = directChildElements(condition).filter { it.tagName == "Compare" }
-            assertEquals("Every Expression must have a matching Compare", exprByName.size, compares.size)
+            val compareNames = compares.map { it.getAttribute("expression") }
+            assertEquals("Duplicate <Compare> expression references found", compareNames.size, compareNames.toSet().size)
+            assertEquals("Every Expression must have exactly one matching Compare", exprByName.keys, compareNames.toSet())
 
             fun extractPartImageResource(parent: Element): String {
                 val partImage = directChildElements(parent).single { it.tagName == "PartImage" }
@@ -485,7 +520,9 @@ class WatchFaceXmlValidationTest {
                 val exprName = compare.getAttribute("expression")
                 val expr = exprByName[exprName]
                     ?: error("Compare references unknown expression: $exprName")
-                expr to extractPartImageResource(compare)
+                val dates = parseAndValidateMonthDayExpression(expr)
+                assertEquals("Duplicate date inside expression $exprName", dates.size, dates.toSet().size)
+                dates.toSet() to extractPartImageResource(compare)
             }
             val defaultEl = directChildElements(condition).single { it.tagName == "Default" }
             val defaultRes = extractPartImageResource(defaultEl)
@@ -515,8 +552,8 @@ class WatchFaceXmlValidationTest {
             )
         }
 
-        fun resolve(branches: List<Pair<String, String>>, defaultRes: String, month: Int, day: Int): String {
-            val matches = branches.filter { evaluateMonthDayExpression(it.first, month, day) }
+        fun resolve(branches: List<Pair<Set<Pair<Int, Int>>, String>>, defaultRes: String, month: Int, day: Int): String {
+            val matches = branches.filter { (month to day) in it.first }
             assertTrue(
                 "Date $month/$day matched multiple emblem branches: ${matches.map { it.second }}",
                 matches.size <= 1,
@@ -524,33 +561,44 @@ class WatchFaceXmlValidationTest {
             return matches.singleOrNull()?.second ?: defaultRes
         }
 
-        val expectedFeastPairs = listOf(
-            Triple(5, 5, "emblem_cross_latin" to "emblem_attr_dove"), // Default
-            Triple(12, 25, "emblem_cross_chirho" to "emblem_attr_star"), // Christmas
-            Triple(1, 6, "emblem_cross_chirho" to "emblem_attr_star"), // Epiphany
-            Triple(1, 1, "emblem_cross_marian" to "emblem_attr_fleur"), // Mary Mother of God
-            Triple(3, 25, "emblem_cross_marian" to "emblem_attr_fleur"), // Annunciation
-            Triple(8, 15, "emblem_cross_marian" to "emblem_attr_fleur"), // Assumption
-            Triple(12, 8, "emblem_cross_marian" to "emblem_attr_fleur"), // Immaculate Conception
-            Triple(1, 17, "emblem_cross_tau" to "emblem_attr_dove"), // St. Anthony the Great
-            Triple(10, 4, "emblem_cross_tau" to "emblem_attr_dove"), // St. Francis of Assisi
-            Triple(3, 17, "emblem_cross_celtic" to "emblem_attr_shamrock"), // St. Patrick
-            Triple(3, 19, "emblem_cross_latin" to "emblem_attr_lily"), // St. Joseph
-            Triple(6, 13, "emblem_cross_tau" to "emblem_attr_lily"), // St. Anthony of Padua
-            Triple(6, 24, "emblem_cross_maltese" to "emblem_attr_dove"), // St. John the Baptist
-            Triple(6, 29, "emblem_cross_keys" to "emblem_attr_sword"), // Sts. Peter & Paul
-            Triple(7, 11, "emblem_cross_benedict" to "emblem_attr_raven"), // St. Benedict
-            Triple(7, 25, "emblem_cross_santiago" to "emblem_attr_shell"), // St. James the Greater
-            Triple(9, 14, "emblem_cross_jerusalem" to "emblem_attr_dove"), // Exaltation of the Holy Cross
-            Triple(10, 1, "emblem_cross_latin" to "emblem_attr_rose"), // St. Thérèse of Lisieux
-            Triple(10, 7, "emblem_cross_marian" to "emblem_attr_rose"), // Our Lady of the Rosary
-            Triple(12, 12, "emblem_cross_marian" to "emblem_attr_rose"), // Our Lady of Guadalupe
-            Triple(11, 30, "emblem_cross_andrew" to "emblem_attr_ichthys"), // St. Andrew
+        val defaultPair = "emblem_cross_latin" to "emblem_attr_dove"
+        val expectedFeastPairs = mapOf(
+            (12 to 25) to ("emblem_cross_chirho" to "emblem_attr_star"), // Christmas
+            (1 to 6) to ("emblem_cross_chirho" to "emblem_attr_star"), // Epiphany
+            (1 to 1) to ("emblem_cross_marian" to "emblem_attr_fleur"), // Mary Mother of God
+            (3 to 25) to ("emblem_cross_marian" to "emblem_attr_fleur"), // Annunciation
+            (8 to 15) to ("emblem_cross_marian" to "emblem_attr_fleur"), // Assumption
+            (12 to 8) to ("emblem_cross_marian" to "emblem_attr_fleur"), // Immaculate Conception
+            (1 to 17) to ("emblem_cross_tau" to "emblem_attr_dove"), // St. Anthony the Great
+            (10 to 4) to ("emblem_cross_tau" to "emblem_attr_dove"), // St. Francis of Assisi
+            (3 to 17) to ("emblem_cross_celtic" to "emblem_attr_shamrock"), // St. Patrick
+            (3 to 19) to ("emblem_cross_latin" to "emblem_attr_lily"), // St. Joseph
+            (6 to 13) to ("emblem_cross_tau" to "emblem_attr_lily"), // St. Anthony of Padua
+            (6 to 24) to ("emblem_cross_maltese" to "emblem_attr_dove"), // St. John the Baptist
+            (6 to 29) to ("emblem_cross_keys" to "emblem_attr_sword"), // Sts. Peter & Paul
+            (7 to 11) to ("emblem_cross_benedict" to "emblem_attr_raven"), // St. Benedict
+            (7 to 25) to ("emblem_cross_santiago" to "emblem_attr_shell"), // St. James the Greater
+            (9 to 14) to ("emblem_cross_jerusalem" to "emblem_attr_dove"), // Exaltation of the Holy Cross
+            (10 to 1) to ("emblem_cross_latin" to "emblem_attr_rose"), // St. Thérèse of Lisieux
+            (10 to 7) to ("emblem_cross_marian" to "emblem_attr_rose"), // Our Lady of the Rosary
+            (12 to 12) to ("emblem_cross_marian" to "emblem_attr_rose"), // Our Lady of Guadalupe
+            (11 to 30) to ("emblem_cross_andrew" to "emblem_attr_ichthys"), // St. Andrew
         )
-        for ((month, day, expectedPair) in expectedFeastPairs) {
-            val actualLeft = resolve(leftBranches, leftDefault, month, day)
-            val actualRight = resolve(rightBranches, rightDefault, month, day)
-            assertEquals("Feast pair mismatch on $month/$day", expectedPair, actualLeft to actualRight)
+        assertEquals(20, expectedFeastPairs.size)
+
+        // Exhaustively verify all 366 calendar dates (including Feb 29) have zero overlaps
+        // and resolve strictly to either one of the 20 feast pairs or the default pair.
+        val daysInMonthLeapYear = intArrayOf(0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+        var nonDefaultDays = 0
+        for (month in 1..12) {
+            for (day in 1..daysInMonthLeapYear[month]) {
+                val actualPair = resolve(leftBranches, leftDefault, month, day) to
+                    resolve(rightBranches, rightDefault, month, day)
+                val expectedPair = expectedFeastPairs[month to day] ?: defaultPair
+                assertEquals("Emblem pair mismatch on $month/$day", expectedPair, actualPair)
+                if (actualPair != defaultPair) nonDefaultDays++
+            }
         }
+        assertEquals("Exactly 20 feast days should override the default pair", 20, nonDefaultDays)
     }
 }
