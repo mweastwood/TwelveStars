@@ -157,6 +157,148 @@
             </PartImage>
         </Group>
 
+        <!-- Symmetric brushed-gold sacred emblems in the lower spandrels (7:30 Cross/Monogram,
+             4:30 Holy Spirit/Saint Attribute), swapping automatically on fixed feast days -->
+        <Group name="sacred_emblems" x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="185" />
+
+            <!-- 7:30 (Left) Cross & Christogram slot -->
+            <Condition>
+                <Expressions>
+                    <Expression name="is_left_chirho"><![CDATA[([MONTH] == 12 && [DAY] == 25) || ([MONTH] == 1 && [DAY] == 6)]]></Expression>
+                    <Expression name="is_left_marian"><![CDATA[([MONTH] == 1 && [DAY] == 1) || ([MONTH] == 3 && [DAY] == 25) || ([MONTH] == 8 && [DAY] == 15) || ([MONTH] == 10 && [DAY] == 7) || ([MONTH] == 12 && [DAY] == 8) || ([MONTH] == 12 && [DAY] == 12)]]></Expression>
+                    <Expression name="is_left_tau"><![CDATA[([MONTH] == 1 && [DAY] == 17) || ([MONTH] == 6 && [DAY] == 13) || ([MONTH] == 10 && [DAY] == 4)]]></Expression>
+                    <Expression name="is_left_celtic"><![CDATA[[MONTH] == 3 && [DAY] == 17]]></Expression>
+                    <Expression name="is_left_maltese"><![CDATA[[MONTH] == 6 && [DAY] == 24]]></Expression>
+                    <Expression name="is_left_keys"><![CDATA[[MONTH] == 6 && [DAY] == 29]]></Expression>
+                    <Expression name="is_left_benedict"><![CDATA[[MONTH] == 7 && [DAY] == 11]]></Expression>
+                    <Expression name="is_left_santiago"><![CDATA[[MONTH] == 7 && [DAY] == 25]]></Expression>
+                    <Expression name="is_left_jerusalem"><![CDATA[[MONTH] == 9 && [DAY] == 14]]></Expression>
+                    <Expression name="is_left_andrew"><![CDATA[[MONTH] == 11 && [DAY] == 30]]></Expression>
+                </Expressions>
+                <Compare expression="is_left_chirho">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_chirho" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_left_marian">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_marian" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_left_tau">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_tau" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_left_celtic">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_celtic" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_left_maltese">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_maltese" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_left_keys">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_keys" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_left_benedict">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_benedict" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_left_santiago">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_santiago" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_left_jerusalem">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_jerusalem" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_left_andrew">
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_andrew" />
+                    </PartImage>
+                </Compare>
+                <Default>
+                    <PartImage x="95" y="313" width="40" height="40">
+                        <Image resource="emblem_cross_latin" />
+                    </PartImage>
+                </Default>
+            </Condition>
+
+            <!-- 4:30 (Right) Holy Spirit & Saint Attribute slot -->
+            <Condition>
+                <Expressions>
+                    <Expression name="is_right_star"><![CDATA[([MONTH] == 12 && [DAY] == 25) || ([MONTH] == 1 && [DAY] == 6)]]></Expression>
+                    <Expression name="is_right_fleur"><![CDATA[([MONTH] == 1 && [DAY] == 1) || ([MONTH] == 3 && [DAY] == 25) || ([MONTH] == 8 && [DAY] == 15) || ([MONTH] == 12 && [DAY] == 8)]]></Expression>
+                    <Expression name="is_right_shamrock"><![CDATA[[MONTH] == 3 && [DAY] == 17]]></Expression>
+                    <Expression name="is_right_lily"><![CDATA[([MONTH] == 3 && [DAY] == 19) || ([MONTH] == 6 && [DAY] == 13)]]></Expression>
+                    <Expression name="is_right_sword"><![CDATA[[MONTH] == 6 && [DAY] == 29]]></Expression>
+                    <Expression name="is_right_raven"><![CDATA[[MONTH] == 7 && [DAY] == 11]]></Expression>
+                    <Expression name="is_right_shell"><![CDATA[[MONTH] == 7 && [DAY] == 25]]></Expression>
+                    <Expression name="is_right_rose"><![CDATA[([MONTH] == 10 && [DAY] == 1) || ([MONTH] == 10 && [DAY] == 7) || ([MONTH] == 12 && [DAY] == 12)]]></Expression>
+                    <Expression name="is_right_ichthys"><![CDATA[[MONTH] == 11 && [DAY] == 30]]></Expression>
+                </Expressions>
+                <Compare expression="is_right_star">
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_star" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_right_fleur">
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_fleur" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_right_shamrock">
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_shamrock" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_right_lily">
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_lily" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_right_sword">
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_sword" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_right_raven">
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_raven" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_right_shell">
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_shell" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_right_rose">
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_rose" />
+                    </PartImage>
+                </Compare>
+                <Compare expression="is_right_ichthys">
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_ichthys" />
+                    </PartImage>
+                </Compare>
+                <Default>
+                    <PartImage x="315" y="313" width="40" height="40">
+                        <Image resource="emblem_attr_dove" />
+                    </PartImage>
+                </Default>
+            </Condition>
+        </Group>
+
         <!-- Top Complication Slot: Today's Date & Liturgical Calendar Day.
              Guarding [COMPLICATION.TEXT] against null, double-dash, or empty text suppresses
              Wear OS lock-screen redacted placeholders (with a built-in date fallback on Slot 1);
