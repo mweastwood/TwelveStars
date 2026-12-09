@@ -14,6 +14,7 @@ class LibrarySearchResultsView extends StatelessWidget {
     String? sectionId,
     int? questionNumber,
     int? itemIndex,
+    int? subIndex,
   })
   onOpenReader;
 
@@ -168,6 +169,7 @@ class LibrarySearchResultsView extends StatelessWidget {
                               res.assetPath ?? resolvedResultTarget?.assetPath,
                           sectionId: res.sectionId,
                           itemIndex: res.itemIndex,
+                          subIndex: res.subIndex,
                           questionNumber: res.questionNumber,
                         ),
                         child: Padding(

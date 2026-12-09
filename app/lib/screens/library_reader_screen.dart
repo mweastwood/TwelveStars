@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reader/library_reader_adapter.dart';
-import 'package:twelve_stars/logic/reader/reader_node_id.dart';
+import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/logic/reader/reader_selection_controller.dart';
 import 'package:twelve_stars/widgets/library/library_reader_modals.dart';
 import 'package:twelve_stars/widgets/reader/library_edition_selector_bar.dart';
@@ -17,6 +17,7 @@ class LibraryReaderScreen extends StatefulWidget {
   final int? initialSectionIndex;
   final int? initialQuestionNumber;
   final int? initialItemIndex;
+  final int? initialSubIndex;
   final String? navigationSessionId;
   final VoidCallback? onFavoriteSaved;
 
@@ -29,6 +30,7 @@ class LibraryReaderScreen extends StatefulWidget {
     this.initialSectionIndex,
     this.initialQuestionNumber,
     this.initialItemIndex,
+    this.initialSubIndex,
     this.navigationSessionId,
     this.onFavoriteSaved,
   });
@@ -55,8 +57,10 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   final Map<int, Map<int, GlobalKey>> _sectionItemKeys = {};
   int _loadGeneration = 0;
   int _commentsLoadGeneration = 0;
+  int _bookmarksLoadGeneration = 0;
 
   List<UserComment> _comments = [];
+  List<ReaderBookmark> _bookmarks = [];
 
   bool _isSearching = false;
   String _searchQuery = '';
@@ -95,6 +99,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     );
 
     _loadComments();
+    _loadBookmarks();
     _loadBookData(
       isInitialLoad: true,
       initialSectionIndex: _currentSectionIndex,
@@ -112,7 +117,9 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   @override
   void didUpdateWidget(LibraryReaderScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.navigationSessionId != oldWidget.navigationSessionId) {
+    if (widget.navigationSessionId != oldWidget.navigationSessionId &&
+        !_isLoading &&
+        _bookData != null) {
       _scrollToAndHighlightTarget();
     }
   }
@@ -129,6 +136,20 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     setState(() => _comments = comments);
   }
 
+  Future<void> _loadBookmarks() async {
+    final generation = ++_bookmarksLoadGeneration;
+    final adapter = _adapter;
+    try {
+      final bookmarks = await adapter.loadBookmarks();
+      if (!mounted ||
+          generation != _bookmarksLoadGeneration ||
+          !identical(adapter, _adapter)) {
+        return;
+      }
+      setState(() => _bookmarks = bookmarks);
+    } catch (_) {}
+  }
+
   void _populateKeys(ParsedBookData? data, int sectionIndex) {
     if (data == null ||
         sectionIndex < 0 ||
@@ -138,14 +159,15 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       return;
     }
     final sec = data.sections[sectionIndex];
+    final segmented = LibraryPassageSegmenter.segmentSection(sec);
     final itemKeys = <int, GlobalKey>{};
     final questionKeys = <int, GlobalKey>{};
-    for (int i = 0; i < sec.content.length; i++) {
+    for (final row in segmented.rows) {
       final key = GlobalKey();
-      itemKeys[i] = key;
-      final item = sec.content[i];
-      if (item.type == 'qa' && item.questionNumber != null) {
-        questionKeys.putIfAbsent(item.questionNumber!, () => key);
+      itemKeys[row.displayIndex] = key;
+      if (row.kind == LibraryDisplayRowKind.qa &&
+          row.sourceItem.questionNumber != null) {
+        questionKeys.putIfAbsent(row.sourceItem.questionNumber!, () => key);
       }
     }
     _sectionItemKeys[sectionIndex] = itemKeys;
@@ -154,6 +176,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
 
   void _highlightAndScrollTo({
     int? itemIndex,
+    int? subIndex,
     int? questionNumber,
     String? navigationSessionId,
   }) {
@@ -161,20 +184,30 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
         _bookData != null &&
         _currentSectionIndex >= 0 &&
         _currentSectionIndex < _bookData!.sections.length;
-    final effectiveItemIndex = hasValidSection
-        ? LibraryReaderAdapter.resolveTargetItemIndex(
-            _bookData!.sections[_currentSectionIndex],
-            itemIndex: itemIndex,
-            questionNumber: questionNumber,
-          )
-        : itemIndex;
 
-    if (effectiveItemIndex == null && questionNumber == null) return;
+    ({int start, int end})? highlightRange;
+    if (hasValidSection) {
+      final segmented = LibraryPassageSegmenter.segmentSection(
+        _bookData!.sections[_currentSectionIndex],
+      );
+      highlightRange = segmented.resolveHighlightRange(
+        itemIndex: itemIndex,
+        subIndex: subIndex,
+        questionNumber: questionNumber,
+      );
+    } else if (itemIndex != null) {
+      highlightRange = (start: itemIndex, end: itemIndex);
+    }
+
+    if (highlightRange == null && questionNumber == null) return;
+
+    final startIdx = highlightRange?.start;
+    final endIdx = highlightRange?.end;
 
     setState(() {
       _selectionController.activateTemporaryHighlight(
-        start: effectiveItemIndex,
-        end: effectiveItemIndex,
+        start: startIdx,
+        end: endIdx,
         navigationSessionId: navigationSessionId,
         onExpired: () {
           if (mounted) setState(() {});
@@ -184,10 +217,10 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
 
     _selectionController.scrollToKeyPostFrame(() {
       final itemKeys = _sectionItemKeys[_currentSectionIndex];
-      if (effectiveItemIndex != null &&
+      if (startIdx != null &&
           itemKeys != null &&
-          itemKeys.containsKey(effectiveItemIndex)) {
-        return itemKeys[effectiveItemIndex];
+          itemKeys.containsKey(startIdx)) {
+        return itemKeys[startIdx];
       }
       final questionKeys = _sectionQuestionKeys[_currentSectionIndex];
       if (questionNumber != null &&
@@ -211,6 +244,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
 
     _highlightAndScrollTo(
       itemIndex: widget.initialItemIndex,
+      subIndex: widget.initialSubIndex,
       questionNumber: widget.initialQuestionNumber,
       navigationSessionId: widget.navigationSessionId,
     );
@@ -233,6 +267,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     int initialSectionIndex = 0,
     int? targetQuestionNumber,
     int? targetItemIndex,
+    int? targetSubIndex,
   }) async {
     final generation = ++_loadGeneration;
     setState(() {
@@ -270,6 +305,8 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
             assetPath: _currentAssetPath,
             volumeKey: _currentVolumeKey,
           );
+          _loadComments();
+          _loadBookmarks();
         }
       }
 
@@ -306,6 +343,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       if (targetItemIndex != null || targetQuestionNumber != null) {
         _highlightAndScrollTo(
           itemIndex: targetItemIndex,
+          subIndex: targetSubIndex,
           questionNumber: targetQuestionNumber,
           navigationSessionId:
               'volswitch_${DateTime.now().microsecondsSinceEpoch}',
@@ -328,6 +366,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     int initialSectionIndex = 0,
     int? targetQuestionNumber,
     int? targetItemIndex,
+    int? targetSubIndex,
   }) {
     if (_currentVolumeKey == vol.volumeKey) {
       ++_loadGeneration;
@@ -342,6 +381,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
         _populateKeys(_bookData, initialSectionIndex);
         _highlightAndScrollTo(
           itemIndex: targetItemIndex,
+          subIndex: targetSubIndex,
           questionNumber: targetQuestionNumber,
           navigationSessionId:
               'crossref_${DateTime.now().microsecondsSinceEpoch}',
@@ -360,10 +400,12 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       _selectionController.clear(clearTemporaryHighlight: true);
     });
     _loadComments();
+    _loadBookmarks();
     _loadBookData(
       initialSectionIndex: initialSectionIndex,
       targetQuestionNumber: targetQuestionNumber,
       targetItemIndex: targetItemIndex,
+      targetSubIndex: targetSubIndex,
     );
   }
 
@@ -401,12 +443,12 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     }
   }
 
-  void _onItemLongPress(int index) =>
-      setState(() => _selectionController.onLongPress(index));
+  void _onItemLongPress(int displayIndex) =>
+      setState(() => _selectionController.onLongPress(displayIndex));
 
-  void _onItemTap(int index) {
+  void _onItemTap(int displayIndex) {
     if (_selectionController.hasSelection) {
-      setState(() => _selectionController.onTap(index));
+      setState(() => _selectionController.onTap(displayIndex));
     }
   }
 
@@ -422,9 +464,10 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     }
 
     final section = _bookData!.sections[_currentSectionIndex];
-    if (section.content.isEmpty) return null;
+    final segmented = LibraryPassageSegmenter.segmentSection(section);
+    if (segmented.rows.isEmpty) return null;
 
-    final maxIndex = section.content.length - 1;
+    final maxIndex = segmented.rows.length - 1;
     final rawStart = _selectionController.start!.clamp(0, maxIndex);
     final rawEnd = _selectionController.end!.clamp(0, maxIndex);
     final start = rawStart <= rawEnd ? rawStart : rawEnd;
@@ -433,15 +476,12 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     final (
       :citation,
       :textPreview,
-    ) = LibraryReaderAdapter.formatSectionSelection(
-      section: section,
-      startIndex: start,
-      endIndex: end,
+      :nodeId,
+    ) = LibraryReaderAdapter.formatDisplayRowSelection(
+      segmentedSection: segmented,
+      startDisplayIndex: start,
+      endDisplayIndex: end,
       volumeTitle: _adapter.resolvedVolumeTitle,
-    );
-    final nodeId = ReaderNodeId.libraryItem(
-      sectionId: section.id,
-      itemIndex: start,
       volumeKey: _currentVolumeKey,
     );
 
@@ -456,7 +496,10 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       selectedCount: end - start + 1,
       onClearSelection: _clearSelection,
       onCommentSaved: _loadComments,
-      onFavoriteSaved: widget.onFavoriteSaved,
+      onFavoriteSaved: () {
+        _loadBookmarks();
+        widget.onFavoriteSaved?.call();
+      },
     );
   }
 
@@ -515,6 +558,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     if (res.itemIndex != null || res.questionNumber != null) {
       _highlightAndScrollTo(
         itemIndex: res.itemIndex,
+        subIndex: res.subIndex,
         questionNumber: res.questionNumber,
         navigationSessionId: 'search_${DateTime.now().microsecondsSinceEpoch}',
       );
@@ -601,12 +645,26 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   }
 
   Widget _buildSectionContentView(ParsedBookData book) {
+    final currentSectionId =
+        (_currentSectionIndex >= 0 &&
+            _currentSectionIndex < book.sections.length)
+        ? book.sections[_currentSectionIndex].id
+        : null;
     final sectionCommentsMap = LibraryReaderAdapter.groupCommentsForSection(
       _comments,
       _currentSectionIndex,
+      sectionId: currentSectionId,
       currentVolumeKey: _currentVolumeKey,
       isSeries: widget.bookItem.isSeries,
     );
+    final sectionBookmarkedNodeIds =
+        LibraryReaderAdapter.groupBookmarkedNodeIdsForSection(
+          _bookmarks,
+          _currentSectionIndex,
+          sectionId: currentSectionId,
+          currentVolumeKey: _currentVolumeKey,
+          isSeries: widget.bookItem.isSeries,
+        );
 
     return buildLibraryReaderSectionContentView(
       context: context,
@@ -619,6 +677,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       sectionQuestionKeys: _sectionQuestionKeys,
       sectionItemKeys: _sectionItemKeys,
       sectionCommentsMap: sectionCommentsMap,
+      sectionBookmarkedNodeIds: sectionBookmarkedNodeIds,
       selectedStartIndex: _selectionController.effectiveHighlightStart,
       selectedEndIndex: _selectionController.effectiveHighlightEnd,
       onPageChanged: (index) {

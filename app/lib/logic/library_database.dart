@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 
 import 'catalog/library_catalog.dart';
 import 'reader/library_models.dart';
+import 'reader/library_passage_segmenter.dart';
 
 export 'catalog/library_catalog.dart';
 export 'reader/library_models.dart';
+export 'reader/library_passage_segmenter.dart';
 
 typedef LibraryDatabase = LibraryHelper;
 
@@ -19,6 +21,8 @@ class _SearchableBookItem {
   final String lowerText;
   final int itemIndex;
   final int? questionNumber;
+  final bool isProse;
+  final bool stripLeadingNumber;
 
   _SearchableBookItem({
     required this.bookTitle,
@@ -28,6 +32,8 @@ class _SearchableBookItem {
     required this.lowerText,
     required this.itemIndex,
     this.questionNumber,
+    this.isProse = false,
+    this.stripLeadingNumber = false,
   });
 }
 
@@ -183,9 +189,13 @@ class LibraryHelper {
   ) {
     final items = <_SearchableBookItem>[];
     for (final sec in book.sections) {
+      final stripPrefix = LibraryPassageSegmenter.shouldStripSequentialPrefixes(
+        sec,
+      );
       for (int i = 0; i < sec.content.length; i++) {
         final item = sec.content[i];
         String fullText = '';
+        final isProse = item.type != 'qa' && item.type != 'heading';
         if (item.type == 'qa') {
           final explanationPart =
               (item.explanation != null && item.explanation!.isNotEmpty)
@@ -205,6 +215,8 @@ class LibraryHelper {
             lowerText: fullText.toLowerCase(),
             itemIndex: i,
             questionNumber: item.type == 'qa' ? item.questionNumber : null,
+            isProse: isProse,
+            stripLeadingNumber: isProse && stripPrefix,
           ),
         );
       }
@@ -296,6 +308,14 @@ class LibraryHelper {
               if (start > 0) snippet = '...$snippet';
               if (end < item.fullText.length) snippet = '$snippet...';
 
+              final matchedSubIndex = item.isProse
+                  ? LibraryPassageSegmenter.findMatchingSubIndexInProse(
+                      item.fullText,
+                      words,
+                      stripLeadingNumber: item.stripLeadingNumber,
+                    )
+                  : null;
+
               allResults.add(
                 BookSearchResult(
                   bookTitle: item.bookTitle,
@@ -306,6 +326,7 @@ class LibraryHelper {
                   volumeKey: matchedVolume?.volumeKey,
                   assetPath: path,
                   itemIndex: item.itemIndex,
+                  subIndex: matchedSubIndex,
                   questionNumber: item.questionNumber,
                 ),
               );
@@ -360,6 +381,12 @@ class LibraryHelper {
           if (start > 0) snippet = '...$snippet';
           if (end < fullText.length) snippet = '$snippet...';
 
+          int? matchedSubIndex;
+          if (item.type != 'qa' && item.type != 'heading') {
+            final segmented = LibraryPassageSegmenter.segmentSection(sec);
+            matchedSubIndex = segmented.findMatchingSubIndex(i, words);
+          }
+
           results.add(
             BookSearchResult(
               bookTitle: book.title,
@@ -367,6 +394,7 @@ class LibraryHelper {
               sectionTitle: sec.title,
               matchedSnippet: snippet,
               itemIndex: i,
+              subIndex: matchedSubIndex,
               questionNumber: item.type == 'qa' ? item.questionNumber : null,
             ),
           );

@@ -176,6 +176,7 @@ void main() {
         await tester.enterText(searchField, 'Baptism');
       });
       await _waitForSearchResults(tester);
+      FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
 
       await screenMatchesGolden(tester, 'library_tab_search_results_golden');

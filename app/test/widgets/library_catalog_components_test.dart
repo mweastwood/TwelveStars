@@ -283,6 +283,7 @@ void main() {
                     sectionId,
                     questionNumber,
                     itemIndex,
+                    subIndex,
                   }) {},
             ),
           ),
@@ -310,6 +311,7 @@ void main() {
                     sectionId,
                     questionNumber,
                     itemIndex,
+                    subIndex,
                   }) {},
             ),
           ),
@@ -335,6 +337,7 @@ void main() {
             matchedSnippet:
                 'Prayer is the raising of the mind and heart to God.',
             itemIndex: 3,
+            subIndex: 2,
           ),
           BookSearchResult(
             bookId: 'series_book_1',
@@ -365,6 +368,7 @@ void main() {
         String? tappedAssetPath;
         String? tappedSectionId;
         int? tappedItemIndex;
+        int? tappedSubIndex;
         int? tappedQuestionNumber;
 
         await tester.pumpWidget(
@@ -384,12 +388,14 @@ void main() {
                         sectionId,
                         questionNumber,
                         itemIndex,
+                        subIndex,
                       }) {
                         tappedBook = book;
                         tappedVolumeKey = volumeKey;
                         tappedAssetPath = assetPath;
                         tappedSectionId = sectionId;
                         tappedItemIndex = itemIndex;
+                        tappedSubIndex = subIndex;
                         tappedQuestionNumber = questionNumber;
                       },
                 ),
@@ -406,6 +412,12 @@ void main() {
         expect(find.text('Lesson 12: Baptism'), findsOneWidget);
         expect(find.text('Lesson 15: The Eucharist'), findsOneWidget);
 
+        await tester.tap(find.text('Chapter 1: On Prayer'));
+        await tester.pumpAndSettle();
+        expect(tappedBook, equals(singleBook));
+        expect(tappedItemIndex, 3);
+        expect(tappedSubIndex, 2);
+
         await tester.tap(find.text('Lesson 12: Baptism'));
         await tester.pumpAndSettle();
 
@@ -414,6 +426,7 @@ void main() {
         expect(tappedAssetPath, 'assets/books/series_vol2.json');
         expect(tappedSectionId, 'sec_sacraments');
         expect(tappedItemIndex, 0);
+        expect(tappedSubIndex, isNull);
         expect(tappedQuestionNumber, 120);
       },
     );

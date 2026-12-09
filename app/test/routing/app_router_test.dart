@@ -131,6 +131,26 @@ void main() {
         '/library/book/baltimore_catechism/vol1?section=lesson_1&q=4&item=2',
       );
       expect(
+        AppRoutes.libraryBookPath(
+          'augustine_confessions',
+          volumeKey: 'book8',
+          sectionId: 'sec_12',
+          itemIndex: 0,
+          subIndex: 2,
+        ),
+        '/library/book/augustine_confessions/book8?section=sec_12&item=0&sub=2',
+      );
+      expect(
+        AppRoutes.libraryBookPath(
+          'augustine_confessions',
+          volumeKey: 'book8',
+          sectionId: 'sec_12',
+          itemIndex: 0,
+          subIndex: 0,
+        ),
+        '/library/book/augustine_confessions/book8?section=sec_12&item=0&sub=0',
+      );
+      expect(
         AppRoutes.libraryThemePath('sacraments.eucharist'),
         '/library/themes/sacraments.eucharist',
       );
