@@ -82,12 +82,14 @@ void main() {
         // Header shows passage count and reading time
         expect(find.textContaining('3 passages'), findsOneWidget);
 
-        // Paragraph starts show pilcrow + number; continuation row shows only number
+        // First passage under chapter divider shows clean bold "1" (no redundant ¶),
+        // continuation shows "2", and mid-flow paragraph start shows "¶ 3".
+        expect(find.text('1'), findsOneWidget);
         expect(
           find.byWidgetPredicate(
             (w) => w is Text && w.textSpan?.toPlainText() == '¶ 1',
           ),
-          findsOneWidget,
+          findsNothing,
         );
         expect(find.text('2'), findsOneWidget);
         expect(
@@ -127,6 +129,83 @@ void main() {
         await tester.tap(find.text('Romans 13:13'));
         await tester.pump();
         expect(tappedCitation, equals('Romans 13:13'));
+      },
+    );
+
+    testWidgets(
+      'omits pilcrow clutter and uses tight Bible-style spacing on pre-versified texts (e.g. 1 Clement Ch. 2)',
+      (tester) async {
+        final clementCh2 = BookSection(
+          id: 'sec_first_clement_2',
+          title: 'Chapter 2',
+          subtitle: "Praise of the Corinthians' Former Virtue and Zeal",
+          content: [
+            ContentItem(
+              type: 'text',
+              text:
+                  '1. And ye were all lowly in mind and free from arrogance, yielding rather than claiming submission.',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  '2. Thus a profound and rich peace was given to all. An abundant outpouring also of the Holy Spirit fell upon all;',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  '3. and, being full of holy counsel, ye stretched out your hands to Almighty God.',
+            ),
+            ContentItem(
+              type: 'text',
+              text: '4. Ye had conflict day and night for all the brotherhood.',
+            ),
+          ],
+        );
+
+        final segmented = LibraryPassageSegmenter.segmentSection(clementCh2);
+        expect(segmented.showParagraphMarkers, isFalse);
+        expect(segmented.rows[2].isParagraphStart, isFalse);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: LibrarySectionView(
+                section: clementCh2,
+                fontSize: 16.0,
+                verseSystem: 'vulgate',
+                onShowCrossRefModal: (_) {},
+                onShowScriptureModal: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Zero pilcrow markers rendered; clean numbered rows 1..4 with tight 2px spacing
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Text && (w.textSpan?.toPlainText().contains('¶') ?? false),
+          ),
+          findsNothing,
+        );
+        expect(find.text('1'), findsOneWidget);
+        expect(find.text('2'), findsOneWidget);
+        expect(find.text('3'), findsOneWidget);
+        expect(find.text('4'), findsOneWidget);
+
+        final containers = tester
+            .widgetList<AnimatedContainer>(
+              find.descendant(
+                of: find.byType(LibrarySectionView),
+                matching: find.byType(AnimatedContainer),
+              ),
+            )
+            .toList();
+        expect(containers, hasLength(4));
+        for (final c in containers) {
+          expect((c.margin as EdgeInsets).top, equals(2.0));
+        }
       },
     );
 
@@ -189,21 +268,26 @@ void main() {
     );
 
     testWidgets(
-      'renders cleanly without overflow under 2.0x textScaler, RTL, and 100+ passages',
+      'renders cleanly without overflow under 2.0x textScaler, RTL, and 100+ passages with pilcrows enabled',
       (tester) async {
         final largeSection = BookSection(
           id: 'sec_large',
           title: 'Large Chapter',
           subtitle: '',
           content: List.generate(
-            105,
+            55,
             (i) => ContentItem(
               type: 'text',
               text:
-                  '${i + 1}. Passage number ${i + 1} with crisp theological prose.',
+                  '${i + 1}. First substantial sentence of paragraph ${i + 1} expounding carefully upon charity, humility, prayer, and steadfast perseverance in the daily spiritual life of the Church across all generations. '
+                  'Second substantial sentence of paragraph ${i + 1} continuing the exposition with abundant detail so that each paragraph clearly exceeds the split threshold and spans at least two numbered rows past passage 100.',
             ),
           ),
         );
+
+        final seg = LibraryPassageSegmenter.segmentSection(largeSection);
+        expect(seg.passageCount, greaterThanOrEqualTo(105));
+        expect(seg.showParagraphMarkers, isTrue);
 
         await tester.pumpWidget(
           MaterialApp(
@@ -230,7 +314,90 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.textContaining('105 passages'), findsOneWidget);
+        expect(
+          find.textContaining('${seg.passageCount} passages'),
+          findsOneWidget,
+        );
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Text &&
+                (w.textSpan?.toPlainText().startsWith('¶ 10') ?? false),
+          ),
+          findsWidgets,
+        );
+      },
+    );
+
+    testWidgets(
+      'styles lead vs continuation numerals and narrows number column when pilcrows are disabled',
+      (tester) async {
+        // Multi-row prose section (showParagraphMarkers == true):
+        // Row 1 is bold, Row 2 continuation is dimmed w600.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: LibrarySectionView(
+                section: proseSection,
+                fontSize: 16.0,
+                verseSystem: 'vulgate',
+                onShowCrossRefModal: (_) {},
+                onShowScriptureModal: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final row1Text = tester.widget<Text>(find.text('1'));
+        final row2Text = tester.widget<Text>(find.text('2'));
+        expect(row1Text.style?.fontWeight, equals(FontWeight.bold));
+        expect(row2Text.style?.fontWeight, equals(FontWeight.w600));
+        final pilcrowGutterWidth = tester
+            .widget<SizedBox>(
+              find
+                  .ancestor(of: find.text('1'), matching: find.byType(SizedBox))
+                  .first,
+            )
+            .width!;
+
+        // Pre-versified section (showParagraphMarkers == false):
+        // All numerals are bold and number column narrows (no pilcrow space).
+        final versifiedSection = BookSection(
+          id: 'sec_versified',
+          title: 'Versified',
+          subtitle: '',
+          content: [
+            ContentItem(type: 'text', text: '1. First verse.'),
+            ContentItem(type: 'text', text: '2. Second verse.'),
+            ContentItem(type: 'text', text: '3. Third verse.'),
+          ],
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: LibrarySectionView(
+                section: versifiedSection,
+                fontSize: 16.0,
+                verseSystem: 'vulgate',
+                onShowCrossRefModal: (_) {},
+                onShowScriptureModal: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final v2Text = tester.widget<Text>(find.text('2'));
+        expect(v2Text.style?.fontWeight, equals(FontWeight.bold));
+        final versifiedGutterWidth = tester
+            .widget<SizedBox>(
+              find
+                  .ancestor(of: find.text('1'), matching: find.byType(SizedBox))
+                  .first,
+            )
+            .width!;
+        expect(versifiedGutterWidth, lessThan(pilcrowGutterWidth));
       },
     );
   });

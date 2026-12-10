@@ -62,6 +62,16 @@ class SegmentedBookSection {
   final int passageCount;
   final int paragraphCount;
   final int estimatedMinutes;
+
+  /// Whether paragraph pilcrow (`¶`) markers and two-tier paragraph spacing
+  /// should be shown for this section.
+  ///
+  /// `true` only when the section contains multi-row prose paragraphs with at
+  /// least one mid-flow paragraph break and a moderate paragraph-to-passage
+  /// ratio (`<= 70%`), avoiding pilcrow clutter on pre-versified texts (such
+  /// as *1 Clement*, *The Didache*, or short aphoristic chapters).
+  final bool showParagraphMarkers;
+
   final Map<int, int> firstDisplayIndexBySourceItem;
   final Map<int, ({int start, int end})> displayRangeBySourceItem;
   final Map<int, int> firstDisplayIndexByQuestionNumber;
@@ -73,6 +83,7 @@ class SegmentedBookSection {
     required this.passageCount,
     required this.paragraphCount,
     required this.estimatedMinutes,
+    required this.showParagraphMarkers,
     required this.firstDisplayIndexBySourceItem,
     required this.displayRangeBySourceItem,
     required this.firstDisplayIndexByQuestionNumber,
@@ -283,11 +294,17 @@ class LibraryPassageSegmenter {
 
     int nextPassageNumber = 1;
     int paragraphCount = 0;
+    int sourceProseItemCount = 0;
+    int softBreakCount = 0;
+    int midFlowParagraphBreaks = 0;
     int totalWords = 0;
+    bool hasSplitProseItem = false;
+    String? previousPassageText;
 
     for (int i = 0; i < section.content.length; i++) {
       final item = section.content[i];
       if (item.type == 'heading') {
+        previousPassageText = null;
         final displayIdx = rows.length;
         rows.add(
           LibraryDisplayRow(
@@ -308,6 +325,7 @@ class LibraryPassageSegmenter {
       }
 
       if (item.type == 'qa') {
+        previousPassageText = null;
         final displayIdx = rows.length;
         rows.add(
           LibraryDisplayRow(
@@ -346,13 +364,29 @@ class LibraryPassageSegmenter {
       if (units.isEmpty) {
         continue;
       }
+      sourceProseItemCount++;
+      if (units.length > 1) {
+        hasSplitProseItem = true;
+      }
       final softBreakIndices = _computeSoftParagraphBreakIndices(units.length);
+      softBreakCount += softBreakIndices.length;
 
       final startDisplayIdx = rows.length;
       for (int sub = 0; sub < units.length; sub++) {
         final unitText = units[sub];
-        final isParaStart = sub == 0 || softBreakIndices.contains(sub);
-        if (isParaStart) paragraphCount++;
+        final isContinuationOfPreviousItem =
+            sub == 0 &&
+            previousPassageText != null &&
+            _isMidSentenceContinuation(previousPassageText, unitText);
+        final isParaStart =
+            (sub == 0 && !isContinuationOfPreviousItem) ||
+            softBreakIndices.contains(sub);
+        if (isParaStart) {
+          paragraphCount++;
+          if (previousPassageText != null) {
+            midFlowParagraphBreaks++;
+          }
+        }
         totalWords += _countWords(unitText);
 
         rows.add(
@@ -368,27 +402,81 @@ class LibraryPassageSegmenter {
             text: unitText,
           ),
         );
+        previousPassageText = unitText;
       }
       final endDisplayIdx = rows.length - 1;
       firstBySource[i] = startDisplayIdx;
       rangeBySource[i] = (start: startDisplayIdx, end: endDisplayIdx);
     }
 
+    final passageCount = nextPassageNumber - 1;
     final estimatedMinutes = totalWords == 0
         ? 0
         : ((totalWords + 199) ~/ 200).clamp(1, 999);
+    // Use source prose item count (+ soft breaks) rather than post-continuation
+    // paragraphCount so pre-versified texts with mid-sentence verse breaks do
+    // not invert the ratio and turn pilcrows ON.
+    final effectiveSourceParagraphs = sourceProseItemCount + softBreakCount;
+    final showParagraphMarkers =
+        hasSplitProseItem &&
+        midFlowParagraphBreaks > 0 &&
+        effectiveSourceParagraphs * 100 <= passageCount * 70;
 
     return SegmentedBookSection._(
       section: section,
       contentSnapshot: List<ContentItem>.unmodifiable(section.content),
       rows: List.unmodifiable(rows),
-      passageCount: nextPassageNumber - 1,
+      passageCount: passageCount,
       paragraphCount: paragraphCount,
       estimatedMinutes: estimatedMinutes,
+      showParagraphMarkers: showParagraphMarkers,
       firstDisplayIndexBySourceItem: Map.unmodifiable(firstBySource),
       displayRangeBySourceItem: Map.unmodifiable(rangeBySource),
       firstDisplayIndexByQuestionNumber: Map.unmodifiable(firstByQuestion),
     );
+  }
+
+  /// Returns `true` when [nextText] is a mid-sentence continuation of
+  /// [previousText] across pre-versified source items (e.g. Lightfoot's
+  /// *1 Clement* / *Didache*, where one verse ends with `;` or `,` or the
+  /// next begins with a lowercase word like `"and, being full..."`).
+  ///
+  /// Colons (`:`) and dashes (`—`, `-`) are intentionally excluded from the
+  /// trailing punctuation check when [nextText] starts uppercase so paragraph-
+  /// introducing colons/dashes (lists, dialogue, block quotes) keep their
+  /// paragraph break.
+  static bool _isMidSentenceContinuation(String previousText, String nextText) {
+    final prevTrimmed = previousText.trimRight();
+    final nextTrimmed = nextText.trimLeft();
+    if (prevTrimmed.isEmpty || nextTrimmed.isEmpty) return false;
+
+    int nextIdx = 0;
+    while (nextIdx < nextTrimmed.length &&
+        (_isOpeningQuote(nextTrimmed[nextIdx]) ||
+            nextTrimmed[nextIdx] == '[')) {
+      nextIdx++;
+    }
+    if (nextIdx < nextTrimmed.length) {
+      final code = nextTrimmed.codeUnitAt(nextIdx);
+      if (_isAsciiLower(code) ||
+          code == 0xDF || // ß
+          (code >= 0xE0 && code <= 0xFF && code != 0xF7) ||
+          code == 0x0153) {
+        return true;
+      }
+    }
+
+    int prevIdx = prevTrimmed.length - 1;
+    while (prevIdx >= 0 && _isClosingQuote(prevTrimmed[prevIdx])) {
+      prevIdx--;
+    }
+    if (prevIdx >= 0) {
+      final ch = prevTrimmed[prevIdx];
+      if (ch == ';' || ch == ',') {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Detects section-wide sequential paragraph prefixes (`1. `, `2. `, `3. `)

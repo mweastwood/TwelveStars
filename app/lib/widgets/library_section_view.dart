@@ -150,9 +150,12 @@ class LibrarySectionView extends StatelessWidget {
     required int maxPassageNumber,
     required double numberFontSize,
     required TextScaler textScaler,
+    required bool includePilcrow,
   }) {
     final digitCount = '${maxPassageNumber > 0 ? maxPassageNumber : 1}'.length;
-    final sampleText = '¶ ${'8' * digitCount}';
+    final sampleText = includePilcrow
+        ? '¶ ${'8' * digitCount}'
+        : '8' * digitCount;
     final baseStyle = theme.textTheme.bodyMedium?.copyWith(
       fontSize: numberFontSize,
       height: 1.5,
@@ -167,7 +170,8 @@ class LibrarySectionView extends StatelessWidget {
     )..layout();
     final measuredWidth = painter.width;
     painter.dispose();
-    final minWidth = textScaler.scale(34.0).clamp(34.0, 96.0);
+    final baseMin = includePilcrow ? 34.0 : 28.0;
+    final minWidth = textScaler.scale(baseMin).clamp(baseMin, 96.0);
     return (measuredWidth + 4.0).clamp(minWidth, double.infinity);
   }
 
@@ -229,8 +233,9 @@ class LibrarySectionView extends StatelessWidget {
             maxPassageNumber: segmented.passageCount,
             numberFontSize: numberFontSize,
             textScaler: textScaler,
+            includePilcrow: segmented.showParagraphMarkers,
           )
-        : 34.0;
+        : 28.0;
     final numberTopOffset = (textScaler.scale(fontSize) * 0.12).clamp(1.5, 6.0);
 
     return SingleChildScrollView(
@@ -519,11 +524,16 @@ class LibrarySectionView extends StatelessWidget {
         ],
       );
     } else {
-      // Option 1: Two-tier paragraph spacing + classic pilcrow (¶) matching
-      // BibleVerseRow rhythm with a clean left edge for future ribbons.
-      final double topMargin = (row.isParagraphStart && precededByPassage)
-          ? 16.0
-          : 2.0;
+      // Option 1: Two-tier paragraph spacing + classic pilcrow (¶) on
+      // mid-flow paragraph breaks in multi-row prose sections; crisp
+      // BibleVerseRow rhythm without pilcrow clutter on pre-versified texts.
+      final bool showPilcrow =
+          segmented.showParagraphMarkers &&
+          row.isParagraphStart &&
+          precededByPassage;
+      final bool isBoldNumeral =
+          !segmented.showParagraphMarkers || row.isParagraphStart;
+      final double topMargin = showPilcrow ? 16.0 : 2.0;
       rowMargin = EdgeInsets.only(top: topMargin, bottom: 2.0);
       rowPadding = const EdgeInsets.symmetric(horizontal: 8.0, vertical: 5.0);
       borderRadius = 8.0;
@@ -537,7 +547,7 @@ class LibrarySectionView extends StatelessWidget {
             width: numberColumnWidth,
             child: Padding(
               padding: EdgeInsets.only(top: numberTopOffset),
-              child: row.isParagraphStart
+              child: showPilcrow
                   ? Text.rich(
                       TextSpan(
                         style: theme.textTheme.bodyMedium?.copyWith(
@@ -573,10 +583,12 @@ class LibrarySectionView extends StatelessWidget {
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontSize: numberFontSize,
                         height: 1.5,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: 0.72,
-                        ),
+                        fontWeight: isBoldNumeral
+                            ? FontWeight.bold
+                            : FontWeight.w600,
+                        color: isBoldNumeral
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.primary.withValues(alpha: 0.72),
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                       textAlign: TextAlign.end,
