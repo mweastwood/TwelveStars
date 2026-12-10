@@ -56,6 +56,17 @@ CREATE TABLE book_reading_positions (
     updated_at DATETIME NOT NULL
 );
 
+CREATE TABLE library_ribbons (
+    book_id TEXT NOT NULL,
+    ribbon_index INT NOT NULL,
+    volume_key TEXT,
+    section_index INT NOT NULL,
+    section_id TEXT,
+    section_title TEXT,
+    updated_at DATETIME NOT NULL,
+    PRIMARY KEY (book_id, ribbon_index)
+);
+
 CREATE INDEX idx_bible_verses_lookup ON bible_verses(translation_code, book_number, chapter);
 CREATE INDEX idx_lectionary_key ON lectionary_readings(reading_key);
 CREATE INDEX idx_user_comments_doc_node ON user_comments(document_id, node_id);

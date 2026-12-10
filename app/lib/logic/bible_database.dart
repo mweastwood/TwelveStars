@@ -104,7 +104,7 @@ class BibleDatabase extends _$BibleDatabase {
     : super(executor ?? openConnection());
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -303,6 +303,9 @@ class BibleDatabase extends _$BibleDatabase {
       if (from < 19) {
         // Clear all translations' cached verses in bible_verses to force clean re-population (including repaired CPDV 2025 Psalms)
         await delete(bibleVerses).go();
+      }
+      if (from < 20) {
+        await createTableIfNotExists(libraryRibbons);
       }
     },
     beforeOpen: (details) async {
@@ -831,6 +834,193 @@ class BibleDatabase extends _$BibleDatabase {
         updatedAt: Value(DateTime.now()),
       ),
     );
+  }
+
+  // Library Ribbon Bookmark operations
+  Future<List<LibraryRibbon>> getLibraryRibbons(String bookId) {
+    return (select(libraryRibbons)
+          ..where((t) => t.bookId.equals(bookId))
+          ..orderBy([(t) => OrderingTerm.asc(t.ribbonIndex)]))
+        .get();
+  }
+
+  Future<List<LibraryRibbon>> getAllLibraryRibbons() {
+    return (select(libraryRibbons)..orderBy([
+          (t) => OrderingTerm.asc(t.bookId),
+          (t) => OrderingTerm.asc(t.ribbonIndex),
+        ]))
+        .get();
+  }
+
+  /// Places or moves [ribbonIndex] for [bookId] onto the specified section.
+  /// Any other ribbon on [bookId] pointing to the exact same section is
+  /// removed atomically so at most one ribbon marks a given section.
+  Future<void> setLibraryRibbon({
+    required String bookId,
+    required int ribbonIndex,
+    String? volumeKey,
+    required int sectionIndex,
+    String? sectionId,
+    String? sectionTitle,
+  }) {
+    final normalizedVolumeKey = (volumeKey != null && volumeKey.isNotEmpty)
+        ? volumeKey
+        : null;
+    final normalizedSectionId = (sectionId != null && sectionId.isNotEmpty)
+        ? sectionId
+        : null;
+    final trimmedTitle = sectionTitle?.trim();
+    final normalizedSectionTitle =
+        (trimmedTitle != null && trimmedTitle.isNotEmpty) ? trimmedTitle : null;
+
+    return transaction(() async {
+      await _upsertLibraryRibbonInTransaction(
+        bookId: bookId,
+        ribbonIndex: ribbonIndex,
+        normalizedVolumeKey: normalizedVolumeKey,
+        sectionIndex: sectionIndex,
+        normalizedSectionId: normalizedSectionId,
+        normalizedSectionTitle: normalizedSectionTitle,
+      );
+    });
+  }
+
+  /// Atomically toggles or places [ribbonIndex] for [bookId] on the specified
+  /// section inside a single SQLite transaction.
+  ///
+  /// If [ribbonIndex] is already placed on that exact section, removes it and
+  /// returns `false`. Otherwise removes any other ribbon marking that section,
+  /// places [ribbonIndex] there, and returns `true`.
+  Future<bool> toggleLibraryRibbon({
+    required String bookId,
+    required int ribbonIndex,
+    String? volumeKey,
+    String? defaultVolumeKey,
+    required int sectionIndex,
+    String? sectionId,
+    String? sectionTitle,
+  }) {
+    final normalizedVolumeKey = (volumeKey != null && volumeKey.isNotEmpty)
+        ? volumeKey
+        : null;
+    final normalizedDefaultVolumeKey =
+        (defaultVolumeKey != null && defaultVolumeKey.isNotEmpty)
+        ? defaultVolumeKey
+        : null;
+    final normalizedSectionId = (sectionId != null && sectionId.isNotEmpty)
+        ? sectionId
+        : null;
+    final trimmedTitle = sectionTitle?.trim();
+    final normalizedSectionTitle =
+        (trimmedTitle != null && trimmedTitle.isNotEmpty) ? trimmedTitle : null;
+
+    return transaction(() async {
+      final existing = await getLibraryRibbons(bookId);
+      for (final ribbon in existing) {
+        if (ribbon.ribbonIndex != ribbonIndex) continue;
+        if (_ribbonPointsToSection(
+          ribbon,
+          normalizedVolumeKey: normalizedVolumeKey,
+          normalizedDefaultVolumeKey: normalizedDefaultVolumeKey,
+          sectionIndex: sectionIndex,
+          normalizedSectionId: normalizedSectionId,
+        )) {
+          await (delete(libraryRibbons)..where(
+                (t) =>
+                    t.bookId.equals(bookId) & t.ribbonIndex.equals(ribbonIndex),
+              ))
+              .go();
+          return false;
+        }
+      }
+
+      await _upsertLibraryRibbonInTransaction(
+        bookId: bookId,
+        ribbonIndex: ribbonIndex,
+        normalizedVolumeKey: normalizedVolumeKey,
+        normalizedDefaultVolumeKey: normalizedDefaultVolumeKey,
+        sectionIndex: sectionIndex,
+        normalizedSectionId: normalizedSectionId,
+        normalizedSectionTitle: normalizedSectionTitle,
+        existingRibbons: existing,
+      );
+      return true;
+    });
+  }
+
+  bool _ribbonPointsToSection(
+    LibraryRibbon ribbon, {
+    required String? normalizedVolumeKey,
+    String? normalizedDefaultVolumeKey,
+    required int sectionIndex,
+    required String? normalizedSectionId,
+  }) {
+    final existingVol =
+        (ribbon.volumeKey != null && ribbon.volumeKey!.isNotEmpty)
+        ? ribbon.volumeKey
+        : normalizedDefaultVolumeKey;
+    final targetVol = normalizedVolumeKey ?? normalizedDefaultVolumeKey;
+    if (existingVol != targetVol) return false;
+
+    final existingSecId =
+        (ribbon.sectionId != null && ribbon.sectionId!.isNotEmpty)
+        ? ribbon.sectionId
+        : null;
+    return (existingSecId != null && normalizedSectionId != null)
+        ? existingSecId == normalizedSectionId
+        : ribbon.sectionIndex == sectionIndex;
+  }
+
+  Future<void> _upsertLibraryRibbonInTransaction({
+    required String bookId,
+    required int ribbonIndex,
+    required String? normalizedVolumeKey,
+    String? normalizedDefaultVolumeKey,
+    required int sectionIndex,
+    required String? normalizedSectionId,
+    required String? normalizedSectionTitle,
+    List<LibraryRibbon>? existingRibbons,
+  }) async {
+    final existing = existingRibbons ?? await getLibraryRibbons(bookId);
+    for (final ribbon in existing) {
+      if (ribbon.ribbonIndex == ribbonIndex) continue;
+      if (_ribbonPointsToSection(
+        ribbon,
+        normalizedVolumeKey: normalizedVolumeKey,
+        normalizedDefaultVolumeKey: normalizedDefaultVolumeKey,
+        sectionIndex: sectionIndex,
+        normalizedSectionId: normalizedSectionId,
+      )) {
+        await (delete(libraryRibbons)..where(
+              (t) =>
+                  t.bookId.equals(bookId) &
+                  t.ribbonIndex.equals(ribbon.ribbonIndex),
+            ))
+            .go();
+      }
+    }
+
+    await into(libraryRibbons).insertOnConflictUpdate(
+      LibraryRibbonsCompanion(
+        bookId: Value(bookId),
+        ribbonIndex: Value(ribbonIndex),
+        volumeKey: Value(normalizedVolumeKey),
+        sectionIndex: Value(sectionIndex),
+        sectionId: Value(normalizedSectionId),
+        sectionTitle: Value(normalizedSectionTitle),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<int> deleteLibraryRibbon({
+    required String bookId,
+    required int ribbonIndex,
+  }) {
+    return (delete(libraryRibbons)..where(
+          (t) => t.bookId.equals(bookId) & t.ribbonIndex.equals(ribbonIndex),
+        ))
+        .go();
   }
 }
 

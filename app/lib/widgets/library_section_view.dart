@@ -4,13 +4,18 @@ import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
 import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
+import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
 import 'package:twelve_stars/widgets/reader/reader_annotation_chip.dart';
 
 class LibrarySectionView extends StatelessWidget {
   final BookSection section;
+  final int sectionIndex;
   final double fontSize;
   final String verseSystem;
   final String? volumeKey;
+  final String? defaultVolumeKey;
+  final bool isSeries;
+  final List<LibraryRibbon>? ribbons;
   final ValueChanged<int> onShowCrossRefModal;
   final ValueChanged<BibleCitation> onShowScriptureModal;
   final Map<int, GlobalKey>? questionKeys;
@@ -32,9 +37,13 @@ class LibrarySectionView extends StatelessWidget {
   const LibrarySectionView({
     super.key,
     required this.section,
+    this.sectionIndex = 0,
     required this.fontSize,
     required this.verseSystem,
     this.volumeKey,
+    this.defaultVolumeKey,
+    this.isSeries = false,
+    this.ribbons,
     required this.onShowCrossRefModal,
     required this.onShowScriptureModal,
     this.questionKeys,
@@ -239,57 +248,76 @@ class LibrarySectionView extends StatelessWidget {
     final numberTopOffset = (textScaler.scale(fontSize) * 0.12).clamp(1.5, 6.0);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 100.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsetsDirectional.fromSTEB(16.0, 44.0, 16.0, 100.0),
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          // Section Title
-          Text(
-            section.title,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.primary,
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Section Title
+                Text(
+                  section.title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                if (section.subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    section.subtitle,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.secondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+                if (segmented.passageCount > 0) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '${segmented.passageCount} ${segmented.passageCount == 1 ? 'passage' : 'passages'}'
+                    '${segmented.estimatedMinutes > 0 ? ' · ${segmented.estimatedMinutes} min read' : ''}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 12),
+
+                // Segmented Content Rows
+                for (int i = 0; i < segmented.rows.length; i++) ...[
+                  _buildDisplayRow(
+                    context,
+                    theme,
+                    segmented,
+                    segmented.rows[i],
+                    comments: commentsByDisplayIndex[i] ?? const [],
+                    isBookmarked: bookmarkedDisplayIndices.contains(i),
+                    numberFontSize: numberFontSize,
+                    numberColumnWidth: numberColumnWidth,
+                    numberTopOffset: numberTopOffset,
+                  ),
+                ],
+                const SizedBox(height: 40),
+              ],
             ),
           ),
-          if (section.subtitle.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              section.subtitle,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.secondary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-          if (segmented.passageCount > 0) ...[
-            const SizedBox(height: 6),
-            Text(
-              '${segmented.passageCount} ${segmented.passageCount == 1 ? 'passage' : 'passages'}'
-              '${segmented.estimatedMinutes > 0 ? ' · ${segmented.estimatedMinutes} min read' : ''}',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          const Divider(),
-          const SizedBox(height: 12),
-
-          // Segmented Content Rows
-          for (int i = 0; i < segmented.rows.length; i++) ...[
-            _buildDisplayRow(
-              context,
-              theme,
-              segmented,
-              segmented.rows[i],
-              comments: commentsByDisplayIndex[i] ?? const [],
-              isBookmarked: bookmarkedDisplayIndices.contains(i),
-              numberFontSize: numberFontSize,
-              numberColumnWidth: numberColumnWidth,
-              numberTopOffset: numberTopOffset,
-            ),
-          ],
-          const SizedBox(height: 40),
+          LibraryPageRibbonsWidget(
+            ribbons: ribbons,
+            sectionIndex: sectionIndex,
+            sectionId: section.id,
+            volumeKey: volumeKey,
+            defaultVolumeKey: defaultVolumeKey,
+            isSeries: isSeries,
+            top: -44.0,
+            bottom: -16.0,
+            start: -12.0,
+          ),
         ],
       ),
     );

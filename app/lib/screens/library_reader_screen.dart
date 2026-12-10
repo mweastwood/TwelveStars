@@ -1,11 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reader/library_reader_adapter.dart';
 import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/logic/reader/reader_selection_controller.dart';
+import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/widgets/library/library_reader_modals.dart';
 import 'package:twelve_stars/widgets/reader/library_edition_selector_bar.dart';
+import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
 import 'package:twelve_stars/widgets/reader/library_search_results_view.dart';
 import 'package:twelve_stars/widgets/reader/reader_section_navigation_bar.dart';
 
@@ -51,6 +54,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   ParsedBookData? _bookData;
 
   late PageController _pageController;
+  final Set<PageController> _pendingDisposeControllers = {};
   int _currentSectionIndex = 0;
   double _fontSize = 16.0;
   final Map<int, Map<int, GlobalKey>> _sectionQuestionKeys = {};
@@ -58,14 +62,33 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   int _loadGeneration = 0;
   int _commentsLoadGeneration = 0;
   int _bookmarksLoadGeneration = 0;
+  int _ribbonsLoadGeneration = 0;
+  bool _isMutatingRibbon = false;
 
   List<UserComment> _comments = [];
   List<ReaderBookmark> _bookmarks = [];
+  List<LibraryRibbon> _ribbons = const [];
 
   bool _isSearching = false;
   String _searchQuery = '';
   List<BookSearchResult> _searchResults = [];
   final TextEditingController _searchController = TextEditingController();
+
+  String? get _defaultVolumeKey =>
+      (widget.bookItem.isSeries &&
+          widget.bookItem.volumes != null &&
+          widget.bookItem.volumes!.isNotEmpty)
+      ? widget.bookItem.volumes!.first.volumeKey
+      : null;
+
+  void _scheduleDisposeController(PageController controller) {
+    _pendingDisposeControllers.add(controller);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_pendingDisposeControllers.remove(controller)) {
+        controller.dispose();
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -100,6 +123,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
 
     _loadComments();
     _loadBookmarks();
+    _loadRibbons();
     _loadBookData(
       isInitialLoad: true,
       initialSectionIndex: _currentSectionIndex,
@@ -110,6 +134,10 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   void dispose() {
     _selectionController.dispose();
     _pageController.dispose();
+    for (final controller in _pendingDisposeControllers) {
+      controller.dispose();
+    }
+    _pendingDisposeControllers.clear();
     _searchController.dispose();
     super.dispose();
   }
@@ -148,6 +176,13 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       }
       setState(() => _bookmarks = bookmarks);
     } catch (_) {}
+  }
+
+  Future<void> _loadRibbons() async {
+    final generation = ++_ribbonsLoadGeneration;
+    final ribbons = await _adapter.loadRibbons();
+    if (!mounted || generation != _ribbonsLoadGeneration) return;
+    setState(() => _ribbons = ribbons);
   }
 
   void _populateKeys(ParsedBookData? data, int sectionIndex) {
@@ -265,6 +300,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   Future<void> _loadBookData({
     bool isInitialLoad = false,
     int initialSectionIndex = 0,
+    String? targetSectionId,
     int? targetQuestionNumber,
     int? targetItemIndex,
     int? targetSubIndex,
@@ -323,21 +359,25 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
               savedPos: savedPos,
               fallbackIndex: initialSectionIndex,
             )
-          : initialSectionIndex;
+          : LibraryReaderAdapter.resolveInitialSectionIndex(
+              data,
+              bookItem: widget.bookItem,
+              currentVolumeKey: _currentVolumeKey,
+              initialSectionId: targetSectionId,
+              initialSectionIndex: initialSectionIndex,
+              fallbackIndex: initialSectionIndex,
+            );
 
+      final oldController = _pageController;
+      final newController = PageController(initialPage: resolvedIndex);
       setState(() {
+        _pageController = newController;
         _bookData = data;
         _currentSectionIndex = resolvedIndex;
         _populateKeys(data, resolvedIndex);
         _isLoading = false;
       });
-
-      if (_pageController.hasClients) {
-        _pageController.jumpToPage(resolvedIndex);
-      } else {
-        _pageController.dispose();
-        _pageController = PageController(initialPage: resolvedIndex);
-      }
+      _scheduleDisposeController(oldController);
 
       _saveReadingPosition(resolvedIndex);
       if (targetItemIndex != null || targetQuestionNumber != null) {
@@ -364,21 +404,33 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   void _switchVolume(
     BaltimoreVolume vol, {
     int initialSectionIndex = 0,
+    String? targetSectionId,
     int? targetQuestionNumber,
     int? targetItemIndex,
     int? targetSubIndex,
   }) {
     if (_currentVolumeKey == vol.volumeKey) {
       ++_loadGeneration;
-      if (_currentSectionIndex != initialSectionIndex) {
-        _jumpToSection(initialSectionIndex);
+      int resolvedIndex = initialSectionIndex;
+      if (_bookData != null && _bookData!.sections.isNotEmpty) {
+        resolvedIndex = LibraryReaderAdapter.resolveInitialSectionIndex(
+          _bookData!,
+          bookItem: widget.bookItem,
+          currentVolumeKey: _currentVolumeKey,
+          initialSectionId: targetSectionId,
+          initialSectionIndex: initialSectionIndex,
+          fallbackIndex: initialSectionIndex,
+        );
+      }
+      if (_currentSectionIndex != resolvedIndex) {
+        _jumpToSection(resolvedIndex);
       } else {
         setState(
           () => _selectionController.clear(clearTemporaryHighlight: true),
         );
       }
       if (targetItemIndex != null || targetQuestionNumber != null) {
-        _populateKeys(_bookData, initialSectionIndex);
+        _populateKeys(_bookData, resolvedIndex);
         _highlightAndScrollTo(
           itemIndex: targetItemIndex,
           subIndex: targetSubIndex,
@@ -403,10 +455,120 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     _loadBookmarks();
     _loadBookData(
       initialSectionIndex: initialSectionIndex,
+      targetSectionId: targetSectionId,
       targetQuestionNumber: targetQuestionNumber,
       targetItemIndex: targetItemIndex,
       targetSubIndex: targetSubIndex,
     );
+  }
+
+  void _onRibbonTap(int ribbonIndex, LibraryRibbon? ribbon) {
+    if (ribbon == null) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Long press this ribbon to bookmark the current section',
+          ),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    if (widget.bookItem.isSeries) {
+      final targetVolKey =
+          (ribbon.volumeKey != null && ribbon.volumeKey!.isNotEmpty)
+          ? ribbon.volumeKey
+          : _defaultVolumeKey;
+      if (targetVolKey != null && targetVolKey != _currentVolumeKey) {
+        BaltimoreVolume? matchingVol;
+        final volumes = widget.bookItem.volumes;
+        if (volumes != null) {
+          for (final v in volumes) {
+            if (v.volumeKey == targetVolKey) {
+              matchingVol = v;
+              break;
+            }
+          }
+        }
+        if (matchingVol != null) {
+          _switchVolume(
+            matchingVol,
+            initialSectionIndex: ribbon.sectionIndex,
+            targetSectionId: ribbon.sectionId,
+          );
+        } else {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not find volume for this ribbon'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+        return;
+      }
+    }
+
+    final book = _bookData;
+    if (book == null || book.sections.isEmpty) return;
+    final targetIndex = LibraryReaderAdapter.resolveRibbonSectionIndex(
+      book,
+      ribbon,
+    );
+    if (targetIndex != _currentSectionIndex) {
+      _jumpToSection(targetIndex);
+    }
+  }
+
+  Future<void> _onRibbonLongPress(int ribbonIndex) async {
+    final book = _bookData;
+    if (_isMutatingRibbon ||
+        _isLoading ||
+        book == null ||
+        book.sections.isEmpty ||
+        _currentSectionIndex < 0 ||
+        _currentSectionIndex >= book.sections.length) {
+      return;
+    }
+
+    _isMutatingRibbon = true;
+    try {
+      if (UserSettingsController.instance.value.hapticsEnabled) {
+        HapticFeedback.mediumImpact();
+      }
+
+      final sectionIndex = _currentSectionIndex;
+      final section = book.sections[sectionIndex];
+      final placed = await _adapter.toggleOrPlaceRibbon(
+        ribbonIndex: ribbonIndex,
+        sectionIndex: sectionIndex,
+        sectionId: section.id,
+        sectionTitle: section.title,
+      );
+      if (!mounted || placed == null) return;
+
+      await _loadRibbons();
+      if (!mounted) return;
+
+      if (!placed) {
+        final name =
+            (ribbonIndex >= 0 &&
+                ribbonIndex < LibraryRibbonsWidget.ribbonNames.length)
+            ? LibraryRibbonsWidget.ribbonNames[ribbonIndex]
+            : 'Ribbon ${ribbonIndex + 1}';
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Removed $name'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } finally {
+      _isMutatingRibbon = false;
+    }
   }
 
   void _jumpToSection(int idx) {
@@ -511,6 +673,10 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       book: book,
       currentSectionIndex: _currentSectionIndex,
       onSectionSelected: _jumpToSection,
+      ribbons: _ribbons,
+      volumeKey: _currentVolumeKey,
+      defaultVolumeKey: _defaultVolumeKey,
+      isSeries: widget.bookItem.isSeries,
     );
   }
 
@@ -678,6 +844,9 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       sectionItemKeys: _sectionItemKeys,
       sectionCommentsMap: sectionCommentsMap,
       sectionBookmarkedNodeIds: sectionBookmarkedNodeIds,
+      ribbons: _ribbons,
+      onRibbonTap: _onRibbonTap,
+      onRibbonLongPress: _onRibbonLongPress,
       selectedStartIndex: _selectionController.effectiveHighlightStart,
       selectedEndIndex: _selectionController.effectiveHighlightEnd,
       onPageChanged: (index) {

@@ -2700,6 +2700,498 @@ class BookReadingPositionsCompanion
   }
 }
 
+class LibraryRibbons extends Table
+    with TableInfo<LibraryRibbons, LibraryRibbon> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  LibraryRibbons(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  late final GeneratedColumn<String> bookId = GeneratedColumn<String>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _ribbonIndexMeta = const VerificationMeta(
+    'ribbonIndex',
+  );
+  late final GeneratedColumn<int> ribbonIndex = GeneratedColumn<int>(
+    'ribbon_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _volumeKeyMeta = const VerificationMeta(
+    'volumeKey',
+  );
+  late final GeneratedColumn<String> volumeKey = GeneratedColumn<String>(
+    'volume_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _sectionIndexMeta = const VerificationMeta(
+    'sectionIndex',
+  );
+  late final GeneratedColumn<int> sectionIndex = GeneratedColumn<int>(
+    'section_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _sectionIdMeta = const VerificationMeta(
+    'sectionId',
+  );
+  late final GeneratedColumn<String> sectionId = GeneratedColumn<String>(
+    'section_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _sectionTitleMeta = const VerificationMeta(
+    'sectionTitle',
+  );
+  late final GeneratedColumn<String> sectionTitle = GeneratedColumn<String>(
+    'section_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    bookId,
+    ribbonIndex,
+    volumeKey,
+    sectionIndex,
+    sectionId,
+    sectionTitle,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'library_ribbons';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LibraryRibbon> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('ribbon_index')) {
+      context.handle(
+        _ribbonIndexMeta,
+        ribbonIndex.isAcceptableOrUnknown(
+          data['ribbon_index']!,
+          _ribbonIndexMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ribbonIndexMeta);
+    }
+    if (data.containsKey('volume_key')) {
+      context.handle(
+        _volumeKeyMeta,
+        volumeKey.isAcceptableOrUnknown(data['volume_key']!, _volumeKeyMeta),
+      );
+    }
+    if (data.containsKey('section_index')) {
+      context.handle(
+        _sectionIndexMeta,
+        sectionIndex.isAcceptableOrUnknown(
+          data['section_index']!,
+          _sectionIndexMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sectionIndexMeta);
+    }
+    if (data.containsKey('section_id')) {
+      context.handle(
+        _sectionIdMeta,
+        sectionId.isAcceptableOrUnknown(data['section_id']!, _sectionIdMeta),
+      );
+    }
+    if (data.containsKey('section_title')) {
+      context.handle(
+        _sectionTitleMeta,
+        sectionTitle.isAcceptableOrUnknown(
+          data['section_title']!,
+          _sectionTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {bookId, ribbonIndex};
+  @override
+  LibraryRibbon map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LibraryRibbon(
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_id'],
+      )!,
+      ribbonIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ribbon_index'],
+      )!,
+      volumeKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}volume_key'],
+      ),
+      sectionIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}section_index'],
+      )!,
+      sectionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}section_id'],
+      ),
+      sectionTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}section_title'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  LibraryRibbons createAlias(String alias) {
+    return LibraryRibbons(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(book_id, ribbon_index)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class LibraryRibbon extends DataClass implements Insertable<LibraryRibbon> {
+  final String bookId;
+  final int ribbonIndex;
+  final String? volumeKey;
+  final int sectionIndex;
+  final String? sectionId;
+  final String? sectionTitle;
+  final DateTime updatedAt;
+  const LibraryRibbon({
+    required this.bookId,
+    required this.ribbonIndex,
+    this.volumeKey,
+    required this.sectionIndex,
+    this.sectionId,
+    this.sectionTitle,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['book_id'] = Variable<String>(bookId);
+    map['ribbon_index'] = Variable<int>(ribbonIndex);
+    if (!nullToAbsent || volumeKey != null) {
+      map['volume_key'] = Variable<String>(volumeKey);
+    }
+    map['section_index'] = Variable<int>(sectionIndex);
+    if (!nullToAbsent || sectionId != null) {
+      map['section_id'] = Variable<String>(sectionId);
+    }
+    if (!nullToAbsent || sectionTitle != null) {
+      map['section_title'] = Variable<String>(sectionTitle);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  LibraryRibbonsCompanion toCompanion(bool nullToAbsent) {
+    return LibraryRibbonsCompanion(
+      bookId: Value(bookId),
+      ribbonIndex: Value(ribbonIndex),
+      volumeKey: volumeKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(volumeKey),
+      sectionIndex: Value(sectionIndex),
+      sectionId: sectionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sectionId),
+      sectionTitle: sectionTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sectionTitle),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LibraryRibbon.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LibraryRibbon(
+      bookId: serializer.fromJson<String>(json['book_id']),
+      ribbonIndex: serializer.fromJson<int>(json['ribbon_index']),
+      volumeKey: serializer.fromJson<String?>(json['volume_key']),
+      sectionIndex: serializer.fromJson<int>(json['section_index']),
+      sectionId: serializer.fromJson<String?>(json['section_id']),
+      sectionTitle: serializer.fromJson<String?>(json['section_title']),
+      updatedAt: serializer.fromJson<DateTime>(json['updated_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'book_id': serializer.toJson<String>(bookId),
+      'ribbon_index': serializer.toJson<int>(ribbonIndex),
+      'volume_key': serializer.toJson<String?>(volumeKey),
+      'section_index': serializer.toJson<int>(sectionIndex),
+      'section_id': serializer.toJson<String?>(sectionId),
+      'section_title': serializer.toJson<String?>(sectionTitle),
+      'updated_at': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  LibraryRibbon copyWith({
+    String? bookId,
+    int? ribbonIndex,
+    Value<String?> volumeKey = const Value.absent(),
+    int? sectionIndex,
+    Value<String?> sectionId = const Value.absent(),
+    Value<String?> sectionTitle = const Value.absent(),
+    DateTime? updatedAt,
+  }) => LibraryRibbon(
+    bookId: bookId ?? this.bookId,
+    ribbonIndex: ribbonIndex ?? this.ribbonIndex,
+    volumeKey: volumeKey.present ? volumeKey.value : this.volumeKey,
+    sectionIndex: sectionIndex ?? this.sectionIndex,
+    sectionId: sectionId.present ? sectionId.value : this.sectionId,
+    sectionTitle: sectionTitle.present ? sectionTitle.value : this.sectionTitle,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LibraryRibbon copyWithCompanion(LibraryRibbonsCompanion data) {
+    return LibraryRibbon(
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      ribbonIndex: data.ribbonIndex.present
+          ? data.ribbonIndex.value
+          : this.ribbonIndex,
+      volumeKey: data.volumeKey.present ? data.volumeKey.value : this.volumeKey,
+      sectionIndex: data.sectionIndex.present
+          ? data.sectionIndex.value
+          : this.sectionIndex,
+      sectionId: data.sectionId.present ? data.sectionId.value : this.sectionId,
+      sectionTitle: data.sectionTitle.present
+          ? data.sectionTitle.value
+          : this.sectionTitle,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryRibbon(')
+          ..write('bookId: $bookId, ')
+          ..write('ribbonIndex: $ribbonIndex, ')
+          ..write('volumeKey: $volumeKey, ')
+          ..write('sectionIndex: $sectionIndex, ')
+          ..write('sectionId: $sectionId, ')
+          ..write('sectionTitle: $sectionTitle, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    bookId,
+    ribbonIndex,
+    volumeKey,
+    sectionIndex,
+    sectionId,
+    sectionTitle,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LibraryRibbon &&
+          other.bookId == this.bookId &&
+          other.ribbonIndex == this.ribbonIndex &&
+          other.volumeKey == this.volumeKey &&
+          other.sectionIndex == this.sectionIndex &&
+          other.sectionId == this.sectionId &&
+          other.sectionTitle == this.sectionTitle &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LibraryRibbonsCompanion extends UpdateCompanion<LibraryRibbon> {
+  final Value<String> bookId;
+  final Value<int> ribbonIndex;
+  final Value<String?> volumeKey;
+  final Value<int> sectionIndex;
+  final Value<String?> sectionId;
+  final Value<String?> sectionTitle;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const LibraryRibbonsCompanion({
+    this.bookId = const Value.absent(),
+    this.ribbonIndex = const Value.absent(),
+    this.volumeKey = const Value.absent(),
+    this.sectionIndex = const Value.absent(),
+    this.sectionId = const Value.absent(),
+    this.sectionTitle = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LibraryRibbonsCompanion.insert({
+    required String bookId,
+    required int ribbonIndex,
+    this.volumeKey = const Value.absent(),
+    required int sectionIndex,
+    this.sectionId = const Value.absent(),
+    this.sectionTitle = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : bookId = Value(bookId),
+       ribbonIndex = Value(ribbonIndex),
+       sectionIndex = Value(sectionIndex),
+       updatedAt = Value(updatedAt);
+  static Insertable<LibraryRibbon> custom({
+    Expression<String>? bookId,
+    Expression<int>? ribbonIndex,
+    Expression<String>? volumeKey,
+    Expression<int>? sectionIndex,
+    Expression<String>? sectionId,
+    Expression<String>? sectionTitle,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (bookId != null) 'book_id': bookId,
+      if (ribbonIndex != null) 'ribbon_index': ribbonIndex,
+      if (volumeKey != null) 'volume_key': volumeKey,
+      if (sectionIndex != null) 'section_index': sectionIndex,
+      if (sectionId != null) 'section_id': sectionId,
+      if (sectionTitle != null) 'section_title': sectionTitle,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LibraryRibbonsCompanion copyWith({
+    Value<String>? bookId,
+    Value<int>? ribbonIndex,
+    Value<String?>? volumeKey,
+    Value<int>? sectionIndex,
+    Value<String?>? sectionId,
+    Value<String?>? sectionTitle,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return LibraryRibbonsCompanion(
+      bookId: bookId ?? this.bookId,
+      ribbonIndex: ribbonIndex ?? this.ribbonIndex,
+      volumeKey: volumeKey ?? this.volumeKey,
+      sectionIndex: sectionIndex ?? this.sectionIndex,
+      sectionId: sectionId ?? this.sectionId,
+      sectionTitle: sectionTitle ?? this.sectionTitle,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (bookId.present) {
+      map['book_id'] = Variable<String>(bookId.value);
+    }
+    if (ribbonIndex.present) {
+      map['ribbon_index'] = Variable<int>(ribbonIndex.value);
+    }
+    if (volumeKey.present) {
+      map['volume_key'] = Variable<String>(volumeKey.value);
+    }
+    if (sectionIndex.present) {
+      map['section_index'] = Variable<int>(sectionIndex.value);
+    }
+    if (sectionId.present) {
+      map['section_id'] = Variable<String>(sectionId.value);
+    }
+    if (sectionTitle.present) {
+      map['section_title'] = Variable<String>(sectionTitle.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryRibbonsCompanion(')
+          ..write('bookId: $bookId, ')
+          ..write('ribbonIndex: $ribbonIndex, ')
+          ..write('volumeKey: $volumeKey, ')
+          ..write('sectionIndex: $sectionIndex, ')
+          ..write('sectionId: $sectionId, ')
+          ..write('sectionTitle: $sectionTitle, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PrayersTable extends Prayers with TableInfo<$PrayersTable, Prayer> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -4378,6 +4870,7 @@ abstract class _$BibleDatabase extends GeneratedDatabase {
   late final BookReadingPositions bookReadingPositions = BookReadingPositions(
     this,
   );
+  late final LibraryRibbons libraryRibbons = LibraryRibbons(this);
   late final Index idxBibleVersesLookup = Index(
     'idx_bible_verses_lookup',
     'CREATE INDEX idx_bible_verses_lookup ON bible_verses (translation_code, book_number, chapter)',
@@ -4408,6 +4901,7 @@ abstract class _$BibleDatabase extends GeneratedDatabase {
     userComments,
     libraryBookmarks,
     bookReadingPositions,
+    libraryRibbons,
     idxBibleVersesLookup,
     idxLectionaryKey,
     idxUserCommentsDocNode,
@@ -5875,6 +6369,259 @@ typedef $BookReadingPositionsProcessedTableManager =
       BookReadingPosition,
       PrefetchHooks Function()
     >;
+typedef $LibraryRibbonsCreateCompanionBuilder =
+    LibraryRibbonsCompanion Function({
+      required String bookId,
+      required int ribbonIndex,
+      Value<String?> volumeKey,
+      required int sectionIndex,
+      Value<String?> sectionId,
+      Value<String?> sectionTitle,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $LibraryRibbonsUpdateCompanionBuilder =
+    LibraryRibbonsCompanion Function({
+      Value<String> bookId,
+      Value<int> ribbonIndex,
+      Value<String?> volumeKey,
+      Value<int> sectionIndex,
+      Value<String?> sectionId,
+      Value<String?> sectionTitle,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $LibraryRibbonsFilterComposer
+    extends Composer<_$BibleDatabase, LibraryRibbons> {
+  $LibraryRibbonsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ribbonIndex => $composableBuilder(
+    column: $table.ribbonIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get volumeKey => $composableBuilder(
+    column: $table.volumeKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sectionIndex => $composableBuilder(
+    column: $table.sectionIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sectionId => $composableBuilder(
+    column: $table.sectionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sectionTitle => $composableBuilder(
+    column: $table.sectionTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $LibraryRibbonsOrderingComposer
+    extends Composer<_$BibleDatabase, LibraryRibbons> {
+  $LibraryRibbonsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ribbonIndex => $composableBuilder(
+    column: $table.ribbonIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get volumeKey => $composableBuilder(
+    column: $table.volumeKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sectionIndex => $composableBuilder(
+    column: $table.sectionIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sectionId => $composableBuilder(
+    column: $table.sectionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sectionTitle => $composableBuilder(
+    column: $table.sectionTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $LibraryRibbonsAnnotationComposer
+    extends Composer<_$BibleDatabase, LibraryRibbons> {
+  $LibraryRibbonsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get bookId =>
+      $composableBuilder(column: $table.bookId, builder: (column) => column);
+
+  GeneratedColumn<int> get ribbonIndex => $composableBuilder(
+    column: $table.ribbonIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get volumeKey =>
+      $composableBuilder(column: $table.volumeKey, builder: (column) => column);
+
+  GeneratedColumn<int> get sectionIndex => $composableBuilder(
+    column: $table.sectionIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sectionId =>
+      $composableBuilder(column: $table.sectionId, builder: (column) => column);
+
+  GeneratedColumn<String> get sectionTitle => $composableBuilder(
+    column: $table.sectionTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $LibraryRibbonsTableManager
+    extends
+        RootTableManager<
+          _$BibleDatabase,
+          LibraryRibbons,
+          LibraryRibbon,
+          $LibraryRibbonsFilterComposer,
+          $LibraryRibbonsOrderingComposer,
+          $LibraryRibbonsAnnotationComposer,
+          $LibraryRibbonsCreateCompanionBuilder,
+          $LibraryRibbonsUpdateCompanionBuilder,
+          (
+            LibraryRibbon,
+            BaseReferences<_$BibleDatabase, LibraryRibbons, LibraryRibbon>,
+          ),
+          LibraryRibbon,
+          PrefetchHooks Function()
+        > {
+  $LibraryRibbonsTableManager(_$BibleDatabase db, LibraryRibbons table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $LibraryRibbonsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $LibraryRibbonsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $LibraryRibbonsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> bookId = const Value.absent(),
+                Value<int> ribbonIndex = const Value.absent(),
+                Value<String?> volumeKey = const Value.absent(),
+                Value<int> sectionIndex = const Value.absent(),
+                Value<String?> sectionId = const Value.absent(),
+                Value<String?> sectionTitle = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryRibbonsCompanion(
+                bookId: bookId,
+                ribbonIndex: ribbonIndex,
+                volumeKey: volumeKey,
+                sectionIndex: sectionIndex,
+                sectionId: sectionId,
+                sectionTitle: sectionTitle,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String bookId,
+                required int ribbonIndex,
+                Value<String?> volumeKey = const Value.absent(),
+                required int sectionIndex,
+                Value<String?> sectionId = const Value.absent(),
+                Value<String?> sectionTitle = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryRibbonsCompanion.insert(
+                bookId: bookId,
+                ribbonIndex: ribbonIndex,
+                volumeKey: volumeKey,
+                sectionIndex: sectionIndex,
+                sectionId: sectionId,
+                sectionTitle: sectionTitle,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<LibraryRibbons, LibraryRibbon>(table),
+                  BaseReferences<
+                    _$BibleDatabase,
+                    LibraryRibbons,
+                    LibraryRibbon
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $LibraryRibbonsProcessedTableManager =
+    ProcessedTableManager<
+      _$BibleDatabase,
+      LibraryRibbons,
+      LibraryRibbon,
+      $LibraryRibbonsFilterComposer,
+      $LibraryRibbonsOrderingComposer,
+      $LibraryRibbonsAnnotationComposer,
+      $LibraryRibbonsCreateCompanionBuilder,
+      $LibraryRibbonsUpdateCompanionBuilder,
+      (
+        LibraryRibbon,
+        BaseReferences<_$BibleDatabase, LibraryRibbons, LibraryRibbon>,
+      ),
+      LibraryRibbon,
+      PrefetchHooks Function()
+    >;
 typedef $$PrayersTableCreateCompanionBuilder =
     PrayersCompanion Function({
       Value<int> isarId,
@@ -6924,6 +7671,8 @@ class $BibleDatabaseManager {
       $LibraryBookmarksTableManager(_db, _db.libraryBookmarks);
   $BookReadingPositionsTableManager get bookReadingPositions =>
       $BookReadingPositionsTableManager(_db, _db.bookReadingPositions);
+  $LibraryRibbonsTableManager get libraryRibbons =>
+      $LibraryRibbonsTableManager(_db, _db.libraryRibbons);
   $$PrayersTableTableManager get prayers =>
       $$PrayersTableTableManager(_db, _db.prayers);
   $$UserSettingsTableTableTableManager get userSettingsTable =>

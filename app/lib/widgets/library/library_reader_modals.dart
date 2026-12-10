@@ -8,6 +8,7 @@ import 'package:twelve_stars/widgets/library_section_view.dart';
 import 'package:twelve_stars/widgets/library_toc_drawer.dart';
 import 'package:twelve_stars/widgets/reader/bible_verse_modals.dart';
 import 'package:twelve_stars/widgets/reader/library_cross_ref_sheet.dart';
+import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
 import 'package:twelve_stars/widgets/reader/library_scripture_modal.dart';
 import 'package:twelve_stars/widgets/reader/library_search_results_view.dart';
 import 'package:twelve_stars/widgets/reader/reader_selection_action_bar.dart';
@@ -151,12 +152,20 @@ Future<void> showLibraryReaderTocSheet({
   required ParsedBookData book,
   required int currentSectionIndex,
   required ValueChanged<int> onSectionSelected,
+  List<LibraryRibbon>? ribbons,
+  String? volumeKey,
+  String? defaultVolumeKey,
+  bool isSeries = false,
 }) {
   return LibraryTocDrawer.show(
     context,
     book: book,
     currentSectionIndex: currentSectionIndex,
     onSectionSelected: onSectionSelected,
+    ribbons: ribbons,
+    volumeKey: volumeKey,
+    defaultVolumeKey: defaultVolumeKey,
+    isSeries: isSeries,
   );
 }
 
@@ -545,7 +554,7 @@ Widget buildLibraryReaderSelectionActionBar({
 }
 
 /// Builds the main paged section reader view with comment, cross-reference,
-/// and scripture modal wiring.
+/// scripture modal, and bookmark ribbon wiring.
 Widget buildLibraryReaderSectionContentView({
   required BuildContext context,
   required ParsedBookData book,
@@ -558,6 +567,9 @@ Widget buildLibraryReaderSectionContentView({
   required Map<int, Map<int, GlobalKey>> sectionItemKeys,
   required Map<String, List<UserComment>> sectionCommentsMap,
   Set<String> sectionBookmarkedNodeIds = const {},
+  List<LibraryRibbon>? ribbons,
+  void Function(int ribbonIndex, LibraryRibbon? ribbon)? onRibbonTap,
+  void Function(int ribbonIndex)? onRibbonLongPress,
   required int? selectedStartIndex,
   required int? selectedEndIndex,
   required ValueChanged<int> onPageChanged,
@@ -572,9 +584,19 @@ Widget buildLibraryReaderSectionContentView({
     return const Center(child: Text('No content found in this volume.'));
   }
 
+  final defaultVolumeKey =
+      (bookItem.isSeries &&
+          bookItem.volumes != null &&
+          bookItem.volumes!.isNotEmpty)
+      ? bookItem.volumes!.first.volumeKey
+      : null;
+  final pageViewKey =
+      '${bookItem.id}:${currentVolumeKey ?? book.bookId}:${book.sections.length}';
+
   return Stack(
     children: [
       PageView.builder(
+        key: ValueKey<String>(pageViewKey),
         controller: pageController,
         itemCount: book.sections.length,
         onPageChanged: onPageChanged,
@@ -582,9 +604,13 @@ Widget buildLibraryReaderSectionContentView({
           final isCurrent = index == currentSectionIndex;
           return LibrarySectionView(
             section: book.sections[index],
+            sectionIndex: index,
             fontSize: fontSize,
             verseSystem: bookItem.verseSystem,
             volumeKey: currentVolumeKey,
+            defaultVolumeKey: defaultVolumeKey,
+            isSeries: bookItem.isSeries,
+            ribbons: ribbons,
             questionKeys: isCurrent
                 ? (sectionQuestionKeys[index] ?? const {})
                 : const {},
@@ -620,6 +646,17 @@ Widget buildLibraryReaderSectionContentView({
           );
         },
       ),
+      if (onRibbonTap != null && onRibbonLongPress != null)
+        PositionedDirectional(
+          top: 0,
+          end: 0,
+          child: LibraryRibbonsWidget(
+            ribbons: ribbons,
+            volumes: bookItem.volumes,
+            onRibbonTap: onRibbonTap,
+            onRibbonLongPress: onRibbonLongPress,
+          ),
+        ),
       if (selectionActionBar != null)
         Positioned(left: 16, right: 16, bottom: 16, child: selectionActionBar),
     ],

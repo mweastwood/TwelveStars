@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/reader/reader_models.dart';
+import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
 
 class ReaderTocBottomSheet extends StatelessWidget {
   final String? documentTitle;
@@ -140,6 +141,9 @@ class ReaderTocBottomSheet extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         )
+                      : null,
+                  trailing: entry.ribbonIndex != null
+                      ? LibraryTocRibbonBadge(ribbonIndex: entry.ribbonIndex!)
                       : null,
                   onTap: () {
                     onSectionSelected(entry.index);
