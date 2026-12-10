@@ -445,6 +445,230 @@ void main() {
             .toList();
         expect(item8Rows.length, greaterThanOrEqualTo(6));
         expect(item8Rows.every((r) => r.text.length < 900), isTrue);
+
+        // First Epistle of Clement Ch. 2 and Didache Ch. 1 are pre-versified:
+        // pilcrow clutter should be suppressed.
+        final clementFile = File(
+          'assets/catechism/json/first_clement_lightfoot.json',
+        );
+        expect(clementFile.existsSync(), isTrue);
+        final clementData = ParsedBookData.fromJson(
+          json.decode(clementFile.readAsStringSync()) as Map<String, dynamic>,
+        );
+        final clementCh2 = LibraryPassageSegmenter.segmentSection(
+          clementData.sections[1],
+        );
+        expect(clementCh2.showParagraphMarkers, isFalse);
+
+        // Ch. 21 has several lowercase continuations plus one split verse;
+        // source-item ratio prevents heuristic inversion.
+        final clementCh21 = LibraryPassageSegmenter.segmentSection(
+          clementData.sections[20],
+        );
+        expect(clementCh21.showParagraphMarkers, isFalse);
+
+        final didacheFile = File(
+          'assets/catechism/json/didache_lightfoot.json',
+        );
+        expect(didacheFile.existsSync(), isTrue);
+        final didacheData = ParsedBookData.fromJson(
+          json.decode(didacheFile.readAsStringSync()) as Map<String, dynamic>,
+        );
+        final didacheCh1 = LibraryPassageSegmenter.segmentSection(
+          didacheData.sections[0],
+        );
+        expect(didacheCh1.showParagraphMarkers, isFalse);
+
+        // Baltimore Catechism No. 1 Prayers section has short versified lines.
+        final baltimoreFile = File('assets/catechism/json/baltimore_1.json');
+        expect(baltimoreFile.existsSync(), isTrue);
+        final baltimoreData = ParsedBookData.fromJson(
+          json.decode(baltimoreFile.readAsStringSync()) as Map<String, dynamic>,
+        );
+        final baltimorePrayers = LibraryPassageSegmenter.segmentSection(
+          baltimoreData.sections[0],
+        );
+        expect(baltimorePrayers.showParagraphMarkers, isFalse);
+
+        // Confessions Book VIII Ch. 12 has true multi-row prose paragraphs:
+        // paragraph markers should remain enabled.
+        final confessionsFile = File(
+          'assets/catechism/json/augustine_confessions_book8.json',
+        );
+        expect(confessionsFile.existsSync(), isTrue);
+        final confessionsData = ParsedBookData.fromJson(
+          json.decode(confessionsFile.readAsStringSync())
+              as Map<String, dynamic>,
+        );
+        final confessionsCh12 = LibraryPassageSegmenter.segmentSection(
+          confessionsData.sections[11],
+        );
+        expect(confessionsCh12.showParagraphMarkers, isTrue);
+      },
+    );
+
+    test(
+      'showParagraphMarkers suppresses clutter on single-paragraph and pre-versified sections, enables on multi-row prose and soft-broken walls',
+      () {
+        // Single multi-row paragraph: no mid-flow break -> false.
+        final singleParagraph = BookSection(
+          id: 'sec_single',
+          title: 'Single Paragraph',
+          subtitle: '',
+          content: [
+            ContentItem(
+              type: 'text',
+              text:
+                  'First substantial sentence explaining the beginning of the journey toward wisdom and grace in the life of the soul. '
+                  'Second substantial sentence continuing the meditation with clarity and depth so it forms its own distinct passage row. '
+                  'Third substantial sentence concluding the single paragraph with a memorable exhortation to persevere in prayer.',
+            ),
+          ],
+        );
+        final segSingle = LibraryPassageSegmenter.segmentSection(
+          singleParagraph,
+        );
+        expect(segSingle.passageCount, greaterThanOrEqualTo(2));
+        expect(segSingle.showParagraphMarkers, isFalse);
+
+        // Soft-broken giant wall (7+ rows from 1 source item): has mid-flow
+        // soft paragraph break and ratio <= 70% -> true.
+        final wallSentences = List.generate(
+          16,
+          (i) =>
+              'Substantial meditative sentence number ${i + 1} reflecting on divine providence, charity, and steadfast perseverance in the daily trials of the faithful.',
+        ).join(' ');
+        final giantWall = BookSection(
+          id: 'sec_giant_wall',
+          title: 'Giant Wall',
+          subtitle: '',
+          content: [ContentItem(type: 'text', text: wallSentences)],
+        );
+        final segWall = LibraryPassageSegmenter.segmentSection(giantWall);
+        expect(segWall.passageCount, greaterThanOrEqualTo(7));
+        expect(segWall.showParagraphMarkers, isTrue);
+
+        // Pre-versified short items where one item happens to split, plus
+        // lowercase continuations, must not invert the 70% ratio check.
+        final mostlyVersified = BookSection(
+          id: 'sec_versified',
+          title: 'Mostly Versified',
+          subtitle: '',
+          content: [
+            ContentItem(type: 'text', text: '1. Be humble before the Lord;'),
+            ContentItem(
+              type: 'text',
+              text: '2. for he exalts those who walk in peace.',
+            ),
+            ContentItem(type: 'text', text: '3. Guard your tongue from evil;'),
+            ContentItem(
+              type: 'text',
+              text: '4. and keep your heart pure before heaven.',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  '5. First longer sentence in a single split verse that explains the duty of charity toward neighbors in every trial of life. '
+                  'Second longer sentence completing this split verse with an appeal to steadfast mercy and patient endurance.',
+            ),
+          ],
+        );
+        final segVersified = LibraryPassageSegmenter.segmentSection(
+          mostlyVersified,
+        );
+        expect(segVersified.showParagraphMarkers, isFalse);
+      },
+    );
+
+    test(
+      'mid-sentence continuation detection handles punctuation, accented case, quotes, and parenthetical prefixes',
+      () {
+        final section = BookSection(
+          id: 'sec_cont',
+          title: 'Continuations',
+          subtitle: '',
+          content: [
+            // 0 -> 1: semicolon + lowercase -> continuation (false)
+            ContentItem(
+              type: 'text',
+              text:
+                  '1. An abundant outpouring of the Holy Spirit fell upon all;',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  '2. and, being full of holy designs, ye stretched out your hands.',
+            ),
+            // 1 -> 2: period + leading quote + accented lowercase (œ) -> continuation (false)
+            ContentItem(
+              type: 'text',
+              text: '3. “œconomy of grace continues the clause.”',
+            ),
+            // 2 -> 3: trailing comma + uppercase -> continuation (false)
+            ContentItem(type: 'text', text: '4. Speaking of peace,'),
+            ContentItem(
+              type: 'text',
+              text: '5. Christ blessed the peacemakers.',
+            ),
+            // 4 -> 5: trailing colon + uppercase -> genuine new paragraph (true)
+            ContentItem(
+              type: 'text',
+              text: '6. Therefore he spoke as follows:',
+            ),
+            ContentItem(
+              type: 'text',
+              text: '7. Blessed are the poor in spirit.',
+            ),
+            // 6 -> 7: trailing em-dash + uppercase -> genuine new paragraph (true)
+            ContentItem(type: 'text', text: '8. Consider the first point—'),
+            ContentItem(
+              type: 'text',
+              text: '9. Prayer unites the soul with God.',
+            ),
+            // 8 -> 9: trailing hyphen + uppercase -> genuine new paragraph (true)
+            ContentItem(type: 'text', text: '10. Listen to this exhortation -'),
+            ContentItem(type: 'text', text: '11. Watch and pray always.'),
+            // 10 -> 11: accented uppercase start (É) -> genuine new paragraph (true)
+            ContentItem(
+              type: 'text',
+              text: '12. Élevation of the mind to God is true prayer.',
+            ),
+            // 11 -> 12: parenthetical list marker (a) -> genuine new paragraph (true)
+            ContentItem(
+              type: 'text',
+              text: '13. (a) First rule of humility in the monastery.',
+            ),
+            // 12 -> 13: bracketed lowercase interpolation [and...] -> continuation (false)
+            ContentItem(
+              type: 'text',
+              text: '14. [and thus the sentence continues].',
+            ),
+            // 13 -> 14: German sharp s (ß) lowercase start -> continuation (false)
+            ContentItem(
+              type: 'text',
+              text: '15. ß-fragment continuing previous clause.',
+            ),
+          ],
+        );
+
+        final segmented = LibraryPassageSegmenter.segmentSection(section);
+        final rows = segmented.rows;
+        expect(rows.length, equals(15));
+        expect(rows[0].isParagraphStart, isTrue); // opening row
+        expect(rows[1].isParagraphStart, isFalse); // ; + lowercase
+        expect(rows[2].isParagraphStart, isFalse); // quote + œ
+        expect(rows[3].isParagraphStart, isTrue); // period + Speaking
+        expect(rows[4].isParagraphStart, isFalse); // trailing comma
+        expect(rows[5].isParagraphStart, isTrue); // period + Therefore
+        expect(rows[6].isParagraphStart, isTrue); // colon + Uppercase
+        expect(rows[7].isParagraphStart, isTrue); // period + Consider
+        expect(rows[8].isParagraphStart, isTrue); // em-dash + Uppercase
+        expect(rows[9].isParagraphStart, isTrue); // period + Listen
+        expect(rows[10].isParagraphStart, isTrue); // hyphen + Uppercase
+        expect(rows[11].isParagraphStart, isTrue); // accented uppercase É
+        expect(rows[12].isParagraphStart, isTrue); // parenthetical (a)
+        expect(rows[13].isParagraphStart, isFalse); // bracketed lowercase [and
+        expect(rows[14].isParagraphStart, isFalse); // ß lowercase start
       },
     );
   });
