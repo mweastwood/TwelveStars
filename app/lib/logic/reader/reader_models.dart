@@ -30,12 +30,14 @@ class ReaderTocEntry {
   final int index;
   final String title;
   final String? subtitle;
+  final int? ribbonIndex;
   final List<ReaderTocEntry>? children;
 
   const ReaderTocEntry({
     required this.index,
     required this.title,
     this.subtitle,
+    this.ribbonIndex,
     this.children,
   });
 }

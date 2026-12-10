@@ -67,7 +67,7 @@ class LibraryReaderAdapter implements ReaderAdapter {
     int fallbackIndex = 0,
   }) {
     int resolvedIndex = fallbackIndex;
-    if (initialSectionId != null) {
+    if (initialSectionId != null && initialSectionId.isNotEmpty) {
       final idx = data.sections.indexWhere((s) => s.id == initialSectionId);
       if (idx >= 0) return idx;
     }
@@ -79,7 +79,7 @@ class LibraryReaderAdapter implements ReaderAdapter {
           savedPos.volumeKey == null ||
           savedPos.volumeKey == currentVolumeKey;
       if (isMatchingVolume) {
-        if (savedPos.sectionId != null) {
+        if (savedPos.sectionId != null && savedPos.sectionId!.isNotEmpty) {
           final idx = data.sections.indexWhere(
             (s) => s.id == savedPos.sectionId,
           );
@@ -93,8 +93,32 @@ class LibraryReaderAdapter implements ReaderAdapter {
     return resolvedIndex;
   }
 
-  /// Builds [ReaderTocEntry] items from [bookData].
-  static List<ReaderTocEntry> buildTocEntries(ParsedBookData bookData) {
+  /// Builds [ReaderTocEntry] items from [bookData], attaching any placed
+  /// ribbon index matching each section.
+  static List<ReaderTocEntry> buildTocEntries(
+    ParsedBookData bookData, {
+    List<LibraryRibbon>? ribbons,
+    String? volumeKey,
+    String? defaultVolumeKey,
+    bool isSeries = false,
+  }) {
+    int? matchingRibbonFor(int idx, String? sectionId) {
+      if (ribbons == null || ribbons.isEmpty) return null;
+      for (final ribbon in ribbons) {
+        if (ribbonMatchesSection(
+          ribbon,
+          sectionIndex: idx,
+          sectionId: sectionId,
+          volumeKey: volumeKey,
+          defaultVolumeKey: defaultVolumeKey,
+          isSeries: isSeries,
+        )) {
+          return ribbon.ribbonIndex;
+        }
+      }
+      return null;
+    }
+
     if (bookData.sections.isNotEmpty) {
       return [
         for (int idx = 0; idx < bookData.sections.length; idx++)
@@ -106,12 +130,17 @@ class LibraryReaderAdapter implements ReaderAdapter {
             subtitle: bookData.sections[idx].subtitle.isNotEmpty
                 ? bookData.sections[idx].subtitle
                 : null,
+            ribbonIndex: matchingRibbonFor(idx, bookData.sections[idx].id),
           ),
       ];
     }
     return [
       for (int idx = 0; idx < bookData.toc.length; idx++)
-        ReaderTocEntry(index: idx, title: bookData.toc[idx].title),
+        ReaderTocEntry(
+          index: idx,
+          title: bookData.toc[idx].title,
+          ribbonIndex: matchingRibbonFor(idx, bookData.toc[idx].id),
+        ),
     ];
   }
 
@@ -230,6 +259,100 @@ class LibraryReaderAdapter implements ReaderAdapter {
       return await dbHelper.getComments(documentId: bookItem.id);
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// Returns whether [ribbon] points to the given section within a volume.
+  ///
+  /// For multi-volume series, a legacy ribbon with `volumeKey == null` is
+  /// treated as belonging to [defaultVolumeKey] (typically the series' first
+  /// volume) so matching is consistent with tap-to-jump navigation.
+  static bool ribbonMatchesSection(
+    LibraryRibbon ribbon, {
+    required int sectionIndex,
+    String? sectionId,
+    String? volumeKey,
+    String? defaultVolumeKey,
+    bool isSeries = false,
+  }) {
+    if (isSeries) {
+      final fallbackVol =
+          (defaultVolumeKey != null && defaultVolumeKey.isNotEmpty)
+          ? defaultVolumeKey
+          : null;
+      final rVol = (ribbon.volumeKey != null && ribbon.volumeKey!.isNotEmpty)
+          ? ribbon.volumeKey
+          : fallbackVol;
+      final cVol = (volumeKey != null && volumeKey.isNotEmpty)
+          ? volumeKey
+          : fallbackVol;
+      if (rVol != cVol) return false;
+    }
+    final rSecId = (ribbon.sectionId != null && ribbon.sectionId!.isNotEmpty)
+        ? ribbon.sectionId
+        : null;
+    final cSecId = (sectionId != null && sectionId.isNotEmpty)
+        ? sectionId
+        : null;
+    if (rSecId != null && cSecId != null) {
+      return rSecId == cSecId;
+    }
+    return ribbon.sectionIndex == sectionIndex;
+  }
+
+  /// Resolves the target 0-based section index within [data] for [ribbon],
+  /// preferring [LibraryRibbon.sectionId] and falling back to a clamped
+  /// [LibraryRibbon.sectionIndex].
+  static int resolveRibbonSectionIndex(
+    ParsedBookData data,
+    LibraryRibbon ribbon,
+  ) {
+    if (data.sections.isEmpty) return 0;
+    final secId = ribbon.sectionId;
+    if (secId != null && secId.isNotEmpty) {
+      final idx = data.sections.indexWhere((s) => s.id == secId);
+      if (idx >= 0) return idx;
+    }
+    return ribbon.sectionIndex.clamp(0, data.sections.length - 1);
+  }
+
+  /// Loads all per-book bookmark ribbons for [bookItem.id].
+  Future<List<LibraryRibbon>> loadRibbons() async {
+    try {
+      return await dbHelper.getLibraryRibbons(bookItem.id);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Atomically places [ribbonIndex] on the specified section, or removes it
+  /// if [ribbonIndex] is already placed on that exact section.
+  ///
+  /// Returns `true` if placed/moved, `false` if removed, or `null` on error.
+  Future<bool?> toggleOrPlaceRibbon({
+    required int ribbonIndex,
+    required int sectionIndex,
+    String? sectionId,
+    String? sectionTitle,
+  }) async {
+    final defaultVolKey =
+        (bookItem.isSeries &&
+            bookItem.volumes != null &&
+            bookItem.volumes!.isNotEmpty)
+        ? bookItem.volumes!.first.volumeKey
+        : null;
+    try {
+      return await dbHelper.toggleLibraryRibbon(
+        bookId: bookItem.id,
+        ribbonIndex: ribbonIndex,
+        volumeKey: bookItem.isSeries ? volumeKey : null,
+        defaultVolumeKey: defaultVolKey,
+        sectionIndex: sectionIndex,
+        sectionId: sectionId,
+        sectionTitle: sectionTitle,
+      );
+    } catch (_) {
+      return null;
     }
   }
 

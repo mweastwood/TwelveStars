@@ -277,7 +277,7 @@ void main() {
 
   group('Book Reading Position Operations', () {
     test('save and get book reading positions', () async {
-      expect(testDb.schemaVersion, equals(19));
+      expect(testDb.schemaVersion, equals(20));
 
       await testDb.saveBookReadingPosition(
         bookId: 'baltimore_catechism',
@@ -312,7 +312,7 @@ void main() {
 
   group('Library Bookmarks Operations', () {
     test('save, get, and delete library bookmarks in BibleDatabase', () async {
-      expect(testDb.schemaVersion, equals(19));
+      expect(testDb.schemaVersion, equals(20));
 
       final now = DateTime.now();
       await testDb.saveLibraryBookmark(
@@ -610,7 +610,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(19));
+        expect(migratedDb.schemaVersion, equals(20));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -702,7 +702,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(19));
+        expect(migratedDb.schemaVersion, equals(20));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -804,7 +804,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(19));
+        expect(migratedDb.schemaVersion, equals(20));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -906,7 +906,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(19));
+        expect(migratedDb.schemaVersion, equals(20));
 
         final initialSettings = UserSettings(
           angelusReminderEnabled: true,
@@ -1042,7 +1042,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(19));
+        expect(migratedDb.schemaVersion, equals(20));
 
         final settings = UserSettings(
           bibleRibbons: [
@@ -1177,7 +1177,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(19));
+        expect(migratedDb.schemaVersion, equals(20));
 
         // Verses should be cleared by the v17 migration to force reseed
         final verses = await migratedDb.select(migratedDb.bibleVerses).get();
@@ -1240,7 +1240,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(19));
+        expect(migratedDb.schemaVersion, equals(20));
 
         final indexResult = await migratedDb
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -1291,7 +1291,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(19));
+        expect(migratedDb.schemaVersion, equals(20));
 
         // Verses should be cleared by the v19 migration to force reseed
         final verses = await migratedDb.select(migratedDb.bibleVerses).get();
@@ -1305,12 +1305,221 @@ void main() {
     );
 
     test(
+      'migrates from schema version 19 to 20 and creates library_ribbons table',
+      () async {
+        final rawDb = NativeDatabase.memory(
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE book_reading_positions (
+                book_id TEXT NOT NULL PRIMARY KEY,
+                volume_key TEXT,
+                section_index INT NOT NULL DEFAULT 0,
+                section_id TEXT,
+                updated_at DATETIME NOT NULL
+              );
+              INSERT INTO book_reading_positions (book_id, volume_key, section_index, section_id, updated_at)
+              VALUES ('augustine_confessions', 'book8', 11, 'sec_conf_8_12', 1700000000);
+              PRAGMA user_version = 19;
+            ''');
+          },
+        );
+        final migratedDb = BibleDatabase(rawDb);
+        addTearDown(migratedDb.close);
+
+        expect(migratedDb.schemaVersion, equals(20));
+
+        // Existing reading position is preserved
+        final pos = await migratedDb.getBookReadingPosition(
+          'augustine_confessions',
+        );
+        expect(pos, isNotNull);
+        expect(pos!.volumeKey, equals('book8'));
+        expect(pos.sectionIndex, equals(11));
+
+        // New library_ribbons table is ready and writable
+        await migratedDb.setLibraryRibbon(
+          bookId: 'augustine_confessions',
+          ribbonIndex: 0,
+          volumeKey: 'book8',
+          sectionIndex: 11,
+          sectionId: 'sec_conf_8_12',
+          sectionTitle: 'Chapter 12',
+        );
+        final ribbons = await migratedDb.getLibraryRibbons(
+          'augustine_confessions',
+        );
+        expect(ribbons.length, equals(1));
+        expect(ribbons.first.ribbonIndex, equals(0));
+        expect(ribbons.first.volumeKey, equals('book8'));
+        expect(ribbons.first.sectionId, equals('sec_conf_8_12'));
+        expect(ribbons.first.sectionTitle, equals('Chapter 12'));
+      },
+    );
+
+    test(
+      'library_ribbons scopes per-book, deduplicates per section, supports multi-volume series, and deletes cleanly',
+      () async {
+        final db = BibleDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+
+        // Place Red ribbon on Confessions Book I Ch. 1 and Gold on Book VIII Ch. 1
+        // (same sectionIndex 0, different volumeKey -> both persist).
+        await db.setLibraryRibbon(
+          bookId: 'augustine_confessions',
+          ribbonIndex: 0,
+          volumeKey: 'book1',
+          sectionIndex: 0,
+          sectionId: 'sec_b1_1',
+          sectionTitle: 'Chapter 1',
+        );
+        await db.setLibraryRibbon(
+          bookId: 'augustine_confessions',
+          ribbonIndex: 1,
+          volumeKey: 'book8',
+          sectionIndex: 0,
+          sectionId: 'sec_b8_1',
+          sectionTitle: 'Chapter 1',
+        );
+        // Another book's ribbon does not leak into Confessions
+        await db.setLibraryRibbon(
+          bookId: 'first_clement',
+          ribbonIndex: 0,
+          sectionIndex: 1,
+          sectionId: 'sec_clement_2',
+          sectionTitle: 'Chapter 2',
+        );
+
+        var confRibbons = await db.getLibraryRibbons('augustine_confessions');
+        expect(confRibbons.length, equals(2));
+        expect(confRibbons.map((r) => r.ribbonIndex), equals([0, 1]));
+
+        // Placing Green ribbon on Book I Ch. 1 replaces Red on that same section
+        await db.setLibraryRibbon(
+          bookId: 'augustine_confessions',
+          ribbonIndex: 2,
+          volumeKey: 'book1',
+          sectionIndex: 0,
+          sectionId: 'sec_b1_1',
+          sectionTitle: 'Chapter 1',
+        );
+        confRibbons = await db.getLibraryRibbons('augustine_confessions');
+        expect(confRibbons.length, equals(2));
+        expect(confRibbons.map((r) => r.ribbonIndex), equals([1, 2]));
+
+        // Moving Green ribbon to Book VIII Ch. 12 updates slot 2 in place
+        await db.setLibraryRibbon(
+          bookId: 'augustine_confessions',
+          ribbonIndex: 2,
+          volumeKey: 'book8',
+          sectionIndex: 11,
+          sectionId: 'sec_b8_12',
+          sectionTitle: 'Chapter 12',
+        );
+        confRibbons = await db.getLibraryRibbons('augustine_confessions');
+        expect(confRibbons.length, equals(2));
+        final green = confRibbons.firstWhere((r) => r.ribbonIndex == 2);
+        expect(green.volumeKey, equals('book8'));
+        expect(green.sectionIndex, equals(11));
+        expect(green.sectionId, equals('sec_b8_12'));
+
+        // getAllLibraryRibbons returns ribbons across books
+        final allRibbons = await db.getAllLibraryRibbons();
+        expect(allRibbons.length, equals(3));
+
+        // deleteLibraryRibbon removes only the specified book + slot
+        final deleted = await db.deleteLibraryRibbon(
+          bookId: 'augustine_confessions',
+          ribbonIndex: 2,
+        );
+        expect(deleted, equals(1));
+        confRibbons = await db.getLibraryRibbons('augustine_confessions');
+        expect(confRibbons.map((r) => r.ribbonIndex), equals([1]));
+        final clementRibbons = await db.getLibraryRibbons('first_clement');
+        expect(clementRibbons.length, equals(1));
+
+        // Atomic toggleLibraryRibbon: empty/whitespace strings normalize to null,
+        // sectionId==null deduplication falls back to sectionIndex, and same-slot
+        // toggle removes cleanly.
+        final placed1 = await db.toggleLibraryRibbon(
+          bookId: 'didache',
+          ribbonIndex: 0,
+          volumeKey: '',
+          sectionIndex: 3,
+          sectionId: '',
+          sectionTitle: '   ',
+        );
+        expect(placed1, isTrue);
+        var didacheRibbons = await db.getLibraryRibbons('didache');
+        expect(didacheRibbons.length, equals(1));
+        expect(didacheRibbons.first.volumeKey, isNull);
+        expect(didacheRibbons.first.sectionId, isNull);
+        expect(didacheRibbons.first.sectionTitle, isNull);
+
+        // Toggling a different slot on the same sectionIndex replaces slot 0.
+        final placed2 = await db.toggleLibraryRibbon(
+          bookId: 'didache',
+          ribbonIndex: 3,
+          sectionIndex: 3,
+          sectionId: 'sec_didache_4',
+          sectionTitle: '  Chapter 4  ',
+        );
+        expect(placed2, isTrue);
+        didacheRibbons = await db.getLibraryRibbons('didache');
+        expect(didacheRibbons.length, equals(1));
+        expect(didacheRibbons.first.ribbonIndex, equals(3));
+        expect(didacheRibbons.first.sectionTitle, equals('Chapter 4'));
+
+        // Toggling the same slot on the same section removes it atomically.
+        final placed3 = await db.toggleLibraryRibbon(
+          bookId: 'didache',
+          ribbonIndex: 3,
+          sectionIndex: 3,
+          sectionId: 'sec_didache_4',
+        );
+        expect(placed3, isFalse);
+        expect(await db.getLibraryRibbons('didache'), isEmpty);
+      },
+    );
+
+    test(
+      'v19 to v20 migration is idempotent when library_ribbons already exists',
+      () async {
+        final rawDb = NativeDatabase.memory(
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE library_ribbons (
+                book_id TEXT NOT NULL,
+                ribbon_index INT NOT NULL,
+                volume_key TEXT,
+                section_index INT NOT NULL,
+                section_id TEXT,
+                section_title TEXT,
+                updated_at DATETIME NOT NULL,
+                PRIMARY KEY (book_id, ribbon_index)
+              );
+              INSERT INTO library_ribbons (book_id, ribbon_index, section_index, section_title, updated_at)
+              VALUES ('didache', 0, 2, 'Chapter 3', 1700000000);
+              PRAGMA user_version = 19;
+            ''');
+          },
+        );
+        final migratedDb = BibleDatabase(rawDb);
+        addTearDown(migratedDb.close);
+
+        expect(migratedDb.schemaVersion, equals(20));
+        final ribbons = await migratedDb.getLibraryRibbons('didache');
+        expect(ribbons.length, equals(1));
+        expect(ribbons.first.sectionIndex, equals(2));
+      },
+    );
+
+    test(
       'creates composite indexes on fresh database initialization',
       () async {
         final freshDb = BibleDatabase(NativeDatabase.memory());
         addTearDown(freshDb.close);
 
-        expect(freshDb.schemaVersion, equals(19));
+        expect(freshDb.schemaVersion, equals(20));
 
         final indexResult = await freshDb
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")

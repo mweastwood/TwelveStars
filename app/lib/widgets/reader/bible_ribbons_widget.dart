@@ -3,10 +3,9 @@ import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/bible_numbering_mapper.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
-import 'package:twelve_stars/theme/app_theme_tokens.dart';
-import 'package:twelve_stars/widgets/reader/ribbon_pattern_painter.dart';
+import 'package:twelve_stars/widgets/reader/reader_ribbons_widget.dart';
 
-export 'ribbon_pattern_painter.dart';
+export 'reader_ribbons_widget.dart';
 
 class BibleRibbonsWidget extends StatelessWidget {
   final List<BibleRibbonBookmark>? bookmarks;
@@ -15,19 +14,8 @@ class BibleRibbonsWidget extends StatelessWidget {
   final void Function(int ribbonIndex) onRibbonLongPress;
   final BibleNumberingSystem? numberingSystem;
 
-  static const List<Color> ribbonColors = [
-    AppThemeTokens.liturgicalRed,
-    AppThemeTokens.liturgicalGold,
-    AppThemeTokens.liturgicalGreen,
-    AppThemeTokens.liturgicalPurple,
-  ];
-
-  static const List<String> ribbonNames = [
-    'Red Ribbon',
-    'Gold Ribbon',
-    'Green Ribbon',
-    'Purple Ribbon',
-  ];
+  static const List<Color> ribbonColors = ReaderRibbonsBar.ribbonColors;
+  static const List<String> ribbonNames = ReaderRibbonsBar.ribbonNames;
 
   const BibleRibbonsWidget({
     super.key,
@@ -37,73 +25,52 @@ class BibleRibbonsWidget extends StatelessWidget {
     this.numberingSystem,
   });
 
+  BibleRibbonBookmark? _bookmarkFor(int index) {
+    if (bookmarks == null) return null;
+    for (final b in bookmarks!) {
+      if (b.ribbonIndex == index) return b;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final effectiveNumberingSystem =
         numberingSystem ??
         UserSettingsController.instance.value.bibleNumberingSystem;
-    return RepaintBoundary(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: List.generate(4, (index) {
-          BibleRibbonBookmark? bookmark;
-          if (bookmarks != null) {
-            for (final b in bookmarks!) {
-              if (b.ribbonIndex == index) {
-                bookmark = b;
-                break;
-              }
-            }
-          }
 
-          final isAssigned = bookmark != null;
-          final color = ribbonColors[index];
-          final ribbonName = ribbonNames[index];
+    final resolvedBookmarks = List<BibleRibbonBookmark?>.generate(
+      ribbonColors.length,
+      _bookmarkFor,
+    );
 
-          final String tooltipMessage;
-          if (isAssigned) {
-            final book =
-                catholicBooksByNumber[bookmark.bookNumber] ??
-                catholicBooks.first;
-            final chapterRef = BibleVerseResolver.formatChapterReference(
-              bookNumber: book.bookNumber,
-              bookName: book.bookName,
-              chapter: bookmark.chapter,
-              numberingSystem: effectiveNumberingSystem,
-            );
-            tooltipMessage = '$ribbonName: $chapterRef';
-          } else {
-            tooltipMessage =
-                'Ribbon ${index + 1}: Unassigned (Long press to set)';
-          }
+    final slots = List<ReaderRibbonSlot>.generate(ribbonColors.length, (index) {
+      final bookmark = resolvedBookmarks[index];
+      final String tooltipMessage;
+      if (bookmark != null) {
+        final book =
+            catholicBooksByNumber[bookmark.bookNumber] ?? catholicBooks.first;
+        final chapterRef = BibleVerseResolver.formatChapterReference(
+          bookNumber: book.bookNumber,
+          bookName: book.bookName,
+          chapter: bookmark.chapter,
+          numberingSystem: effectiveNumberingSystem,
+        );
+        tooltipMessage = '${ribbonNames[index]}: $chapterRef';
+      } else {
+        tooltipMessage = 'Ribbon ${index + 1}: Unassigned (Long press to set)';
+      }
+      return ReaderRibbonSlot(
+        isAssigned: bookmark != null,
+        tooltipMessage: tooltipMessage,
+      );
+    });
 
-          return Tooltip(
-            message: tooltipMessage,
-            triggerMode: TooltipTriggerMode.manual,
-            child: GestureDetector(
-              key: Key('bible_ribbon_$index'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onRibbonTap(index, bookmark),
-              onLongPress: () => onRibbonLongPress(index),
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: index == 0 ? 0.0 : 3.0,
-                  right: index == 3 ? 16.0 : 3.0,
-                ),
-                child: PhysicalShape(
-                  clipper: const RibbonClipper(),
-                  clipBehavior: Clip.antiAlias,
-                  elevation: isAssigned ? 2.0 : 0.0,
-                  shadowColor: Colors.black45,
-                  color: isAssigned ? color : color.withValues(alpha: 0.35),
-                  child: const SizedBox(width: 16.0, height: 38.0),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
+    return ReaderRibbonsBar(
+      slots: slots,
+      keyPrefix: 'bible_ribbon',
+      onRibbonTap: (index) => onRibbonTap(index, resolvedBookmarks[index]),
+      onRibbonLongPress: onRibbonLongPress,
     );
   }
 }
@@ -115,34 +82,9 @@ class BiblePageRibbon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color =
-        (ribbonIndex >= 0 &&
-            ribbonIndex < BibleRibbonsWidget.ribbonColors.length)
-        ? BibleRibbonsWidget.ribbonColors[ribbonIndex]
-        : BibleRibbonsWidget.ribbonColors[0];
-
-    return RepaintBoundary(
-      child: PhysicalShape(
-        key: Key('bible_page_ribbon_$ribbonIndex'),
-        clipper: const PageRibbonClipper(),
-        clipBehavior: Clip.antiAlias,
-        elevation: 2.0,
-        shadowColor: Colors.black38,
-        color: color,
-        child: SizedBox(
-          width: 16.0,
-          height: double.infinity,
-          child: CustomPaint(
-            isComplex: true,
-            willChange: false,
-            painter: PageRibbonPatternPainter(
-              ribbonIndex: ribbonIndex,
-              stripeColor: Colors.white.withValues(alpha: 0.14),
-              edgeColor: Colors.black.withValues(alpha: 0.10),
-            ),
-          ),
-        ),
-      ),
+    return ReaderPageRibbon(
+      ribbonIndex: ribbonIndex,
+      shapeKey: Key('bible_page_ribbon_$ribbonIndex'),
     );
   }
 }
@@ -156,11 +98,7 @@ class BiblePageRibbonsWidget extends StatelessWidget {
   final double left;
   final double width;
 
-  static const List<Color> ribbonColors = BibleRibbonsWidget.ribbonColors;
-  static final Tween<Offset> _slideOffsetTween = Tween<Offset>(
-    begin: const Offset(0.0, -1.0),
-    end: Offset.zero,
-  );
+  static const List<Color> ribbonColors = ReaderRibbonsBar.ribbonColors;
 
   const BiblePageRibbonsWidget({
     super.key,
@@ -175,46 +113,23 @@ class BiblePageRibbonsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    BibleRibbonBookmark? matchingBookmark;
+    int? matchingRibbonIndex;
     if (bookmarks != null && bookmarks!.isNotEmpty) {
       for (final b in bookmarks!) {
         if (b.bookNumber == bookNumber && b.chapter == chapter) {
-          matchingBookmark = b;
+          matchingRibbonIndex = b.ribbonIndex;
           break;
         }
       }
     }
 
-    return Positioned(
+    return ReaderPageRibbonOverlay(
+      activeRibbonIndex: matchingRibbonIndex,
+      ribbonBuilder: (index) => BiblePageRibbon(ribbonIndex: index),
       top: top,
       bottom: bottom,
-      left: left,
+      start: left,
       width: width,
-      child: IgnorePointer(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 350),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (Widget child, Animation<double> animation) {
-            return SlideTransition(
-              position: _slideOffsetTween.animate(animation),
-              child: FadeTransition(opacity: animation, child: child),
-            );
-          },
-          layoutBuilder: (Widget? currentChild, List<Widget> previousChildren) {
-            return Stack(
-              fit: StackFit.expand,
-              children: <Widget>[...previousChildren, ?currentChild],
-            );
-          },
-          child: matchingBookmark != null
-              ? BiblePageRibbon(
-                  key: ValueKey<int>(matchingBookmark.ribbonIndex),
-                  ribbonIndex: matchingBookmark.ribbonIndex,
-                )
-              : const SizedBox.shrink(key: ValueKey<String>('empty')),
-        ),
-      ),
     );
   }
 }
