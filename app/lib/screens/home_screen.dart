@@ -740,16 +740,12 @@ class _HomeScreenState extends State<HomeScreen>
             title: const Text('Notes & Favorites'),
             onTap: () {
               final router = GoRouter.maybeOf(context);
-              final initialCorpus = _currentTab == 3
-                  ? NotesCorpus.library
-                  : NotesCorpus.bible;
               Navigator.pop(context); // Close drawer
 
               if (router != null) {
                 router.push(
                   AppRoutes.notes,
                   extra: BibleNotesRouteExtra(
-                    initialCorpus: initialCorpus,
                     onSelectFavorite: _navigateToBibleFavorite,
                     onSelectComment: _navigateToBibleComment,
                   ),
@@ -759,7 +755,6 @@ class _HomeScreenState extends State<HomeScreen>
                   context,
                   MaterialPageRoute(
                     builder: (context) => BibleNotesScreen(
-                      initialCorpus: initialCorpus,
                       onSelectFavorite: _navigateToBibleFavorite,
                       onSelectComment: _navigateToBibleComment,
                     ),

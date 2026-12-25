@@ -263,7 +263,7 @@ class LibraryReaderRouteExtra {
 }
 
 class BibleNotesRouteExtra {
-  final NotesCorpus initialCorpus;
+  final NotesCorpus? initialCorpus;
   final ValueChanged<FavoritePassage>? onSelectFavorite;
   final ValueChanged<UserComment>? onSelectComment;
   final LibraryAnnotationSelectCallback? onSelectLibraryAnnotation;
@@ -274,7 +274,7 @@ class BibleNotesRouteExtra {
   final String? currentLibraryBookId;
 
   const BibleNotesRouteExtra({
-    this.initialCorpus = NotesCorpus.bible,
+    this.initialCorpus,
     this.onSelectFavorite,
     this.onSelectComment,
     this.onSelectLibraryAnnotation,
@@ -563,9 +563,12 @@ Widget _buildLibraryReaderFromState(GoRouterState state) {
 Widget _buildNotesScreenFromState(BuildContext context, GoRouterState state) {
   final extra = state.extra;
   final tabParam = state.uri.queryParameters['tab']?.toLowerCase();
-  final queryCorpus = tabParam == 'library'
-      ? NotesCorpus.library
-      : NotesCorpus.bible;
+  final NotesCorpus? queryCorpus = switch (tabParam) {
+    'library' => NotesCorpus.library,
+    'bible' => NotesCorpus.bible,
+    _ =>
+      state.matchedLocation == AppRoutes.bibleNotes ? NotesCorpus.bible : null,
+  };
 
   if (extra is BibleNotesRouteExtra) {
     return BibleNotesScreen(

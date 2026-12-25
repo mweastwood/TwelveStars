@@ -416,10 +416,9 @@ void main() {
 
       expect(find.byType(BibleNotesScreen), findsOneWidget);
       expect(find.text('Notes & Favorites'), findsOneWidget);
-      expect(
-        find.byKey(const Key('notes_corpus_segmented_button')),
-        findsOneWidget,
-      );
+      expect(find.byType(SegmentedButton<NotesCorpus>), findsNothing);
+      expect(find.byKey(const Key('filter_bible_chip')), findsOneWidget);
+      expect(find.byKey(const Key('filter_library_chip')), findsOneWidget);
       expect(
         find.byKey(const Key('bible_notes_scope_segmented_button')),
         findsOneWidget,
@@ -846,6 +845,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: BibleNotesScreen(
+            initialCorpus: NotesCorpus.bible,
             initialFavorites: mockFavorites,
             initialComments: mockComments,
           ),
@@ -936,6 +936,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             home: BibleNotesScreen(
+              initialCorpus: NotesCorpus.bible,
               initialFavorites: mockFavorites,
               initialComments: mockComments,
             ),
@@ -1040,7 +1041,7 @@ void main() {
     );
 
     testWidgets(
-      'switches between Bible and Library corpora, searches & edits Library notes, and renders cleanly at 320px with 2.0x text scale',
+      'merges Bible and Library annotations by default, filters cleanly via FilterChips (no SegmentedButton), edits Library notes, and renders cleanly at 320px with 2.0x text scale',
       (tester) async {
         await testDb.saveLibraryBookmark(
           LibraryBookmarksCompanion.insert(
@@ -1087,23 +1088,36 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('Genesis 1:1-3'), findsOneWidget);
+        expect(find.byType(SegmentedButton<NotesCorpus>), findsNothing);
+        expect(find.byKey(const Key('filter_bible_chip')), findsOneWidget);
+        expect(find.byKey(const Key('filter_library_chip')), findsOneWidget);
 
-        // Switch to Library corpus via SegmentedButton
-        await tester.tap(
-          find.descendant(
-            of: find.byKey(const Key('notes_corpus_segmented_button')),
-            matching: find.text('Library'),
+        // Merged All view displays BOTH Library and Bible items together
+        expect(find.text('Original Baltimore note'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Romans 8:28'),
+          200,
+          scrollable: find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
           ),
         );
+        expect(find.text('Romans 8:28'), findsOneWidget);
+
+        // Filter to Library only via FilterChip
+        await tester.tap(find.byKey(const Key('filter_library_chip')));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
         expect(find.text('Original Baltimore note'), findsOneWidget);
+        expect(find.text('Romans 8:28'), findsNothing);
         await tester.scrollUntilVisible(
           find.text('The Didache, Chapter 1'),
           200,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ),
         );
         expect(find.text('The Didache, Chapter 1'), findsOneWidget);
 
@@ -1129,6 +1143,16 @@ void main() {
 
         expect(find.text('Updated Baltimore reflection'), findsOneWidget);
         expect(find.text('Original Baltimore note'), findsNothing);
+
+        // Tapping Library chip again clears source filter back to merged All view
+        await tester.enterText(
+          find.byKey(const Key('bible_notes_search_field')),
+          '',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('filter_library_chip')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('breadcrumb_library')), findsNothing);
       },
     );
   });

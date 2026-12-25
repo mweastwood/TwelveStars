@@ -18,12 +18,13 @@ class LibraryNotesBookOption {
   const LibraryNotesBookOption({required this.bookId, required this.title});
 }
 
-/// Corpus selector (`Bible | Library`), search bar, book/chapter dropdown
-/// pickers, breadcrumb scope bar, and Favorites/Notes filter chips for
+/// Search bar, source & type FilterChips (`Bible`, `Library`, `Favorites`,
+/// `Notes`), contextual book/chapter pickers, and breadcrumb scope path for
 /// `BibleNotesScreen` (`NotesAndFavoritesScreen`).
 class BibleNotesFilterHeader extends StatelessWidget {
-  final NotesCorpus corpus;
-  final ValueChanged<NotesCorpus>? onCorpusChanged;
+  /// Active source filter (`null` = All merged Bible + Library).
+  final NotesCorpus? corpus;
+  final ValueChanged<NotesCorpus?>? onCorpusChanged;
   final TextEditingController searchController;
   final String searchQuery;
   final ValueChanged<String> onSearchChanged;
@@ -37,6 +38,8 @@ class BibleNotesFilterHeader extends StatelessWidget {
   final String? activeLibraryBookTitle;
   final List<LibraryNotesBookOption> libraryBookOptions;
   final BibleAnnotationType? selectedTypeFilter;
+  final int bibleCount;
+  final int libraryCount;
   final int favCount;
   final int noteCount;
   final int allCount;
@@ -52,7 +55,7 @@ class BibleNotesFilterHeader extends StatelessWidget {
 
   const BibleNotesFilterHeader({
     super.key,
-    this.corpus = NotesCorpus.bible,
+    this.corpus,
     this.onCorpusChanged,
     required this.searchController,
     required this.searchQuery,
@@ -67,6 +70,8 @@ class BibleNotesFilterHeader extends StatelessWidget {
     this.activeLibraryBookTitle,
     this.libraryBookOptions = const [],
     required this.selectedTypeFilter,
+    this.bibleCount = 0,
+    this.libraryCount = 0,
     required this.favCount,
     required this.noteCount,
     required this.allCount,
@@ -84,56 +89,27 @@ class BibleNotesFilterHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isBible = corpus == NotesCorpus.bible;
     final isLibrary = corpus == NotesCorpus.library;
+
+    final searchHint = switch (corpus) {
+      NotesCorpus.bible => 'Search notes, favorites, or verses...',
+      NotesCorpus.library => 'Search notes, favorites, or books...',
+      null => 'Search notes, favorites, verses, or books...',
+    };
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 0. Corpus Switcher (Bible | Library)
-          if (onCorpusChanged != null) ...[
-            SegmentedButton<NotesCorpus>(
-              key: const Key('notes_corpus_segmented_button'),
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment<NotesCorpus>(
-                  value: NotesCorpus.bible,
-                  icon: Icon(Icons.menu_book_outlined, size: 18),
-                  label: Text(
-                    'Bible',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                ButtonSegment<NotesCorpus>(
-                  value: NotesCorpus.library,
-                  icon: Icon(Icons.library_books_outlined, size: 18),
-                  label: Text(
-                    'Library',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-              selected: {corpus},
-              onSelectionChanged: (selection) {
-                if (selection.isEmpty) return;
-                onCorpusChanged!(selection.first);
-              },
-            ),
-            const SizedBox(height: 10.0),
-          ],
-
           // 1. Search Bar
           TextField(
             key: const Key('bible_notes_search_field'),
             controller: searchController,
             onChanged: onSearchChanged,
             decoration: InputDecoration(
-              hintText: isLibrary
-                  ? 'Search notes, favorites, or books...'
-                  : 'Search notes, favorites, or verses...',
+              hintText: searchHint,
               prefixIcon: const Icon(Icons.search),
               suffixIcon: searchQuery.isNotEmpty
                   ? IconButton(
@@ -157,18 +133,75 @@ class BibleNotesFilterHeader extends StatelessWidget {
           ),
           const SizedBox(height: 10.0),
 
-          // 2. Scope Picker Dropdowns
-          if (isLibrary)
-            _buildLibraryBookDropdown(theme)
-          else
-            _buildBibleDropdownRow(theme),
-          const SizedBox(height: 10.0),
+          // 2. Unified Filter Chips (Bible, Library, Favorites, Notes)
+          Wrap(
+            key: const Key('notes_filter_chips_bar'),
+            spacing: 6.0,
+            runSpacing: 6.0,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (onCorpusChanged != null) ...[
+                FilterChip(
+                  key: const Key('filter_bible_chip'),
+                  showCheckmark: false,
+                  visualDensity: const VisualDensity(
+                    horizontal: -2,
+                    vertical: -2,
+                  ),
+                  labelPadding: const EdgeInsets.only(right: 4),
+                  avatar: Icon(
+                    isBible
+                        ? Icons.menu_book_rounded
+                        : Icons.menu_book_outlined,
+                    size: 16,
+                    color: isBible
+                        ? theme.colorScheme.onPrimaryContainer
+                        : theme.colorScheme.outline,
+                  ),
+                  label: Text('Bible ($bibleCount)'),
+                  selected: isBible,
+                  onSelected: (_) =>
+                      onCorpusChanged!(isBible ? null : NotesCorpus.bible),
+                ),
+                FilterChip(
+                  key: const Key('filter_library_chip'),
+                  showCheckmark: false,
+                  visualDensity: const VisualDensity(
+                    horizontal: -2,
+                    vertical: -2,
+                  ),
+                  labelPadding: const EdgeInsets.only(right: 4),
+                  avatar: Icon(
+                    isLibrary
+                        ? Icons.library_books_rounded
+                        : Icons.library_books_outlined,
+                    size: 16,
+                    color: isLibrary
+                        ? theme.colorScheme.onPrimaryContainer
+                        : theme.colorScheme.outline,
+                  ),
+                  label: Text('Library ($libraryCount)'),
+                  selected: isLibrary,
+                  onSelected: (_) =>
+                      onCorpusChanged!(isLibrary ? null : NotesCorpus.library),
+                ),
+              ],
+              ..._buildTypeFilterChips(theme),
+            ],
+          ),
 
-          // 3 & 4. Breadcrumb Scope Path & Type Selector
-          if (isLibrary)
-            _buildLibraryBreadcrumbPath(theme)
-          else
+          // 3. Contextual Scope Dropdown(s) & Breadcrumbs when filtered to Bible or Library
+          if (isBible) ...[
+            const SizedBox(height: 10.0),
+            _buildBibleDropdownRow(theme),
+            const SizedBox(height: 8.0),
             _buildBibleBreadcrumbPath(theme),
+          ] else if (isLibrary) ...[
+            const SizedBox(height: 10.0),
+            _buildLibraryBookDropdown(theme),
+            const SizedBox(height: 8.0),
+            _buildLibraryBreadcrumbPath(theme),
+          ],
         ],
       ),
     );
@@ -331,6 +364,35 @@ class BibleNotesFilterHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (onCorpusChanged != null) ...[
+            InkWell(
+              key: const Key('breadcrumb_all'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => onCorpusChanged!(null),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6.0,
+                  vertical: 4.0,
+                ),
+                child: Text(
+                  'All',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.primary,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: theme.colorScheme.outline,
+              ),
+            ),
+          ],
           Tooltip(
             message: 'All Library ($allCount)',
             child: InkWell(
@@ -399,15 +461,6 @@ class BibleNotesFilterHeader extends StatelessWidget {
               ),
             ),
           ],
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-            child: Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: theme.colorScheme.outline,
-            ),
-          ),
-          ..._buildFilterChips(theme),
         ],
       ),
     );
@@ -423,6 +476,36 @@ class BibleNotesFilterHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (onCorpusChanged != null) ...[
+            InkWell(
+              key: const Key('breadcrumb_all'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => onCorpusChanged!(null),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6.0,
+                  vertical: 4.0,
+                ),
+                child: Text(
+                  'All',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.primary,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: theme.colorScheme.outline,
+              ),
+            ),
+          ],
+
           // 1. Bible Crumb
           Tooltip(
             message: 'All Bible ($allCount)',
@@ -546,25 +629,12 @@ class BibleNotesFilterHeader extends StatelessWidget {
               },
             ),
           ],
-
-          // Separator
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-            child: Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: theme.colorScheme.outline,
-            ),
-          ),
-
-          // 4. Favorites & Notes Chips
-          ..._buildFilterChips(theme),
         ],
       ),
     );
   }
 
-  List<Widget> _buildFilterChips(ThemeData theme) {
+  List<Widget> _buildTypeFilterChips(ThemeData theme) {
     final isFavoritesSelected =
         selectedTypeFilter == BibleAnnotationType.favorite;
     final isNotesSelected = selectedTypeFilter == BibleAnnotationType.comment;
@@ -573,6 +643,8 @@ class BibleNotesFilterHeader extends StatelessWidget {
       FilterChip(
         key: const Key('filter_favorites_chip'),
         showCheckmark: false,
+        visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+        labelPadding: const EdgeInsets.only(right: 4),
         avatar: Icon(
           isFavoritesSelected ? Icons.star_rounded : Icons.star_border_rounded,
           size: 16,
@@ -584,10 +656,11 @@ class BibleNotesFilterHeader extends StatelessWidget {
         selected: isFavoritesSelected,
         onSelected: (_) => onToggleTypeFilter(BibleAnnotationType.favorite),
       ),
-      const SizedBox(width: 8.0),
       FilterChip(
         key: const Key('filter_notes_chip'),
         showCheckmark: false,
+        visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+        labelPadding: const EdgeInsets.only(right: 4),
         avatar: Icon(
           isNotesSelected ? Icons.comment_rounded : Icons.comment_outlined,
           size: 16,

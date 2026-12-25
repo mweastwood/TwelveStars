@@ -156,6 +156,7 @@ class LibraryAnnotationItem {
 class ReaderAnnotationCard extends StatelessWidget {
   final Key? cardKey;
   final String citation;
+  final IconData? leadingIcon;
   final BibleAnnotationType type;
   final String textPreview;
   final String? commentText;
@@ -168,6 +169,7 @@ class ReaderAnnotationCard extends StatelessWidget {
     super.key,
     this.cardKey,
     required this.citation,
+    this.leadingIcon,
     required this.type,
     required this.textPreview,
     this.commentText,
@@ -200,9 +202,17 @@ class ReaderAnnotationCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Row: Citation + Badge
+              // Header Row: Optional Source Icon + Citation + Badge
               Row(
                 children: [
+                  if (leadingIcon != null) ...[
+                    Icon(
+                      leadingIcon,
+                      size: 16,
+                      color: theme.colorScheme.primary.withValues(alpha: 0.8),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Expanded(
                     child: Text(
                       citation,
@@ -332,6 +342,7 @@ class ReaderAnnotationCard extends StatelessWidget {
 
 class BibleAnnotationCard extends StatelessWidget {
   final BibleAnnotationItem item;
+  final bool showSourceIcon;
   final VoidCallback? onOpen;
   final VoidCallback? onCopy;
   final VoidCallback? onEdit;
@@ -340,6 +351,7 @@ class BibleAnnotationCard extends StatelessWidget {
   const BibleAnnotationCard({
     super.key,
     required this.item,
+    this.showSourceIcon = false,
     this.onOpen,
     this.onCopy,
     this.onEdit,
@@ -353,6 +365,7 @@ class BibleAnnotationCard extends StatelessWidget {
         'bible_annotation_${item.type.name}_${item.bookNumber}_${item.chapter}_${item.startVerse}',
       ),
       citation: item.citation,
+      leadingIcon: showSourceIcon ? Icons.menu_book_rounded : null,
       type: item.type,
       textPreview: item.textPreview,
       commentText: item.comment?.commentText,
@@ -366,6 +379,7 @@ class BibleAnnotationCard extends StatelessWidget {
 
 class LibraryAnnotationCard extends StatelessWidget {
   final LibraryAnnotationItem item;
+  final bool showSourceIcon;
   final VoidCallback? onOpen;
   final VoidCallback? onCopy;
   final VoidCallback? onEdit;
@@ -374,6 +388,7 @@ class LibraryAnnotationCard extends StatelessWidget {
   const LibraryAnnotationCard({
     super.key,
     required this.item,
+    this.showSourceIcon = false,
     this.onOpen,
     this.onCopy,
     this.onEdit,
@@ -387,6 +402,7 @@ class LibraryAnnotationCard extends StatelessWidget {
         'library_annotation_${item.type.name}_${item.canonicalBookId}_${item.recordId}',
       ),
       citation: item.citation,
+      leadingIcon: showSourceIcon ? Icons.library_books_rounded : null,
       type: item.type,
       textPreview: item.textPreview,
       commentText: item.comment?.commentText,
