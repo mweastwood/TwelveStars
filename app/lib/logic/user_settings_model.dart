@@ -85,6 +85,23 @@ class BibleRibbonBookmark {
       ribbonIndex.hashCode ^ bookNumber.hashCode ^ chapter.hashCode;
 }
 
+const double kDefaultReaderFontSize = 16.0;
+const double kMinReaderFontSize = 12.0;
+const double kMaxReaderFontSize = 28.0;
+const int kReaderFontSizeDivisions = 16;
+
+/// Clamps [value] to `[min, max]`, falling back to [fallback] if non-finite
+/// (`NaN` or `±infinity`) so Flutter [Slider] and `.round()` never throw.
+double sanitizeReaderFontSize(
+  double value, {
+  double min = kMinReaderFontSize,
+  double max = kMaxReaderFontSize,
+  double fallback = kDefaultReaderFontSize,
+}) {
+  final safeValue = value.isFinite ? value : fallback;
+  return safeValue.clamp(min, max).toDouble();
+}
+
 class UserSettings {
   int id = 1;
   String primaryLanguageCode;
@@ -116,6 +133,7 @@ class UserSettings {
   int nightPrayerReminderHour;
   int nightPrayerReminderMinute;
   List<BibleRibbonBookmark>? bibleRibbons;
+  double fontSize;
 
   UserSettings({
     this.id = 1,
@@ -148,6 +166,7 @@ class UserSettings {
     this.nightPrayerReminderHour = 21,
     this.nightPrayerReminderMinute = 30,
     this.bibleRibbons,
+    this.fontSize = kDefaultReaderFontSize,
   });
 
   AppThemeMode get appThemeMode => AppThemeMode.fromCode(appThemeModeCode);
@@ -237,6 +256,7 @@ class UserSettings {
     int? nightPrayerReminderHour,
     int? nightPrayerReminderMinute,
     List<BibleRibbonBookmark>? bibleRibbons,
+    double? fontSize,
   }) {
     return UserSettings(
       id: id ?? this.id,
@@ -294,6 +314,7 @@ class UserSettings {
           (this.bibleRibbons != null
               ? List<BibleRibbonBookmark>.from(this.bibleRibbons!)
               : null),
+      fontSize: fontSize ?? this.fontSize,
     );
   }
 }

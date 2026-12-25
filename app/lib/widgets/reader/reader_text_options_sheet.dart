@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:twelve_stars/logic/user_settings_model.dart';
 
 class ReaderTextOptionsSheet extends StatefulWidget {
   final double fontSize;
@@ -11,18 +12,18 @@ class ReaderTextOptionsSheet extends StatefulWidget {
     super.key,
     required this.fontSize,
     required this.onFontSizeChanged,
-    this.minFontSize = 12.0,
-    this.maxFontSize = 32.0,
-    this.divisions = 20,
+    this.minFontSize = kMinReaderFontSize,
+    this.maxFontSize = kMaxReaderFontSize,
+    this.divisions = kReaderFontSizeDivisions,
   });
 
   static Future<void> show(
     BuildContext context, {
     required double fontSize,
     required ValueChanged<double> onFontSizeChanged,
-    double minFontSize = 12.0,
-    double maxFontSize = 32.0,
-    int? divisions = 20,
+    double minFontSize = kMinReaderFontSize,
+    double maxFontSize = kMaxReaderFontSize,
+    int? divisions = kReaderFontSizeDivisions,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -51,7 +52,25 @@ class _ReaderTextOptionsSheetState extends State<ReaderTextOptionsSheet> {
   @override
   void initState() {
     super.initState();
-    _currentFontSize = widget.fontSize;
+    _currentFontSize = sanitizeReaderFontSize(
+      widget.fontSize,
+      min: widget.minFontSize,
+      max: widget.maxFontSize,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant ReaderTextOptionsSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.fontSize != widget.fontSize ||
+        oldWidget.minFontSize != widget.minFontSize ||
+        oldWidget.maxFontSize != widget.maxFontSize) {
+      _currentFontSize = sanitizeReaderFontSize(
+        widget.fontSize,
+        min: widget.minFontSize,
+        max: widget.maxFontSize,
+      );
+    }
   }
 
   @override

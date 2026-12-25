@@ -1,12 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/catalog/library_annotation_resolver.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reader/library_reader_adapter.dart';
 import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/logic/reader/reader_selection_controller.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
+import 'package:twelve_stars/logic/user_settings_model.dart';
 import 'package:twelve_stars/widgets/library/library_reader_modals.dart';
+import 'package:twelve_stars/widgets/library/library_saved_sheet.dart';
 import 'package:twelve_stars/widgets/reader/library_edition_selector_bar.dart';
 import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
 import 'package:twelve_stars/widgets/reader/library_search_results_view.dart';
@@ -42,7 +45,8 @@ class LibraryReaderScreen extends StatefulWidget {
   State<LibraryReaderScreen> createState() => _LibraryReaderScreenState();
 }
 
-class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
+class _LibraryReaderScreenState extends State<LibraryReaderScreen>
+    with UserSettingsStateMixin<LibraryReaderScreen> {
   late String _currentAssetPath;
   String? _currentVolumeKey;
   late LibraryReaderAdapter _adapter;
@@ -56,7 +60,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   late PageController _pageController;
   final Set<PageController> _pendingDisposeControllers = {};
   int _currentSectionIndex = 0;
-  double _fontSize = 16.0;
+  double _fontSize = kDefaultReaderFontSize;
   final Map<int, Map<int, GlobalKey>> _sectionQuestionKeys = {};
   final Map<int, Map<int, GlobalKey>> _sectionItemKeys = {};
   int _loadGeneration = 0;
@@ -64,6 +68,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   int _bookmarksLoadGeneration = 0;
   int _ribbonsLoadGeneration = 0;
   bool _isMutatingRibbon = false;
+  bool _isOpeningNotesSheet = false;
 
   List<UserComment> _comments = [];
   List<ReaderBookmark> _bookmarks = [];
@@ -91,8 +96,28 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
   }
 
   @override
+  void onUserSettingsChanged(UserSettings settings) {
+    final nextFontSize = sanitizeReaderFontSize(settings.fontSize);
+    if (_fontSize != nextFontSize && mounted) {
+      setState(() => _fontSize = nextFontSize);
+    }
+  }
+
+  Future<void> _loadPersistedFontSize() async {
+    try {
+      final settings = await ensureUserSettingsLoaded();
+      final nextFontSize = sanitizeReaderFontSize(settings.fontSize);
+      if (mounted && _fontSize != nextFontSize) {
+        setState(() => _fontSize = nextFontSize);
+      }
+    } catch (_) {}
+  }
+
+  @override
   void initState() {
     super.initState();
+    _fontSize = sanitizeReaderFontSize(currentSettings.fontSize);
+    _loadPersistedFontSize();
     _currentSectionIndex = widget.initialSectionIndex ?? 0;
     _pageController = PageController(initialPage: _currentSectionIndex);
 
@@ -684,8 +709,180 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
     showLibraryReaderTextOptionsSheet(
       context: context,
       fontSize: _fontSize,
-      onFontSizeChanged: (val) => setState(() => _fontSize = val),
+      onFontSizeChanged: (val) {
+        final clamped = sanitizeReaderFontSize(val);
+        setState(() => _fontSize = clamped);
+        UserSettingsController.instance.mutate((s) {
+          s.fontSize = clamped;
+        });
+      },
     );
+  }
+
+  Future<void> _openNotesSheet(BuildContext context) async {
+    if (_isOpeningNotesSheet || _isSearching) return;
+    _isOpeningNotesSheet = true;
+    try {
+      final catalog = LibraryHelper.getCatalog();
+      final canonicalId = canonicalLibraryBookId(widget.bookItem.id, catalog);
+      List<LibraryBookmark> bookFavorites = const [];
+      List<UserComment> bookComments = const [];
+      try {
+        final results = await Future.wait([
+          BibleDatabaseHelper.db.getLibraryBookmarks(),
+          BibleDatabaseHelper.db.getLibraryComments(),
+        ]);
+        final allFavs = results[0] as List<LibraryBookmark>;
+        final allComments = results[1] as List<UserComment>;
+        bookFavorites = allFavs
+            .where(
+              (f) =>
+                  canonicalLibraryBookId(f.documentId, catalog) == canonicalId,
+            )
+            .toList();
+        bookComments = allComments
+            .where(
+              (c) =>
+                  canonicalLibraryBookId(c.documentId, catalog) == canonicalId,
+            )
+            .toList();
+      } catch (_) {}
+
+      if (!mounted || !context.mounted || _isSearching) return;
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (sheetCtx) {
+          return DraggableScrollableSheet(
+            initialChildSize: 0.85,
+            minChildSize: 0.45,
+            maxChildSize: 0.95,
+            expand: false,
+            builder: (_, scrollController) {
+              return LibrarySavedSheet(
+                scrollController: scrollController,
+                catalog: catalog,
+                filterBookId: widget.bookItem.id,
+                title: 'Notes & Favorites',
+                favorites: bookFavorites,
+                loadingFavorites: false,
+                comments: bookComments,
+                loadingComments: false,
+                onFavoritesChanged: () {
+                  _loadBookmarks();
+                  widget.onFavoriteSaved?.call();
+                },
+                onCommentsChanged: _loadComments,
+                onOpenReader:
+                    (
+                      book, {
+                      String? volumeKey,
+                      String? assetPath,
+                      int? sectionIndex,
+                      String? sectionId,
+                      int? itemIndex,
+                      int? subIndex,
+                      int? questionNumber,
+                    }) {
+                      Navigator.of(sheetCtx).pop();
+                      _jumpFromSavedSheet(
+                        volumeKey: volumeKey,
+                        assetPath: assetPath,
+                        sectionIndex: sectionIndex,
+                        sectionId: sectionId,
+                        itemIndex: itemIndex,
+                        subIndex: subIndex,
+                        questionNumber: questionNumber,
+                      );
+                    },
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      _isOpeningNotesSheet = false;
+    }
+  }
+
+  void _jumpFromSavedSheet({
+    String? volumeKey,
+    String? assetPath,
+    int? sectionIndex,
+    String? sectionId,
+    int? itemIndex,
+    int? subIndex,
+    int? questionNumber,
+  }) {
+    if (!mounted) return;
+    if (widget.bookItem.isSeries && widget.bookItem.volumes != null) {
+      BaltimoreVolume? targetVol;
+      if (volumeKey != null && volumeKey.isNotEmpty) {
+        for (final v in widget.bookItem.volumes!) {
+          if (v.volumeKey == volumeKey) {
+            targetVol = v;
+            break;
+          }
+        }
+      }
+      if (targetVol == null && assetPath != null && assetPath.isNotEmpty) {
+        for (final v in widget.bookItem.volumes!) {
+          if (v.assetPath == assetPath) {
+            targetVol = v;
+            break;
+          }
+        }
+      }
+      if (targetVol == null &&
+          (volumeKey == null || volumeKey.isEmpty) &&
+          (assetPath == null || assetPath.isEmpty) &&
+          _defaultVolumeKey != null) {
+        for (final v in widget.bookItem.volumes!) {
+          if (v.volumeKey == _defaultVolumeKey) {
+            targetVol = v;
+            break;
+          }
+        }
+      }
+      if (targetVol != null && targetVol.volumeKey != _currentVolumeKey) {
+        _switchVolume(
+          targetVol,
+          initialSectionIndex: sectionIndex ?? 0,
+          targetSectionId: sectionId,
+          targetQuestionNumber: questionNumber,
+          targetItemIndex: itemIndex,
+          targetSubIndex: subIndex,
+        );
+        return;
+      }
+    }
+
+    final book = _bookData;
+    if (book == null || book.sections.isEmpty) return;
+    final resolvedIdx = LibraryReaderAdapter.resolveInitialSectionIndex(
+      book,
+      bookItem: widget.bookItem,
+      currentVolumeKey: _currentVolumeKey,
+      initialSectionId: sectionId,
+      initialSectionIndex: sectionIndex,
+      fallbackIndex: _currentSectionIndex,
+    );
+    if (resolvedIdx != _currentSectionIndex) {
+      _jumpToSection(resolvedIdx);
+    }
+    if (itemIndex != null || questionNumber != null) {
+      _populateKeys(book, resolvedIdx);
+      _highlightAndScrollTo(
+        itemIndex: itemIndex,
+        subIndex: subIndex,
+        questionNumber: questionNumber,
+        navigationSessionId: 'notes_${DateTime.now().microsecondsSinceEpoch}',
+      );
+    }
   }
 
   void _performSearch(String query) {
@@ -802,6 +999,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
                   totalSections: book.sections.length,
                   onPrevious: () => _stepSection(-1),
                   onNext: () => _stepSection(1),
+                  onTapCenter: () => _openTocSheet(context),
                 ),
             ],
           ),
@@ -821,16 +1019,17 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       _currentSectionIndex,
       sectionId: currentSectionId,
       currentVolumeKey: _currentVolumeKey,
+      defaultVolumeKey: _defaultVolumeKey,
       isSeries: widget.bookItem.isSeries,
     );
-    final sectionBookmarkedNodeIds =
-        LibraryReaderAdapter.groupBookmarkedNodeIdsForSection(
-          _bookmarks,
-          _currentSectionIndex,
-          sectionId: currentSectionId,
-          currentVolumeKey: _currentVolumeKey,
-          isSeries: widget.bookItem.isSeries,
-        );
+    final sectionBookmarksMap = LibraryReaderAdapter.groupBookmarksForSection(
+      _bookmarks,
+      _currentSectionIndex,
+      sectionId: currentSectionId,
+      currentVolumeKey: _currentVolumeKey,
+      defaultVolumeKey: _defaultVolumeKey,
+      isSeries: widget.bookItem.isSeries,
+    );
 
     return buildLibraryReaderSectionContentView(
       context: context,
@@ -843,7 +1042,8 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       sectionQuestionKeys: _sectionQuestionKeys,
       sectionItemKeys: _sectionItemKeys,
       sectionCommentsMap: sectionCommentsMap,
-      sectionBookmarkedNodeIds: sectionBookmarkedNodeIds,
+      sectionBookmarkedNodeIds: sectionBookmarksMap.keys.toSet(),
+      sectionBookmarksMap: sectionBookmarksMap,
       ribbons: _ribbons,
       onRibbonTap: _onRibbonTap,
       onRibbonLongPress: _onRibbonLongPress,
@@ -860,6 +1060,11 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen> {
       onItemLongPress: _onItemLongPress,
       onItemTap: _onItemTap,
       onCommentsChanged: _loadComments,
+      onFavoritesChanged: () async {
+        await _loadBookmarks();
+        widget.onFavoriteSaved?.call();
+      },
+      onOpenNotes: () => _openNotesSheet(context),
       onSwitchVolume: (vol, idx, [targetQNum]) => _switchVolume(
         vol,
         initialSectionIndex: idx,

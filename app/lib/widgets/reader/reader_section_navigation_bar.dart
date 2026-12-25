@@ -6,6 +6,7 @@ class ReaderSectionNavigationBar extends StatelessWidget {
   final String? sectionTitle;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+  final VoidCallback? onTapCenter;
 
   const ReaderSectionNavigationBar({
     super.key,
@@ -14,6 +15,7 @@ class ReaderSectionNavigationBar extends StatelessWidget {
     this.sectionTitle,
     this.onPrevious,
     this.onNext,
+    this.onTapCenter,
   });
 
   bool get _canGoPrevious => currentIndex > 0 && onPrevious != null;
@@ -23,6 +25,91 @@ class ReaderSectionNavigationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final hasTitle = sectionTitle != null && sectionTitle!.trim().isNotEmpty;
+    final sectionCounterText = 'Section ${currentIndex + 1} of $totalSections';
+
+    final Widget counterRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: Text(
+            sectionCounterText,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (onTapCenter != null) ...[
+          const SizedBox(width: 4),
+          Icon(
+            Icons.keyboard_arrow_up_rounded,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ],
+      ],
+    );
+
+    final Widget labelContent = hasTitle
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              counterRow,
+              Text(
+                sectionTitle!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          )
+        : counterRow;
+
+    final semanticsLabel = hasTitle
+        ? 'Open Table of Contents, $sectionCounterText, ${sectionTitle!.trim()}'
+        : 'Open Table of Contents, $sectionCounterText';
+
+    final Widget centerWidget = onTapCenter != null
+        ? Center(
+            child: Semantics(
+              container: true,
+              button: true,
+              label: semanticsLabel,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: const Key('section_nav_toc_button'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: onTapCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48.0,
+                      minHeight: 48.0,
+                    ),
+                    child: Center(
+                      widthFactor: 1.0,
+                      heightFactor: 1.0,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12.0,
+                          vertical: 8.0,
+                        ),
+                        child: ExcludeSemantics(child: labelContent),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : labelContent;
 
     return Container(
       decoration: BoxDecoration(
@@ -43,39 +130,7 @@ class ReaderSectionNavigationBar extends StatelessWidget {
             tooltip: 'Previous Section',
             onPressed: _canGoPrevious ? onPrevious : null,
           ),
-          Expanded(
-            child: hasTitle
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Section ${currentIndex + 1} of $totalSections',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      Text(
-                        sectionTitle!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  )
-                : Text(
-                    'Section ${currentIndex + 1} of $totalSections',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-          ),
+          Expanded(child: centerWidget),
           IconButton(
             key: const Key('next_section_button'),
             icon: const Icon(Icons.chevron_right),

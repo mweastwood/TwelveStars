@@ -1879,6 +1879,53 @@ void main() {
       },
     );
 
+    testWidgets(
+      'long pressing the same ribbon already on the current chapter removes it and shows SnackBar',
+      (WidgetTester tester) async {
+        await testDb
+            .into(testDb.bibleVerses)
+            .insert(
+              BibleVersesCompanion.insert(
+                bookNumber: 1,
+                bookName: 'Genesis',
+                chapter: 1,
+                verseNumber: 1,
+                verseText: 'In the beginning God created heaven and earth.',
+                translationCode: 'CPDV',
+              ),
+            );
+        final initialSettings = UserSettings(
+          lastBibleBookNumber: 1,
+          lastBibleChapter: 1,
+          bibleRibbons: [
+            const BibleRibbonBookmark(
+              ribbonIndex: 2,
+              bookNumber: 1,
+              chapter: 1,
+            ),
+          ],
+        );
+        await testDb.saveUserSettings(initialSettings);
+
+        await tester.pumpWidget(
+          buildTestableWidget(child: const Scaffold(body: BibleTab())),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('bible_page_ribbon_2')), findsOneWidget);
+
+        // Long-press the same Green ribbon on Genesis 1 -> toggles it off
+        await tester.longPress(find.byKey(const Key('bible_ribbon_2')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('bible_page_ribbon_2')), findsNothing);
+        expect(find.text('Removed Green Ribbon'), findsOneWidget);
+
+        final updatedSettings = await testDb.getUserSettings();
+        expect(updatedSettings?.bibleRibbons, isEmpty);
+      },
+    );
+
     testGoldens('renders vertical page ribbons on bookmarked Bible chapter', (
       tester,
     ) async {

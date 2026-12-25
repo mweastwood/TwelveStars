@@ -47,7 +47,7 @@ class _HomeScreenState extends State<HomeScreen>
   bool _loading = true;
   String? _error;
   UserSettings? _settings;
-  double _fontSize = 16.0;
+  double _fontSize = kDefaultReaderFontSize;
 
   bool _isSearching = false;
   String _searchQuery = '';
@@ -97,6 +97,7 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     _currentTab = widget.selectedTab ?? 0;
+    _fontSize = sanitizeReaderFontSize(currentSettings.fontSize);
     _searchController = TextEditingController();
     _searchFocusNode = FocusNode();
     _languageSelectorController = CollapsibleSelectorController(
@@ -162,12 +163,15 @@ class _HomeScreenState extends State<HomeScreen>
     final bibleSelectorsChanged =
         _showBibleTranslationSelectors !=
         settings.showBibleTranslationSelectors;
+    final nextFontSize = sanitizeReaderFontSize(settings.fontSize);
+    final fontSizeChanged = _fontSize != nextFontSize;
     _settings = settings;
-    if (languageChanged || bibleSelectorsChanged) {
+    if (languageChanged || bibleSelectorsChanged || fontSizeChanged) {
       setState(() {
         _primaryLanguage = settings.primaryLanguage;
         _compareLanguage = settings.compareLanguage;
         _showBibleTranslationSelectors = settings.showBibleTranslationSelectors;
+        _fontSize = nextFontSize;
       });
     }
   }
@@ -189,6 +193,7 @@ class _HomeScreenState extends State<HomeScreen>
           _compareLanguage = settings.compareLanguage;
           _showBibleTranslationSelectors =
               settings.showBibleTranslationSelectors;
+          _fontSize = sanitizeReaderFontSize(settings.fontSize);
           _error = null;
           _loading = false;
         });
@@ -259,12 +264,16 @@ class _HomeScreenState extends State<HomeScreen>
     ReaderTextOptionsSheet.show(
       context,
       fontSize: _fontSize,
-      minFontSize: 12.0,
-      maxFontSize: 28.0,
-      divisions: 16,
+      minFontSize: kMinReaderFontSize,
+      maxFontSize: kMaxReaderFontSize,
+      divisions: kReaderFontSizeDivisions,
       onFontSizeChanged: (val) {
+        final clamped = sanitizeReaderFontSize(val);
         setState(() {
-          _fontSize = val;
+          _fontSize = clamped;
+        });
+        UserSettingsController.instance.mutate((s) {
+          s.fontSize = clamped;
         });
       },
     );

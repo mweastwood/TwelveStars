@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
@@ -183,6 +184,98 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ReaderSectionNavigationBar), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'onTapCenter triggers callback, exposes tap semantics + accessible label, enforces >=48dp touch target, and avoids overflow at 320px width with 2.0x textScaler',
+      (tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          int tocTaps = 0;
+
+          // 1. Without sectionTitle (LibraryReaderScreen configuration): hit target must still be >= 48x48dp
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                bottomNavigationBar: ReaderSectionNavigationBar(
+                  currentIndex: 0,
+                  totalSections: 35,
+                  onPrevious: () {},
+                  onNext: () {},
+                  onTapCenter: () => tocTaps++,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final tocButtonFinder = find.byKey(
+            const Key('section_nav_toc_button'),
+          );
+          final buttonSize = tester.getSize(tocButtonFinder);
+          expect(buttonSize.width, greaterThanOrEqualTo(48.0));
+          expect(buttonSize.height, greaterThanOrEqualTo(48.0));
+
+          final semNode = tester.getSemantics(tocButtonFinder);
+          expect(
+            semNode.label,
+            equals('Open Table of Contents, Section 1 of 35'),
+          );
+          expect(
+            semNode.getSemanticsData().hasAction(SemanticsAction.tap),
+            isTrue,
+          );
+
+          // 2. Narrow 320px + 2.0x textScaler with long sectionTitle: no overflow and tap works
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 640),
+                  textScaler: TextScaler.linear(2.0),
+                ),
+                child: Scaffold(
+                  bottomNavigationBar: SizedBox(
+                    width: 320,
+                    child: ReaderSectionNavigationBar(
+                      currentIndex: 11,
+                      totalSections: 120,
+                      sectionTitle:
+                          'A Very Long Chapter Title That Must Ellipsize Cleanly',
+                      onPrevious: () {},
+                      onNext: () {},
+                      onTapCenter: () => tocTaps++,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(tocButtonFinder, findsOneWidget);
+          expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
+
+          final scaledSemNode = tester.getSemantics(tocButtonFinder);
+          expect(
+            scaledSemNode.label,
+            equals(
+              'Open Table of Contents, Section 12 of 120, A Very Long Chapter Title That Must Ellipsize Cleanly',
+            ),
+          );
+          expect(
+            scaledSemNode.getSemanticsData().hasAction(SemanticsAction.tap),
+            isTrue,
+          );
+
+          await tester.tap(tocButtonFinder);
+          await tester.pump();
+          expect(tocTaps, equals(1));
+        } finally {
+          semanticsHandle.dispose();
+        }
       },
     );
   });

@@ -152,6 +152,7 @@ class LibraryReaderAdapter implements ReaderAdapter {
     int sectionIndex, {
     String? sectionId,
     String? currentVolumeKey,
+    String? defaultVolumeKey,
     bool isSeries = false,
   }) {
     final sectionCommentsMap = <String, List<UserComment>>{};
@@ -163,16 +164,57 @@ class LibraryReaderAdapter implements ReaderAdapter {
           : c.sectionIndex == sectionIndex;
       if (matchesSection) {
         final (commentVolKey, _, _) = ReaderNodeId.parseLibrary(c.nodeId);
+        final effectiveCommentVolKey =
+            (commentVolKey != null && commentVolKey.isNotEmpty)
+            ? commentVolKey
+            : defaultVolumeKey;
         if (isSeries &&
             currentVolumeKey != null &&
-            commentVolKey != null &&
-            commentVolKey != currentVolumeKey) {
+            effectiveCommentVolKey != null &&
+            effectiveCommentVolKey.isNotEmpty &&
+            effectiveCommentVolKey != currentVolumeKey) {
           continue;
         }
         sectionCommentsMap.putIfAbsent(c.nodeId, () => []).add(c);
       }
     }
     return sectionCommentsMap;
+  }
+
+  /// Groups [bookmarks] belonging to [sectionIndex] (or matching [sectionId]
+  /// when provided) by their `nodeId`, filtering out bookmarks from other
+  /// volumes when [isSeries] is true.
+  static Map<String, List<ReaderBookmark>> groupBookmarksForSection(
+    List<ReaderBookmark> bookmarks,
+    int sectionIndex, {
+    String? sectionId,
+    String? currentVolumeKey,
+    String? defaultVolumeKey,
+    bool isSeries = false,
+  }) {
+    final sectionBookmarksMap = <String, List<ReaderBookmark>>{};
+    for (final b in bookmarks) {
+      final parsedSecId = ReaderNodeId.parseLibrarySectionId(b.nodeId);
+      final matchesSection =
+          (sectionId != null && sectionId.isNotEmpty && parsedSecId != null)
+          ? parsedSecId == sectionId
+          : b.sectionIndex == sectionIndex;
+      if (matchesSection) {
+        final (bmVolKey, _, _) = ReaderNodeId.parseLibrary(b.nodeId);
+        final effectiveBmVolKey = (bmVolKey != null && bmVolKey.isNotEmpty)
+            ? bmVolKey
+            : defaultVolumeKey;
+        if (isSeries &&
+            currentVolumeKey != null &&
+            effectiveBmVolKey != null &&
+            effectiveBmVolKey.isNotEmpty &&
+            effectiveBmVolKey != currentVolumeKey) {
+          continue;
+        }
+        sectionBookmarksMap.putIfAbsent(b.nodeId, () => []).add(b);
+      }
+    }
+    return sectionBookmarksMap;
   }
 
   /// Groups [bookmarks] belonging to [sectionIndex] (or matching [sectionId]
@@ -183,27 +225,17 @@ class LibraryReaderAdapter implements ReaderAdapter {
     int sectionIndex, {
     String? sectionId,
     String? currentVolumeKey,
+    String? defaultVolumeKey,
     bool isSeries = false,
   }) {
-    final ids = <String>{};
-    for (final b in bookmarks) {
-      final parsedSecId = ReaderNodeId.parseLibrarySectionId(b.nodeId);
-      final matchesSection =
-          (sectionId != null && sectionId.isNotEmpty && parsedSecId != null)
-          ? parsedSecId == sectionId
-          : b.sectionIndex == sectionIndex;
-      if (matchesSection) {
-        final (bmVolKey, _, _) = ReaderNodeId.parseLibrary(b.nodeId);
-        if (isSeries &&
-            currentVolumeKey != null &&
-            bmVolKey != null &&
-            bmVolKey != currentVolumeKey) {
-          continue;
-        }
-        ids.add(b.nodeId);
-      }
-    }
-    return ids;
+    return groupBookmarksForSection(
+      bookmarks,
+      sectionIndex,
+      sectionId: sectionId,
+      currentVolumeKey: currentVolumeKey,
+      defaultVolumeKey: defaultVolumeKey,
+      isSeries: isSeries,
+    ).keys.toSet();
   }
 
   /// Loads the parsed book data for [assetPath].
