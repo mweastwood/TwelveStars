@@ -226,7 +226,7 @@ void main() {
     });
   });
 
-  group('HomeScreen Drawer Bible Notes navigation closes active search', () {
+  group('HomeScreen Drawer Bible Notes navigation clears focused prayer', () {
     late BibleDatabase testDb;
 
     setUp(() async {
@@ -261,7 +261,7 @@ void main() {
     });
 
     testWidgets(
-      'jumping to a Bible favorite or comment from Drawer closes active prayer search',
+      'jumping to a Bible favorite or comment from Drawer clears focused prayer filter',
       (tester) async {
         PrayerDatabase.mockPrayers = [
           Prayer.mock(
@@ -277,24 +277,35 @@ void main() {
               ],
             },
           ),
+          Prayer.mock(
+            id: 'hail_mary',
+            defaultTitle: 'Hail Mary',
+            translations: {
+              PrayerLanguage.english: [
+                PrayerTranslation.mock(
+                  title: 'Hail Mary',
+                  subtitle: 'Ave Maria',
+                  text: 'Hail Mary, full of grace...',
+                ),
+              ],
+            },
+          ),
         ];
 
         await tester.pumpWidget(
           buildTestableWidget(
-            child: HomeScreen(initialDate: DateTime(2026, 7, 6)),
+            child: HomeScreen(
+              initialDate: DateTime(2026, 7, 6),
+              selectedTab: 1,
+              initialPrayerId: 'our_father',
+            ),
           ),
         );
         await tester.pumpAndSettle();
 
-        // 1. Go to Prayers tab and open search
-        await tester.tap(find.text('Prayers').last);
-        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('prayers_show_all_chip')), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.search));
-        await tester.pumpAndSettle();
-        expect(find.byType(TextField), findsOneWidget);
-
-        // 2. Open Drawer via ScaffoldState and navigate to Bible Notes -> select Favorite
+        // 1. Open Drawer via ScaffoldState and navigate to Bible Notes -> select Favorite
         tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
         await tester.pumpAndSettle();
 
@@ -306,18 +317,16 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Should now be on Bible tab with prayer search closed
-        expect(find.byType(TextField), findsNothing);
+        // Should now be on Bible tab with standard title bar
         expect(find.text('Twelve Stars'), findsOneWidget);
 
-        // 3. Repeat for selecting a Comment while prayer search is active
+        // Switching back to Prayers confirms the focused prayer filter was cleared
         await tester.tap(find.text('Prayers').last);
         await tester.pumpAndSettle();
+        expect(find.byKey(const Key('prayers_show_all_chip')), findsNothing);
+        expect(find.text('Hail Mary'), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.search));
-        await tester.pumpAndSettle();
-        expect(find.byType(TextField), findsOneWidget);
-
+        // 2. Repeat for selecting a Comment via Drawer Notes & Favorites
         tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
         await tester.pumpAndSettle();
 
@@ -327,7 +336,6 @@ void main() {
         await tester.tap(find.text('Note on Genesis 1:1'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(TextField), findsNothing);
         expect(find.text('Twelve Stars'), findsOneWidget);
       },
     );

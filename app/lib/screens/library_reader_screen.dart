@@ -11,6 +11,7 @@ import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/user_settings_model.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
+import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/widgets/library/library_reader_modals.dart';
 import 'package:twelve_stars/widgets/reader/library_edition_selector_bar.dart';
 import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
@@ -961,6 +962,54 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     }
   }
 
+  void _openBookScopedSearch(BuildContext context) {
+    _selectionController.clear(clearTemporaryHighlight: true);
+    void handleSelect(
+      LibraryBookItem book, {
+      String? volumeKey,
+      String? assetPath,
+      String? sectionId,
+      int? sectionIndex,
+      int? itemIndex,
+      int? questionNumber,
+    }) {
+      _jumpFromSavedSheet(
+        volumeKey: volumeKey,
+        assetPath: assetPath,
+        sectionIndex: sectionIndex,
+        sectionId: sectionId,
+        itemIndex: itemIndex,
+        questionNumber: questionNumber,
+      );
+    }
+
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(
+        AppRoutes.searchPath(
+          bookId: widget.bookItem.id,
+          bookTitle: widget.bookItem.title,
+        ),
+        extra: SearchRouteExtra(
+          bookIdFilter: widget.bookItem.id,
+          bookTitleFilter: widget.bookItem.title,
+          onSelectLibraryResult: handleSelect,
+        ),
+      );
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SearchScreen(
+            bookIdFilter: widget.bookItem.id,
+            bookTitleFilter: widget.bookItem.title,
+            onSelectLibraryResult: handleSelect,
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -987,10 +1036,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
             _searchQuery = '';
             _searchResults = [];
           }),
-          onStartSearch: () => setState(() {
-            _selectionController.clear(clearTemporaryHighlight: true);
-            _isSearching = true;
-          }),
+          onStartSearch: () => _openBookScopedSearch(context),
           onCloseSearch: _closeSearch,
           onOpenToc: () => _openTocSheet(context),
           onOpenFontOptions: () => _openFontDialog(context),

@@ -7,6 +7,7 @@ import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/psalm_response_service.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
+import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
@@ -18,6 +19,7 @@ import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/missal_tab.dart';
 import 'package:twelve_stars/screens/rosary_screen.dart';
 import 'package:twelve_stars/screens/saints_screen.dart';
+import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
@@ -358,6 +360,38 @@ void main() {
       expect(find.byType(BibleNotesScreen), findsOneWidget);
       expect(find.byKey(const Key('breadcrumb_library')), findsOneWidget);
     });
+
+    testWidgets(
+      '/search renders unified SearchScreen with corpus & bookId params',
+      (tester) async {
+        final router = createAppRouter(
+          initialLocation: AppRoutes.searchPath(corpus: SearchCorpus.library),
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(SearchScreen), findsOneWidget);
+        final libChip = tester.widget<FilterChip>(
+          find.byKey(const Key('search_corpus_library_chip')),
+        );
+        expect(libChip.selected, isTrue);
+
+        router.go(
+          AppRoutes.searchPath(
+            bookId: 'baltimore_catechism',
+            bookTitle: 'Baltimore Catechism',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(SearchScreen), findsOneWidget);
+        expect(find.byKey(const Key('search_book_scope_chip')), findsOneWidget);
+      },
+    );
 
     testWidgets(
       '/library/book/:bookId and /:volumeKey open LibraryReaderScreen, unknown redirects to /library, web book redirects to /library/web',

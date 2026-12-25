@@ -5,6 +5,7 @@ import 'package:twelve_stars/screens/home_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
+import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/missal_tab.dart';
 import 'package:twelve_stars/screens/bible_tab.dart';
 import 'package:twelve_stars/screens/library_tab.dart';
@@ -573,102 +574,69 @@ void main() {
       expect(find.text('wǒ'), findsWidgets);
     });
 
-    testWidgets('search bar filters prayers list and handles clear/close', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        buildTestableWidget(
-          child: HomeScreen(initialDate: DateTime(2026, 7, 6)),
-        ),
-      );
-      await tester.pumpAndSettle(); // Let database load
+    testWidgets(
+      'global search button appears on all tabs and opens unified SearchScreen pre-filtered to active tab',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: HomeScreen(initialDate: DateTime(2026, 7, 6)),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Switch to Prayers tab
-      await tester.tap(find.text('Prayers').last);
-      await tester.pumpAndSettle();
+        // Missal tab has global search button
+        expect(
+          find.byKey(const Key('global_search_appbar_button')),
+          findsOneWidget,
+        );
 
-      // Initially all three mock prayers are visible
-      expect(find.text('Our Father'), findsOneWidget);
-      expect(find.text('Hail Mary', skipOffstage: false), findsOneWidget);
-      expect(find.text('Glory Be', skipOffstage: false), findsOneWidget);
+        // Switch to Prayers tab -> tapping search opens SearchScreen pre-filtered to Prayers
+        await tester.tap(find.text('Prayers').last);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('global_search_appbar_button')),
+          findsOneWidget,
+        );
 
-      // Search button should be visible in Prayers tab
-      final searchButton = find.byIcon(Icons.search);
-      expect(searchButton, findsOneWidget);
+        await tester.tap(find.byKey(const Key('global_search_appbar_button')));
+        await tester.pumpAndSettle();
 
-      // Tap search button to open search
-      await tester.tap(searchButton);
-      await tester.pumpAndSettle();
+        expect(find.byType(SearchScreen), findsOneWidget);
+        expect(find.byKey(const Key('unified_search_field')), findsOneWidget);
+        final prayersChip = tester.widget<FilterChip>(
+          find.byKey(const Key('search_corpus_prayer_chip')),
+        );
+        expect(prayersChip.selected, isTrue);
 
-      // AppBar should contain TextField
-      final searchTextField = find.byType(TextField);
-      expect(searchTextField, findsOneWidget);
+        // Navigate back to HomeScreen
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.byType(SearchScreen), findsNothing);
+        expect(find.text('Twelve Stars'), findsOneWidget);
 
-      // Enter search query "hail"
-      await tester.enterText(searchTextField, 'hail');
-      await tester.pumpAndSettle();
+        // Switch to Bible tab -> search opens pre-filtered to Bible
+        await tester.tap(find.text('Bible').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('global_search_appbar_button')));
+        await tester.pumpAndSettle();
+        final bibleChip = tester.widget<FilterChip>(
+          find.byKey(const Key('search_corpus_bible_chip')),
+        );
+        expect(bibleChip.selected, isTrue);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
 
-      // Only "Hail Mary" should match and be visible
-      expect(find.text('Hail Mary'), findsOneWidget);
-      expect(find.text('Our Father'), findsNothing);
-      expect(find.text('Glory Be'), findsNothing);
-
-      // Enter multi-word query with extra whitespace "our   father"
-      await tester.enterText(searchTextField, 'our   father');
-      await tester.pumpAndSettle();
-
-      expect(find.text('Our Father'), findsOneWidget);
-      expect(find.text('Hail Mary'), findsNothing);
-      expect(find.text('Glory Be'), findsNothing);
-
-      // Enter whitespace-only query
-      await tester.enterText(searchTextField, '   ');
-      await tester.pumpAndSettle();
-
-      expect(find.text('Our Father'), findsOneWidget);
-      expect(find.text('Hail Mary', skipOffstage: false), findsOneWidget);
-      expect(find.text('Glory Be', skipOffstage: false), findsOneWidget);
-
-      // Clear search via clear button
-      final clearButton = find.byIcon(Icons.clear);
-      expect(clearButton, findsOneWidget);
-      await tester.tap(clearButton);
-      await tester.pumpAndSettle();
-
-      // All mock prayers should be visible again
-      expect(find.text('Our Father'), findsOneWidget);
-      expect(find.text('Hail Mary', skipOffstage: false), findsOneWidget);
-      expect(find.text('Glory Be', skipOffstage: false), findsOneWidget);
-
-      // Type a query that yields no results
-      await tester.enterText(searchTextField, 'nonexistentprayer');
-      await tester.pumpAndSettle();
-
-      // Verify empty search state is visible
-      expect(
-        find.text('No prayers matching "nonexistentprayer"'),
-        findsOneWidget,
-      );
-      final clearSearchButton = find.text('Clear search');
-      expect(clearSearchButton, findsOneWidget);
-
-      // Tap "Clear search" in empty state
-      await tester.tap(clearSearchButton);
-      await tester.pumpAndSettle();
-
-      // All mock prayers should be visible again
-      expect(find.text('Our Father'), findsOneWidget);
-
-      // Search is already open, so tap back button to close search
-      final backButton = find.byIcon(Icons.arrow_back);
-      expect(backButton, findsOneWidget);
-      await tester.tap(backButton);
-      await tester.pumpAndSettle();
-
-      // TextField should be gone, standard title back
-      expect(find.byType(TextField), findsNothing);
-      expect(find.text('Twelve Stars'), findsOneWidget);
-    });
+        // Switch to Library tab -> search opens pre-filtered to Library
+        await tester.tap(find.text('Library').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('global_search_appbar_button')));
+        await tester.pumpAndSettle();
+        final libraryChip = tester.widget<FilterChip>(
+          find.byKey(const Key('search_corpus_library_chip')),
+        );
+        expect(libraryChip.selected, isTrue);
+      },
+    );
 
     testWidgets('toggles language selector widget via title bar button', (
       tester,
