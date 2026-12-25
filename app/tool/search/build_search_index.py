@@ -654,12 +654,12 @@ def build_search_index(
         with gzip.open(thematic_metadata_gz, "rt", encoding="utf-8") as f:
             thematic_passages_raw = json.load(f).get("passages", [])
 
-    thematic_by_coords: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
+    thematic_by_coords: Dict[Tuple[str, str, int], List[Dict[str, Any]]] = {}
     for tp in thematic_passages_raw:
         bid = tp["bookId"]
         sid = tp.get("resolvedSectionId") or tp["sectionId"]
         idx = int(tp.get("resolvedItemIndex", tp["itemIndex"]))
-        thematic_by_coords[(bid, sid, idx)] = tp
+        thematic_by_coords.setdefault((bid, sid, idx), []).append(tp)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = os.path.join(tmpdir, "search_index.db")
@@ -852,14 +852,35 @@ def build_search_index(
                     if not body_text:
                         continue
 
-                    tp = thematic_by_coords.get((raw_book_id, sec_id, item_idx))
+                    tp_list = thematic_by_coords.get((raw_book_id, sec_id, item_idx), [])
+                    tp_first = tp_list[0] if tp_list else None
                     group_key = f"lib:{canonical_book_id}:{volume_key or ''}:{sec_id}:{item_idx}"
                     overlay = llm_overlay.get(group_key) or {}
 
-                    primary_theme = overlay.get("primaryTheme") or (tp.get("primaryTheme") if tp else None)
-                    secondary_themes = overlay.get("secondaryThemes") or (tp.get("secondaryThemes", []) if tp else [])
-                    summary = overlay.get("oneSentenceSummary") or (tp.get("oneSentenceSummary", "") if tp else "")
-                    key_excerpt = overlay.get("keyExcerpt") or (tp.get("keyExcerpt", "") if tp else "")
+                    primary_theme = overlay.get("primaryTheme") or (tp_first.get("primaryTheme") if tp_first else None)
+                    seen_sec: List[str] = []
+                    if overlay.get("secondaryThemes"):
+                        seen_sec.extend(overlay["secondaryThemes"])
+                    else:
+                        for tp_item in tp_list:
+                            pt = tp_item.get("primaryTheme")
+                            if pt and pt != primary_theme and pt not in seen_sec:
+                                seen_sec.append(pt)
+                            for st in tp_item.get("secondaryThemes", []):
+                                if st != primary_theme and st not in seen_sec:
+                                    seen_sec.append(st)
+                    secondary_themes = seen_sec
+
+                    if overlay.get("oneSentenceSummary"):
+                        summary = overlay["oneSentenceSummary"]
+                    else:
+                        summaries = [
+                            tp_item.get("oneSentenceSummary", "").strip()
+                            for tp_item in tp_list
+                            if tp_item.get("oneSentenceSummary", "").strip()
+                        ]
+                        summary = " ".join(dict.fromkeys(summaries))
+                    key_excerpt = overlay.get("keyExcerpt") or (tp_first.get("keyExcerpt", "") if tp_first else "")
 
                     theme_names: List[str] = []
                     if primary_theme and primary_theme in THEME_TITLES:
@@ -922,8 +943,8 @@ def build_search_index(
                         )
 
         # Populate `thematic_passages` and `thematic_passage_themes` (replacing thematic_index.json).
-        # When linked to a `docs` row, key_excerpt and one_sentence_summary live on `docs`
-        # to eliminate 10+ MB of duplicated text.
+        # Each passage preserves its own exact key_excerpt and one_sentence_summary because
+        # multiple thematic quotes can share a single long Library paragraph (`doc_id`).
         for tp_idx, tp in enumerate(thematic_passages_raw, start=1):
             raw_bid = tp["bookId"]
             resolved_sid = tp.get("resolvedSectionId") or tp["sectionId"]
@@ -954,8 +975,8 @@ def build_search_index(
                     tp.get("questionNumber"),
                     tp.get("primaryTheme", "theology.trinity"),
                     json.dumps(sec_themes, separators=(",", ":")),
-                    "" if linked_doc_id is not None else tp.get("keyExcerpt", ""),
-                    "" if linked_doc_id is not None else tp.get("oneSentenceSummary", ""),
+                    tp.get("keyExcerpt", ""),
+                    tp.get("oneSentenceSummary", ""),
                     fallback_text,
                     saint_id,
                 ),

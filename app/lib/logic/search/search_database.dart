@@ -330,15 +330,6 @@ class SearchDatabase {
         r.readNullable<String>('fallback_full_text') ??
         '';
 
-    final keyExcerpt =
-        (r.readNullable<String>('doc_key_excerpt')?.isNotEmpty ?? false)
-        ? r.read<String>('doc_key_excerpt')
-        : r.read<String>('key_excerpt');
-    final oneSentenceSummary =
-        (r.readNullable<String>('doc_summary')?.isNotEmpty ?? false)
-        ? r.read<String>('doc_summary')
-        : r.read<String>('one_sentence_summary');
-
     return ThematicPassage(
       bookId: bookId,
       bookTitle: r.read<String>('book_title'),
@@ -349,8 +340,8 @@ class SearchDatabase {
       questionNumber: r.readNullable<int>('question_number'),
       primaryTheme: r.read<String>('primary_theme'),
       secondaryThemes: secondary,
-      keyExcerpt: keyExcerpt,
-      oneSentenceSummary: oneSentenceSummary,
+      keyExcerpt: r.read<String>('key_excerpt'),
+      oneSentenceSummary: r.read<String>('one_sentence_summary'),
       fullText: fullText,
       authorSaintId: saintId,
     );
@@ -366,9 +357,7 @@ class SearchDatabase {
             tp.primary_theme, tp.secondary_themes, tp.key_excerpt,
             tp.one_sentence_summary, tp.fallback_full_text,
             tp.author_saint_id,
-            d.body AS doc_body,
-            d.key_excerpt AS doc_key_excerpt,
-            d.summary AS doc_summary
+            d.body AS doc_body
           FROM thematic_passages tp
           LEFT JOIN docs d ON d.doc_id = tp.doc_id
           ORDER BY tp.id ASC
@@ -403,9 +392,7 @@ class SearchDatabase {
             tp.primary_theme, tp.secondary_themes, tp.key_excerpt,
             tp.one_sentence_summary, tp.fallback_full_text,
             tp.author_saint_id,
-            d.body AS doc_body,
-            d.key_excerpt AS doc_key_excerpt,
-            d.summary AS doc_summary
+            d.body AS doc_body
           FROM thematic_passage_themes tpt
           JOIN thematic_passages tp ON tp.id = tpt.passage_id
           LEFT JOIN docs d ON d.doc_id = tp.doc_id
