@@ -50,6 +50,7 @@ dependencies:
   material_ui: ^1.8.0
   drift: ^2.35.2
   sqlite3_flutter_libs: ^0.6.0+eol
+  archive: ^4.0.9
   flutter_markdown: ^0.7.7+1
   flutter_local_notifications: ^22.3.2
   timezone: ^0.11.2
@@ -98,7 +99,7 @@ flutter:
     - assets/bible/orig/usfm/
     - assets/bible/lectionary.json
     - assets/catechism/json/
-    - assets/catechism/thematic_index.json
+    - assets/search_index.db.gz
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

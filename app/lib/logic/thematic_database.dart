@@ -1,22 +1,22 @@
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:twelve_stars/logic/library_database.dart';
+import 'package:twelve_stars/logic/search/search_database.dart';
 import 'package:twelve_stars/logic/thematic_models.dart';
 
 export 'package:twelve_stars/logic/thematic_models.dart';
 
 class ThematicHelper {
   static List<ThematicPassage>? _cachedPassages;
+  static Map<String, int>? _cachedThemeCounts;
   static List<ThematicPassage>? mockPassages;
   static Random? mockRandom;
-  static const String assetPath = 'assets/catechism/thematic_index.json';
+  static const String assetPath = SearchDatabase.assetPath;
 
   @visibleForTesting
   static void clearCache() {
     _cachedPassages = null;
+    _cachedThemeCounts = null;
   }
 
   static const List<ThematicCategoryGroup> categoryGroups =
@@ -39,17 +39,10 @@ class ThematicHelper {
     }
 
     try {
-      final raw = await rootBundle.loadString(assetPath);
-      final data = jsonDecode(raw) as Map<String, dynamic>;
-      final passagesRaw = data['passages'] as List<dynamic>? ?? [];
-
-      _cachedPassages = passagesRaw.map((p) {
-        final map = p as Map<String, dynamic>;
-        final bookId = map['bookId'] as String? ?? '';
-        final saintId = LibraryCatalog.resolveAuthorSaintId(bookId);
-        return ThematicPassage.fromJson(map, authorSaintId: saintId);
-      }).toList();
-
+      if (forceReload) {
+        await SearchDatabase.reset();
+      }
+      _cachedPassages = await SearchDatabase.loadAllThematicPassages();
       return _cachedPassages!;
     } catch (_) {
       return [];
@@ -57,28 +50,51 @@ class ThematicHelper {
   }
 
   static Future<Map<String, int>> getThemeCounts() async {
-    final passages = await loadAllPassages();
-    final counts = <String, int>{};
-    for (final p in passages) {
-      counts[p.primaryTheme] = (counts[p.primaryTheme] ?? 0) + 1;
-      for (final s in p.secondaryThemes) {
-        counts[s] = (counts[s] ?? 0) + 1;
+    final inMemory = mockPassages ?? _cachedPassages;
+    if (inMemory != null) {
+      final counts = <String, int>{};
+      for (final p in inMemory) {
+        counts[p.primaryTheme] = (counts[p.primaryTheme] ?? 0) + 1;
+        for (final s in p.secondaryThemes) {
+          counts[s] = (counts[s] ?? 0) + 1;
+        }
       }
+      return counts;
     }
-    return counts;
+
+    if (_cachedThemeCounts != null) {
+      return Map<String, int>.from(_cachedThemeCounts!);
+    }
+
+    try {
+      _cachedThemeCounts = await SearchDatabase.getThematicCounts();
+      return Map<String, int>.from(_cachedThemeCounts!);
+    } catch (_) {
+      return {};
+    }
   }
 
   static Future<List<ThematicPassage>> getPassagesForTheme(
     String themeId, {
     bool shuffle = true,
   }) async {
-    final passages = await loadAllPassages();
-    final filtered = passages
-        .where(
-          (p) =>
-              p.primaryTheme == themeId || p.secondaryThemes.contains(themeId),
-        )
-        .toList();
+    List<ThematicPassage> filtered;
+    final inMemory = mockPassages ?? _cachedPassages;
+    if (inMemory != null) {
+      filtered = inMemory
+          .where(
+            (p) =>
+                p.primaryTheme == themeId ||
+                p.secondaryThemes.contains(themeId),
+          )
+          .toList();
+    } else {
+      try {
+        filtered = await SearchDatabase.getThematicPassagesForTheme(themeId);
+      } catch (_) {
+        filtered = [];
+      }
+    }
 
     if (shuffle && filtered.isNotEmpty) {
       filtered.shuffle(mockRandom ?? Random());

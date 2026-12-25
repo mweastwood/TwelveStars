@@ -59,6 +59,7 @@ jobs:
           filters: |
             scripts:
               - 'app/assets/bible/cpdv/scripts/**'
+              - 'app/tool/search/**'
               - '.github/workflows/test.yml'
 
       - uses: actions/setup-python@v5
@@ -69,6 +70,10 @@ jobs:
       - name: Run CPDV generator tests
         if: steps.filter.outputs.scripts == 'true'
         run: python3 -m unittest discover app/assets/bible/cpdv/scripts
+
+      - name: Run Search Indexer tests
+        if: steps.filter.outputs.scripts == 'true'
+        run: python3 -m unittest discover app/tool/search
 
   test-wear:
     name: Wear OS Tests & Goldens (Kotlin)
