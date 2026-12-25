@@ -2,8 +2,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
+import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/widgets/home_language_selector_card.dart';
@@ -17,6 +19,7 @@ import 'package:twelve_stars/screens/library_tab.dart';
 import 'package:twelve_stars/screens/saints_screen.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
+import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
 import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
 import 'package:twelve_stars/logic/utils/app_version.dart';
@@ -25,12 +28,14 @@ class HomeScreen extends StatefulWidget {
   final DateTime? initialDate;
   final int? selectedTab;
   final BibleDeepLinkTarget? initialBibleTarget;
+  final String? initialPrayerId;
 
   const HomeScreen({
     super.key,
     this.initialDate,
     this.selectedTab,
     this.initialBibleTarget,
+    this.initialPrayerId,
   });
 
   @override
@@ -49,10 +54,7 @@ class _HomeScreenState extends State<HomeScreen>
   UserSettings? _settings;
   double _fontSize = kDefaultReaderFontSize;
 
-  bool _isSearching = false;
-  String _searchQuery = '';
-  late final TextEditingController _searchController;
-  late final FocusNode _searchFocusNode;
+  String? _focusedPrayerId;
 
   late final CollapsibleSelectorController _languageSelectorController;
   final ScrollController _prayersScrollController = ScrollController();
@@ -70,26 +72,95 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
-    _searchController.dispose();
-    _searchFocusNode.dispose();
     _languageSelectorController.dispose();
     _prayersScrollController.dispose();
     _missalScrollController.dispose();
     super.dispose();
   }
 
-  void _openSearch() {
-    setState(() {
-      _isSearching = true;
-    });
-    _searchFocusNode.requestFocus();
+  SearchCorpus? get _defaultSearchCorpusForActiveTab {
+    switch (_currentTab) {
+      case 1:
+        return SearchCorpus.prayer;
+      case 2:
+        return SearchCorpus.bible;
+      case 3:
+        return SearchCorpus.library;
+      default:
+        return null; // Missal opens merged All view
+    }
   }
 
-  void _closeSearch() {
+  void _openUnifiedSearch({SearchCorpus? initialCorpus}) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(
+        AppRoutes.searchPath(corpus: initialCorpus),
+        extra: SearchRouteExtra(
+          initialCorpus: initialCorpus,
+          onSelectBibleResult: _navigateToBibleSearchResult,
+          onSelectPrayerResult: _navigateToPrayerSearchResult,
+        ),
+      );
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => SearchScreen(
+            initialCorpus: initialCorpus,
+            onSelectBibleResult: _navigateToBibleSearchResult,
+            onSelectPrayerResult: _navigateToPrayerSearchResult,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _navigateToBibleSearchResult(
+    BibleBook book,
+    int chapter, {
+    int? verse,
+    int? endVerse,
+    String? matchedTranslation,
+  }) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(
+        AppRoutes.biblePath(
+          bookSlug: AppRoutes.bookSlug(book),
+          chapter: chapter,
+          verse: verse,
+          endVerse: endVerse,
+        ),
+      );
+    }
+    setState(() => _currentTab = 2);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bibleTabKey.currentState?.navigateToChapter(
+        book,
+        chapter,
+        verse: verse,
+        endVerse: endVerse,
+      );
+    });
+  }
+
+  void _navigateToPrayerSearchResult(
+    String prayerId, {
+    String? matchedLanguage,
+  }) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(
+        Uri(
+          path: AppRoutes.prayers,
+          queryParameters: {'id': prayerId},
+        ).toString(),
+      );
+    }
     setState(() {
-      _isSearching = false;
-      _searchQuery = '';
-      _searchController.clear();
+      _currentTab = 1;
+      _focusedPrayerId = prayerId;
     });
   }
 
@@ -97,9 +168,8 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     _currentTab = widget.selectedTab ?? 0;
+    _focusedPrayerId = widget.initialPrayerId;
     _fontSize = sanitizeReaderFontSize(currentSettings.fontSize);
-    _searchController = TextEditingController();
-    _searchFocusNode = FocusNode();
     _languageSelectorController = CollapsibleSelectorController(
       vsync: this,
       topSpacerHeight: _kLanguageSelectorTopSpacerHeight,
@@ -135,11 +205,12 @@ class _HomeScreenState extends State<HomeScreen>
         );
       }
       _currentTab = nextTab;
-      if (nextTab != 1 && _isSearching) {
-        _isSearching = false;
-        _searchQuery = '';
-        _searchController.clear();
+      if (nextTab != 1) {
+        _focusedPrayerId = null;
       }
+    }
+    if (widget.initialPrayerId != oldWidget.initialPrayerId) {
+      _focusedPrayerId = widget.initialPrayerId;
     }
     if (widget.initialBibleTarget != null &&
         widget.initialBibleTarget != oldWidget.initialBibleTarget) {
@@ -288,8 +359,8 @@ class _HomeScreenState extends State<HomeScreen>
     }
     setState(() {
       _currentTab = index;
-      if (index != 1 && _isSearching) {
-        _closeSearch();
+      if (index != 1) {
+        _focusedPrayerId = null;
       }
     });
     final router = GoRouter.maybeOf(context);
@@ -324,9 +395,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     setState(() {
       _currentTab = 2;
-      if (_isSearching) {
-        _closeSearch();
-      }
+      _focusedPrayerId = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bibleTabKey.currentState?.navigateToChapter(
@@ -345,8 +414,10 @@ class _HomeScreenState extends State<HomeScreen>
     } else if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
-    if (_isSearching) _closeSearch();
-    setState(() => _currentTab = 2);
+    setState(() {
+      _currentTab = 2;
+      _focusedPrayerId = null;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bibleTabKey.currentState?.navigateToFavorite(fav);
     });
@@ -359,8 +430,10 @@ class _HomeScreenState extends State<HomeScreen>
     } else if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
-    if (_isSearching) _closeSearch();
-    setState(() => _currentTab = 2);
+    setState(() {
+      _currentTab = 2;
+      _focusedPrayerId = null;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bibleTabKey.currentState?.navigateToComment(comment);
     });
@@ -391,12 +464,17 @@ class _HomeScreenState extends State<HomeScreen>
           compareLanguage: _compareLanguage,
           settings: _settings,
           fontSize: _fontSize,
-          searchQuery: _searchQuery,
+          searchQuery: '',
           onClearSearch: () {
-            setState(() {
-              _searchController.clear();
-              _searchQuery = '';
-            });
+            setState(() => _focusedPrayerId = null);
+          },
+          focusedPrayerId: _focusedPrayerId,
+          onClearFocusedPrayer: () {
+            setState(() => _focusedPrayerId = null);
+            final router = GoRouter.maybeOf(context);
+            if (router != null) {
+              router.go(AppRoutes.prayers);
+            }
           },
           scrollController: _prayersScrollController,
           languageSelectorAnimation: _languageSelectorController.animation,
@@ -450,43 +528,9 @@ class _HomeScreenState extends State<HomeScreen>
     final scaffold = Scaffold(
       drawer: _buildDrawer(context),
       appBar: AppBar(
-        title: _isSearching
-            ? TextField(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                style: TextStyle(color: theme.colorScheme.onSurface),
-                decoration: const InputDecoration(
-                  hintText: 'Search prayers...',
-                  border: InputBorder.none,
-                ),
-                onChanged: (val) {
-                  setState(() {
-                    _searchQuery = val;
-                  });
-                },
-              )
-            : const Text('Twelve Stars'),
-        leading: _isSearching
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: _closeSearch,
-              )
-            : null,
+        title: const Text('Twelve Stars'),
         actions: [
-          if (_isSearching)
-            IconButton(
-              icon: const Icon(Icons.clear),
-              onPressed: () {
-                setState(() {
-                  _searchController.clear();
-                  _searchQuery = '';
-                });
-                _searchFocusNode.requestFocus();
-              },
-            )
-          else if (_currentTab == 0 ||
-              _currentTab == 1 ||
-              _currentTab == 2) ...[
+          if (_currentTab == 0 || _currentTab == 1 || _currentTab == 2) ...[
             IconButton(
               icon: const Icon(Icons.text_fields),
               tooltip: 'Text Options',
@@ -522,12 +566,6 @@ class _HomeScreenState extends State<HomeScreen>
                 }
               },
             ),
-            if (_currentTab == 1)
-              IconButton(
-                icon: const Icon(Icons.search),
-                tooltip: 'Search prayers',
-                onPressed: _openSearch,
-              ),
             if (_currentTab == 2)
               IconButton(
                 key: const Key('bible_notes_appbar_button'),
@@ -547,6 +585,14 @@ class _HomeScreenState extends State<HomeScreen>
               },
             ),
           ],
+          IconButton(
+            key: const Key('global_search_appbar_button'),
+            icon: const Icon(Icons.search),
+            tooltip: 'Search',
+            onPressed: () => _openUnifiedSearch(
+              initialCorpus: _defaultSearchCorpusForActiveTab,
+            ),
+          ),
         ],
       ),
       body: SafeArea(
@@ -657,29 +703,12 @@ class _HomeScreenState extends State<HomeScreen>
           final primaryFocus = FocusManager.instance.primaryFocus;
           final isEditableFocused =
               primaryFocus?.context?.widget is EditableText;
-          if (_currentTab == 1 && !_isSearching && !isEditableFocused) {
-            _openSearch();
-          }
-        },
-        const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (_isSearching) {
-            _closeSearch();
+          if (!isEditableFocused) {
+            _openUnifiedSearch(initialCorpus: _defaultSearchCorpusForActiveTab);
           }
         },
       },
-      child: Focus(
-        autofocus: true,
-        child: PopScope(
-          canPop: !_isSearching,
-          onPopInvokedWithResult: (didPop, result) {
-            if (didPop) return;
-            if (_isSearching) {
-              _closeSearch();
-            }
-          },
-          child: scaffold,
-        ),
-      ),
+      child: Focus(autofocus: true, child: scaffold),
     );
   }
 
@@ -697,6 +726,15 @@ class _HomeScreenState extends State<HomeScreen>
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
+          ),
+          ListTile(
+            key: const Key('drawer_search_tile'),
+            leading: const Icon(Icons.search),
+            title: const Text('Search'),
+            onTap: () {
+              Navigator.pop(context); // Close drawer
+              _openUnifiedSearch(initialCorpus: null);
+            },
           ),
           ListTile(
             key: const Key('drawer_saints_tile'),

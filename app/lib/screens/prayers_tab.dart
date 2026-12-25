@@ -17,6 +17,8 @@ class PrayersTab extends StatelessWidget {
   final double fontSize;
   final String searchQuery;
   final VoidCallback onClearSearch;
+  final String? focusedPrayerId;
+  final VoidCallback? onClearFocusedPrayer;
   final ScrollController scrollController;
   final Animation<double> languageSelectorAnimation;
   final double topSpacerHeight;
@@ -31,6 +33,8 @@ class PrayersTab extends StatelessWidget {
     required this.fontSize,
     required this.searchQuery,
     required this.onClearSearch,
+    this.focusedPrayerId,
+    this.onClearFocusedPrayer,
     required this.scrollController,
     required this.languageSelectorAnimation,
     this.topSpacerHeight = 92.0,
@@ -82,6 +86,9 @@ class PrayersTab extends StatelessWidget {
         : query.split(_whitespaceRegex).where((w) => w.isNotEmpty).toList();
 
     final filteredPrayers = allPrayers.where((prayer) {
+      if (focusedPrayerId != null && focusedPrayerId!.isNotEmpty) {
+        return prayer.prayerId == focusedPrayerId;
+      }
       if (prayer.category == 'liturgy') return false;
       final transList = prayer.translations[primaryLanguage];
       if (transList == null || transList.isEmpty) return false;
@@ -106,6 +113,36 @@ class PrayersTab extends StatelessWidget {
             compareList.any((t) => matchesTranslation(t, word));
       });
     }).toList();
+
+    if (focusedPrayerId != null &&
+        focusedPrayerId!.isNotEmpty &&
+        filteredPrayers.isNotEmpty) {
+      return ListView(
+        controller: scrollController,
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+        children: [
+          SizeTransition(
+            sizeFactor: languageSelectorAnimation,
+            alignment: Alignment.topCenter,
+            child: SizedBox(height: topSpacerHeight),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                ActionChip(
+                  key: const Key('prayers_show_all_chip'),
+                  avatar: const Icon(Icons.arrow_back_rounded, size: 16),
+                  label: const Text('Show all prayers'),
+                  onPressed: onClearFocusedPrayer ?? onClearSearch,
+                ),
+              ],
+            ),
+          ),
+          for (final prayer in filteredPrayers) _buildPrayerCard(prayer),
+        ],
+      );
+    }
 
     if (filteredPrayers.isEmpty) {
       return ListView(

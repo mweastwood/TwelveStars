@@ -6,6 +6,7 @@ import 'package:twelve_stars/logic/lectionary_resolver.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
+import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
@@ -13,6 +14,7 @@ import 'package:twelve_stars/screens/home_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/rosary_screen.dart';
 import 'package:twelve_stars/screens/saints_screen.dart';
+import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
@@ -30,6 +32,7 @@ class AppRoutes {
   static const String libraryBook = '/library/book';
   static const String libraryThemes = '/library/themes';
   static const String libraryWeb = '/library/web';
+  static const String search = '/search';
   static const String saints = '/saints';
   static const String discernment = '/discernment';
   static const String settings = '/settings';
@@ -120,6 +123,29 @@ class AppRoutes {
       query['title'] = title;
     }
     return Uri(path: libraryWeb, queryParameters: query).toString();
+  }
+
+  static String searchPath({
+    String? query,
+    SearchCorpus? corpus,
+    String? bookId,
+    String? bookTitle,
+  }) {
+    final params = <String, String>{};
+    if (query != null && query.trim().isNotEmpty) {
+      params['q'] = query.trim();
+    }
+    if (corpus != null) {
+      params['corpus'] = corpus.dbValue;
+    }
+    if (bookId != null && bookId.isNotEmpty) {
+      params['bookId'] = bookId;
+    }
+    if (bookTitle != null && bookTitle.isNotEmpty) {
+      params['bookTitle'] = bookTitle;
+    }
+    if (params.isEmpty) return search;
+    return Uri(path: search, queryParameters: params).toString();
   }
 
   static String bookSlug(BibleBook book) {
@@ -366,10 +392,17 @@ GoRouter createAppRouter({
             }
           }
 
+          final prayerIdParam = tabIndex == 1
+              ? state.uri.queryParameters['id']?.trim()
+              : null;
+
           return HomeScreen(
             selectedTab: tabIndex,
             initialDate: initialDate,
             initialBibleTarget: bibleTarget,
+            initialPrayerId: (prayerIdParam != null && prayerIdParam.isNotEmpty)
+                ? prayerIdParam
+                : null,
           );
         },
         routes: [
@@ -422,6 +455,11 @@ GoRouter createAppRouter({
             compareLanguage: settings.compareLanguage,
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.search,
+        builder: (context, state) =>
+            _buildSearchScreenFromState(context, state),
       ),
       GoRoute(
         path: AppRoutes.notes,
@@ -600,5 +638,56 @@ Widget _buildNotesScreenFromState(BuildContext context, GoRouterState state) {
     onSelectComment: (comment) {
       context.go(AppRoutes.biblePathForComment(comment));
     },
+  );
+}
+
+class SearchRouteExtra {
+  final String? initialQuery;
+  final SearchCorpus? initialCorpus;
+  final String? bookIdFilter;
+  final String? bookTitleFilter;
+  final SearchBibleSelectCallback? onSelectBibleResult;
+  final SearchLibrarySelectCallback? onSelectLibraryResult;
+  final SearchPrayerSelectCallback? onSelectPrayerResult;
+
+  const SearchRouteExtra({
+    this.initialQuery,
+    this.initialCorpus,
+    this.bookIdFilter,
+    this.bookTitleFilter,
+    this.onSelectBibleResult,
+    this.onSelectLibraryResult,
+    this.onSelectPrayerResult,
+  });
+}
+
+Widget _buildSearchScreenFromState(BuildContext context, GoRouterState state) {
+  final extra = state.extra;
+  if (extra is SearchRouteExtra) {
+    return SearchScreen(
+      initialQuery: extra.initialQuery,
+      initialCorpus: extra.initialCorpus,
+      bookIdFilter: extra.bookIdFilter,
+      bookTitleFilter: extra.bookTitleFilter,
+      onSelectBibleResult: extra.onSelectBibleResult,
+      onSelectLibraryResult: extra.onSelectLibraryResult,
+      onSelectPrayerResult: extra.onSelectPrayerResult,
+    );
+  }
+
+  final q = state.uri.queryParameters['q'];
+  final corpus = SearchCorpus.fromDbValue(
+    state.uri.queryParameters['corpus']?.toLowerCase(),
+  );
+  final bookId = state.uri.queryParameters['bookId'];
+  final bookTitle =
+      state.uri.queryParameters['bookTitle'] ??
+      (bookId != null ? LibraryDatabase.findBookById(bookId)?.title : null);
+
+  return SearchScreen(
+    initialQuery: q,
+    initialCorpus: corpus,
+    bookIdFilter: bookId,
+    bookTitleFilter: bookTitle,
   );
 }
