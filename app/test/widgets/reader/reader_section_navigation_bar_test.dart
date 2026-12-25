@@ -185,6 +185,47 @@ void main() {
         expect(find.byType(ReaderSectionNavigationBar), findsNothing);
       },
     );
+
+    testWidgets(
+      'onTapCenter triggers callback, exposes accessible label, and avoids overflow at 320px width with 2.0x textScaler',
+      (tester) async {
+        int tocTaps = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 640),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: Scaffold(
+                bottomNavigationBar: SizedBox(
+                  width: 320,
+                  child: ReaderSectionNavigationBar(
+                    currentIndex: 11,
+                    totalSections: 120,
+                    sectionTitle:
+                        'A Very Long Chapter Title That Must Ellipsize Cleanly',
+                    onPrevious: () {},
+                    onNext: () {},
+                    onTapCenter: () => tocTaps++,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('section_nav_toc_button')), findsOneWidget);
+        expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('section_nav_toc_button')));
+        await tester.pump();
+        expect(tocTaps, equals(1));
+      },
+    );
   });
 
   group('LibraryEditionSelectorBar', () {

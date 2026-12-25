@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/catalog/library_annotation_resolver.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/widgets/library/library_comments_view.dart';
 import 'package:twelve_stars/widgets/library/library_favorites_view.dart';
@@ -8,6 +9,8 @@ import 'package:twelve_stars/widgets/library/library_favorites_view.dart';
 class LibrarySavedSheet extends StatefulWidget {
   final ScrollController? scrollController;
   final List<LibraryBookItem>? catalog;
+  final String? filterBookId;
+  final String? title;
   final List<LibraryBookmark> favorites;
   final bool loadingFavorites;
   final List<UserComment> comments;
@@ -30,6 +33,8 @@ class LibrarySavedSheet extends StatefulWidget {
     super.key,
     this.scrollController,
     this.catalog,
+    this.filterBookId,
+    this.title,
     required this.favorites,
     required this.loadingFavorites,
     required this.comments,
@@ -52,13 +57,42 @@ class _LibrarySavedSheetState extends State<LibrarySavedSheet>
   late bool _loadingFavorites;
   late bool _loadingComments;
 
+  List<LibraryBookItem> get _effectiveCatalog =>
+      widget.catalog ?? LibraryHelper.getCatalog();
+
+  String? get _canonicalFilterBookId {
+    final raw = widget.filterBookId;
+    if (raw == null || raw.isEmpty) return null;
+    return canonicalLibraryBookId(raw, _effectiveCatalog);
+  }
+
+  List<LibraryBookmark> _applyBookFilterToFavorites(
+    List<LibraryBookmark> items,
+  ) {
+    final filterId = _canonicalFilterBookId;
+    if (filterId == null) return List.from(items);
+    final catalog = _effectiveCatalog;
+    return items
+        .where((f) => canonicalLibraryBookId(f.documentId, catalog) == filterId)
+        .toList();
+  }
+
+  List<UserComment> _applyBookFilterToComments(List<UserComment> items) {
+    final filterId = _canonicalFilterBookId;
+    if (filterId == null) return List.from(items);
+    final catalog = _effectiveCatalog;
+    return items
+        .where((c) => canonicalLibraryBookId(c.documentId, catalog) == filterId)
+        .toList();
+  }
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this)
       ..addListener(_handleTabChanged);
-    _favorites = List.from(widget.favorites);
-    _comments = List.from(widget.comments);
+    _favorites = _applyBookFilterToFavorites(widget.favorites);
+    _comments = _applyBookFilterToComments(widget.comments);
     _loadingFavorites = widget.loadingFavorites;
     _loadingComments = widget.loadingComments;
   }
@@ -81,11 +115,16 @@ class _LibrarySavedSheetState extends State<LibrarySavedSheet>
   @override
   void didUpdateWidget(LibrarySavedSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!listEquals(oldWidget.favorites, widget.favorites)) {
-      _favorites = List.from(widget.favorites);
+    final catalogChanged = !listEquals(oldWidget.catalog, widget.catalog);
+    if (!listEquals(oldWidget.favorites, widget.favorites) ||
+        oldWidget.filterBookId != widget.filterBookId ||
+        catalogChanged) {
+      _favorites = _applyBookFilterToFavorites(widget.favorites);
     }
-    if (!listEquals(oldWidget.comments, widget.comments)) {
-      _comments = List.from(widget.comments);
+    if (!listEquals(oldWidget.comments, widget.comments) ||
+        oldWidget.filterBookId != widget.filterBookId ||
+        catalogChanged) {
+      _comments = _applyBookFilterToComments(widget.comments);
     }
     if (oldWidget.loadingFavorites != widget.loadingFavorites) {
       _loadingFavorites = widget.loadingFavorites;
@@ -101,7 +140,7 @@ class _LibrarySavedSheetState extends State<LibrarySavedSheet>
       final favs = await BibleDatabaseHelper.db.getLibraryBookmarks();
       if (mounted) {
         setState(() {
-          _favorites = favs;
+          _favorites = _applyBookFilterToFavorites(favs);
           _loadingFavorites = false;
         });
       }
@@ -118,7 +157,7 @@ class _LibrarySavedSheetState extends State<LibrarySavedSheet>
           .getLibraryComments();
       if (mounted) {
         setState(() {
-          _comments = nonBibleComments;
+          _comments = _applyBookFilterToComments(nonBibleComments);
           _loadingComments = false;
         });
       }
@@ -155,13 +194,16 @@ class _LibrarySavedSheetState extends State<LibrarySavedSheet>
                 size: 22,
               ),
               const SizedBox(width: 10),
-              Text(
-                'Saved in Library',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  widget.title ?? 'Saved in Library',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Spacer(),
               IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.pop(context),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_citation_parser.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
+import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
 import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
 import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
@@ -26,6 +27,7 @@ class LibrarySectionView extends StatelessWidget {
   final ValueChanged<int>? onItemTap;
   final Map<String, List<UserComment>>? commentsMap;
   final Set<String>? bookmarkedNodeIds;
+  final Map<String, List<ReaderBookmark>>? bookmarksMap;
   final void Function(
     String nodeId,
     String citation,
@@ -33,6 +35,12 @@ class LibrarySectionView extends StatelessWidget {
     List<UserComment> comments,
   )?
   onTapComments;
+  final void Function(
+    String nodeId,
+    String citation,
+    List<ReaderBookmark> bookmarks,
+  )?
+  onTapFavorite;
 
   const LibrarySectionView({
     super.key,
@@ -54,7 +62,9 @@ class LibrarySectionView extends StatelessWidget {
     this.onItemTap,
     this.commentsMap,
     this.bookmarkedNodeIds,
+    this.bookmarksMap,
     this.onTapComments,
+    this.onTapFavorite,
   });
 
   bool _isRowSelected(int displayIndex) {
@@ -140,6 +150,27 @@ class LibrarySectionView extends StatelessWidget {
     return resolved;
   }
 
+  Map<int, List<ReaderBookmark>> _indexBookmarksByDisplayIndex(
+    SegmentedBookSection segmented,
+  ) {
+    final map = bookmarksMap;
+    if (map == null || map.isEmpty) return const {};
+    final resolved = <int, List<ReaderBookmark>>{};
+    final seenIds = <int, Set<String>>{};
+    for (final entry in map.entries) {
+      final displayIdx = _resolveDisplayIndexForNodeId(segmented, entry.key);
+      if (displayIdx == null) continue;
+      final bucket = resolved.putIfAbsent(displayIdx, () => []);
+      final seen = seenIds.putIfAbsent(displayIdx, () => {});
+      for (final bookmark in entry.value) {
+        if (seen.add(bookmark.id)) {
+          bucket.add(bookmark);
+        }
+      }
+    }
+    return resolved;
+  }
+
   Set<int> _indexBookmarkedDisplayIndices(SegmentedBookSection segmented) {
     final ids = bookmarkedNodeIds;
     if (ids == null || ids.isEmpty) return const {};
@@ -190,10 +221,16 @@ class LibrarySectionView extends StatelessWidget {
     required String citation,
     required String textPreview,
     required List<UserComment> comments,
+    required List<ReaderBookmark> bookmarks,
     required bool isBookmarked,
   }) {
     final chips = <Widget>[
-      if (isBookmarked) const ReaderAnnotationChip.favorite(),
+      if (isBookmarked)
+        ReaderAnnotationChip.favorite(
+          onTap: (onTapFavorite != null && bookmarks.isNotEmpty)
+              ? () => onTapFavorite!(nodeId, citation, bookmarks)
+              : null,
+        ),
       if (comments.isNotEmpty)
         ReaderAnnotationChip.comments(
           count: comments.length,
@@ -233,6 +270,7 @@ class LibrarySectionView extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     final segmented = LibraryPassageSegmenter.segmentSection(section);
     final commentsByDisplayIndex = _indexCommentsByDisplayIndex(segmented);
+    final bookmarksByDisplayIndex = _indexBookmarksByDisplayIndex(segmented);
     final bookmarkedDisplayIndices = _indexBookmarkedDisplayIndices(segmented);
     final numberFontSize = (fontSize * 0.85).clamp(10.0, 20.0);
     final numberColumnWidth = segmented.passageCount > 0
@@ -257,10 +295,11 @@ class LibrarySectionView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Section Title
+                // Section Title (matching BibleChapterView CinzelDecorative typography)
                 Text(
                   section.title,
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontFamily: 'CinzelDecorative',
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.primary,
                   ),
@@ -297,7 +336,10 @@ class LibrarySectionView extends StatelessWidget {
                     segmented,
                     segmented.rows[i],
                     comments: commentsByDisplayIndex[i] ?? const [],
-                    isBookmarked: bookmarkedDisplayIndices.contains(i),
+                    bookmarks: bookmarksByDisplayIndex[i] ?? const [],
+                    isBookmarked:
+                        (bookmarksByDisplayIndex[i]?.isNotEmpty ?? false) ||
+                        bookmarkedDisplayIndices.contains(i),
                     numberFontSize: numberFontSize,
                     numberColumnWidth: numberColumnWidth,
                     numberTopOffset: numberTopOffset,
@@ -329,6 +371,7 @@ class LibrarySectionView extends StatelessWidget {
     SegmentedBookSection segmented,
     LibraryDisplayRow row, {
     required List<UserComment> comments,
+    required List<ReaderBookmark> bookmarks,
     required bool isBookmarked,
     required double numberFontSize,
     required double numberColumnWidth,
@@ -407,6 +450,7 @@ class LibrarySectionView extends StatelessWidget {
                 citation: citation,
                 textPreview: textPreview,
                 comments: comments,
+                bookmarks: bookmarks,
                 isBookmarked: isBookmarked,
               ),
             ],
@@ -483,6 +527,7 @@ class LibrarySectionView extends StatelessWidget {
                   citation: citation,
                   textPreview: textPreview,
                   comments: comments,
+                  bookmarks: bookmarks,
                   isBookmarked: isBookmarked,
                 ),
               ],
@@ -642,6 +687,7 @@ class LibrarySectionView extends StatelessWidget {
               citation: citation,
               textPreview: textPreview,
               comments: comments,
+              bookmarks: bookmarks,
               isBookmarked: isBookmarked,
             ),
           ],

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
+import 'package:twelve_stars/logic/reader/annotations_repository.dart';
 import 'package:twelve_stars/logic/reader/library_reader_adapter.dart';
 import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/widgets/library_section_view.dart';
@@ -404,6 +406,249 @@ Future<void> showLibraryReaderCommentsModal({
   );
 }
 
+/// Shows the saved favorites modal for an annotated library passage, allowing
+/// the user to inspect or remove saved bookmarks (matching `showVerseFavoritesModal`).
+Future<void> showLibraryReaderFavoritesModal({
+  required BuildContext context,
+  required String title,
+  required List<ReaderBookmark> bookmarks,
+  required FutureOr<void> Function() onFavoritesChanged,
+}) async {
+  final localBookmarks = List<ReaderBookmark>.from(bookmarks);
+  final deletingIds = <String>{};
+  bool hasPopped = false;
+
+  await showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (modalContext, setModalState) {
+          final theme = Theme.of(modalContext);
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(modalContext).size.height * 0.75,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.star_rounded,
+                          color: theme.colorScheme.primary,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            if (!hasPopped &&
+                                modalContext.mounted &&
+                                (ModalRoute.of(modalContext)?.isCurrent ??
+                                    false)) {
+                              hasPopped = true;
+                              Navigator.of(modalContext).pop();
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    Flexible(
+                      child: localBookmarks.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24),
+                              child: Text(
+                                'No saved favorites for this passage.',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: localBookmarks.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (itemCtx, index) {
+                                final bookmark = localBookmarks[index];
+                                final isDeleting = deletingIds.contains(
+                                  bookmark.id,
+                                );
+                                final lines = bookmark.textPreview.split('\n');
+                                final hasMultiLine = lines.length > 1;
+                                final firstLine = lines.first.trim();
+                                final headerLine =
+                                    (hasMultiLine && firstLine.isNotEmpty)
+                                    ? firstLine
+                                    : title;
+                                final bodyPreview = hasMultiLine
+                                    ? lines.sublist(1).join('\n').trim()
+                                    : bookmark.textPreview.trim();
+
+                                return Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: theme
+                                        .colorScheme
+                                        .surfaceContainerHighest
+                                        .withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: theme.colorScheme.outlineVariant
+                                          .withValues(alpha: 0.6),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              headerLine,
+                                              style: theme.textTheme.labelLarge
+                                                  ?.copyWith(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .primary,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
+                                            if (bodyPreview.isNotEmpty) ...[
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                bodyPreview,
+                                                style: theme
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(height: 1.45),
+                                                maxLines: 6,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: Icon(
+                                          Icons.delete_outline,
+                                          color: theme.colorScheme.error,
+                                          size: 20,
+                                        ),
+                                        tooltip: 'Remove Favorite',
+                                        onPressed: isDeleting
+                                            ? null
+                                            : () async {
+                                                if (deletingIds.contains(
+                                                  bookmark.id,
+                                                )) {
+                                                  return;
+                                                }
+                                                final confirmed =
+                                                    await showDeleteConfirmationDialog(
+                                                      context: modalContext,
+                                                      title: 'Remove Favorite',
+                                                      content:
+                                                          'Are you sure you want to remove this saved favorite?',
+                                                      confirmLabel: 'Remove',
+                                                    );
+                                                if (!confirmed) return;
+                                                final parsedId = int.tryParse(
+                                                  bookmark.id,
+                                                );
+                                                if (parsedId == null) return;
+
+                                                deletingIds.add(bookmark.id);
+                                                if (modalContext.mounted) {
+                                                  setModalState(() {});
+                                                }
+                                                try {
+                                                  await AnnotationsRepository.deleteLibraryBookmark(
+                                                    parsedId,
+                                                  );
+                                                  localBookmarks.removeWhere(
+                                                    (b) => b.id == bookmark.id,
+                                                  );
+                                                  await onFavoritesChanged();
+                                                } catch (_) {
+                                                  // Preserve item in modal on DB failure.
+                                                } finally {
+                                                  deletingIds.remove(
+                                                    bookmark.id,
+                                                  );
+                                                }
+
+                                                if (!modalContext.mounted) {
+                                                  return;
+                                                }
+                                                if (localBookmarks.isEmpty) {
+                                                  if (!hasPopped &&
+                                                      (ModalRoute.of(
+                                                            modalContext,
+                                                          )?.isCurrent ??
+                                                          false)) {
+                                                    hasPopped = true;
+                                                    Navigator.of(
+                                                      modalContext,
+                                                    ).pop();
+                                                  }
+                                                } else {
+                                                  setModalState(() {});
+                                                }
+                                              },
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
 /// Builds the [AppBar] for `LibraryReaderScreen`, supporting both normal
 /// navigation actions and inline search mode.
 PreferredSizeWidget buildLibraryReaderAppBar({
@@ -553,8 +798,8 @@ Widget buildLibraryReaderSelectionActionBar({
   );
 }
 
-/// Builds the main paged section reader view with comment, cross-reference,
-/// scripture modal, and bookmark ribbon wiring.
+/// Builds the main paged section reader view with comment, favorite,
+/// cross-reference, scripture modal, notes FAB, and bookmark ribbon wiring.
 Widget buildLibraryReaderSectionContentView({
   required BuildContext context,
   required ParsedBookData book,
@@ -567,6 +812,7 @@ Widget buildLibraryReaderSectionContentView({
   required Map<int, Map<int, GlobalKey>> sectionItemKeys,
   required Map<String, List<UserComment>> sectionCommentsMap,
   Set<String> sectionBookmarkedNodeIds = const {},
+  Map<String, List<ReaderBookmark>>? sectionBookmarksMap,
   List<LibraryRibbon>? ribbons,
   void Function(int ribbonIndex, LibraryRibbon? ribbon)? onRibbonTap,
   void Function(int ribbonIndex)? onRibbonLongPress,
@@ -576,6 +822,8 @@ Widget buildLibraryReaderSectionContentView({
   required ValueChanged<int> onItemLongPress,
   required ValueChanged<int> onItemTap,
   required VoidCallback onCommentsChanged,
+  FutureOr<void> Function()? onFavoritesChanged,
+  VoidCallback? onOpenNotes,
   required void Function(BaltimoreVolume vol, int secIdx, [int? targetQNum])
   onSwitchVolume,
   Widget? selectionActionBar,
@@ -623,6 +871,7 @@ Widget buildLibraryReaderSectionContentView({
             onItemTap: isCurrent ? onItemTap : null,
             commentsMap: isCurrent ? sectionCommentsMap : null,
             bookmarkedNodeIds: isCurrent ? sectionBookmarkedNodeIds : null,
+            bookmarksMap: isCurrent ? sectionBookmarksMap : null,
             onTapComments: (nodeId, citation, textPreview, itemComments) =>
                 showLibraryReaderCommentsModal(
                   context: context,
@@ -634,6 +883,15 @@ Widget buildLibraryReaderSectionContentView({
                   comments: itemComments,
                   onCommentsChanged: onCommentsChanged,
                 ),
+            onTapFavorite: onFavoritesChanged != null
+                ? (nodeId, citation, itemBookmarks) =>
+                      showLibraryReaderFavoritesModal(
+                        context: context,
+                        title: citation,
+                        bookmarks: itemBookmarks,
+                        onFavoritesChanged: onFavoritesChanged,
+                      )
+                : null,
             onShowCrossRefModal: (qNum) => showLibraryReaderCrossRefModal(
               context: context,
               questionNumber: qNum,
@@ -655,6 +913,18 @@ Widget buildLibraryReaderSectionContentView({
             volumes: bookItem.volumes,
             onRibbonTap: onRibbonTap,
             onRibbonLongPress: onRibbonLongPress,
+          ),
+        ),
+      if (onOpenNotes != null && selectionActionBar == null)
+        PositionedDirectional(
+          end: 16,
+          bottom: 16,
+          child: FloatingActionButton.extended(
+            key: const Key('library_notes_fab'),
+            heroTag: 'library_notes_fab',
+            onPressed: onOpenNotes,
+            icon: const Icon(Icons.edit_note_rounded),
+            label: const Text('Notes'),
           ),
         ),
       if (selectionActionBar != null)

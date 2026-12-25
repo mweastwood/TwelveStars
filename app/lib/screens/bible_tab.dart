@@ -654,31 +654,69 @@ class BibleTabState extends State<BibleTab>
     }
   }
 
-  Future<void> _onRibbonLongPress(int index) async {
-    final currentRef = _allChapters[_currentPageIndex];
-    if (_settings?.hapticsEnabled ?? true) {
-      HapticFeedback.mediumImpact();
-    }
-    final newBookmark = BibleRibbonBookmark(
-      ribbonIndex: index,
-      bookNumber: currentRef.book.bookNumber,
-      chapter: currentRef.chapter,
-    );
+  bool _isMutatingRibbon = false;
 
-    await UserSettingsController.instance.mutate((s) {
-      final updatedRibbons = List<BibleRibbonBookmark>.from(
-        s.bibleRibbons ?? [],
-      );
-      updatedRibbons.removeWhere((b) => b.ribbonIndex == index);
-      updatedRibbons.removeWhere(
-        (b) =>
-            b.bookNumber == currentRef.book.bookNumber &&
-            b.chapter == currentRef.chapter,
-      );
-      updatedRibbons.add(newBookmark);
-      updatedRibbons.sort((a, b) => a.ribbonIndex.compareTo(b.ribbonIndex));
-      s.bibleRibbons = updatedRibbons;
-    });
+  Future<void> _onRibbonLongPress(int index) async {
+    if (_isMutatingRibbon ||
+        _currentPageIndex < 0 ||
+        _currentPageIndex >= _allChapters.length) {
+      return;
+    }
+    _isMutatingRibbon = true;
+    try {
+      final currentRef = _allChapters[_currentPageIndex];
+      if (_settings?.hapticsEnabled ?? true) {
+        HapticFeedback.mediumImpact();
+      }
+
+      bool wasRemoved = false;
+      await UserSettingsController.instance.mutate((s) {
+        final updatedRibbons = List<BibleRibbonBookmark>.from(
+          s.bibleRibbons ?? [],
+        );
+        final alreadyOnCurrent = updatedRibbons.any(
+          (b) =>
+              b.ribbonIndex == index &&
+              b.bookNumber == currentRef.book.bookNumber &&
+              b.chapter == currentRef.chapter,
+        );
+        if (alreadyOnCurrent) {
+          updatedRibbons.removeWhere((b) => b.ribbonIndex == index);
+          wasRemoved = true;
+        } else {
+          final newBookmark = BibleRibbonBookmark(
+            ribbonIndex: index,
+            bookNumber: currentRef.book.bookNumber,
+            chapter: currentRef.chapter,
+          );
+          updatedRibbons.removeWhere((b) => b.ribbonIndex == index);
+          updatedRibbons.removeWhere(
+            (b) =>
+                b.bookNumber == currentRef.book.bookNumber &&
+                b.chapter == currentRef.chapter,
+          );
+          updatedRibbons.add(newBookmark);
+        }
+        updatedRibbons.sort((a, b) => a.ribbonIndex.compareTo(b.ribbonIndex));
+        s.bibleRibbons = updatedRibbons;
+      });
+
+      if (wasRemoved && mounted) {
+        final name =
+            (index >= 0 && index < BibleRibbonsWidget.ribbonNames.length)
+            ? BibleRibbonsWidget.ribbonNames[index]
+            : 'Ribbon ${index + 1}';
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Removed $name'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } finally {
+      _isMutatingRibbon = false;
+    }
   }
 
   @override

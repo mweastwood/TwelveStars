@@ -176,16 +176,16 @@ class LibraryReaderAdapter implements ReaderAdapter {
   }
 
   /// Groups [bookmarks] belonging to [sectionIndex] (or matching [sectionId]
-  /// when provided) into a set of matching `nodeId`s, filtering out bookmarks
-  /// from other volumes when [isSeries] is true.
-  static Set<String> groupBookmarkedNodeIdsForSection(
+  /// when provided) by their `nodeId`, filtering out bookmarks from other
+  /// volumes when [isSeries] is true.
+  static Map<String, List<ReaderBookmark>> groupBookmarksForSection(
     List<ReaderBookmark> bookmarks,
     int sectionIndex, {
     String? sectionId,
     String? currentVolumeKey,
     bool isSeries = false,
   }) {
-    final ids = <String>{};
+    final sectionBookmarksMap = <String, List<ReaderBookmark>>{};
     for (final b in bookmarks) {
       final parsedSecId = ReaderNodeId.parseLibrarySectionId(b.nodeId);
       final matchesSection =
@@ -200,10 +200,29 @@ class LibraryReaderAdapter implements ReaderAdapter {
             bmVolKey != currentVolumeKey) {
           continue;
         }
-        ids.add(b.nodeId);
+        sectionBookmarksMap.putIfAbsent(b.nodeId, () => []).add(b);
       }
     }
-    return ids;
+    return sectionBookmarksMap;
+  }
+
+  /// Groups [bookmarks] belonging to [sectionIndex] (or matching [sectionId]
+  /// when provided) into a set of matching `nodeId`s, filtering out bookmarks
+  /// from other volumes when [isSeries] is true.
+  static Set<String> groupBookmarkedNodeIdsForSection(
+    List<ReaderBookmark> bookmarks,
+    int sectionIndex, {
+    String? sectionId,
+    String? currentVolumeKey,
+    bool isSeries = false,
+  }) {
+    return groupBookmarksForSection(
+      bookmarks,
+      sectionIndex,
+      sectionId: sectionId,
+      currentVolumeKey: currentVolumeKey,
+      isSeries: isSeries,
+    ).keys.toSet();
   }
 
   /// Loads the parsed book data for [assetPath].

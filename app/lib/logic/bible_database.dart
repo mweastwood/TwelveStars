@@ -90,6 +90,7 @@ class UserSettingsTable extends Table {
   TextColumn get bibleRibbons => text()
       .map(NullAwareTypeConverter.wrap(const BibleRibbonsConverter()))
       .nullable()();
+  RealColumn get fontSize => real().withDefault(const Constant(16.0))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -104,7 +105,7 @@ class BibleDatabase extends _$BibleDatabase {
     : super(executor ?? openConnection());
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -125,6 +126,7 @@ class BibleDatabase extends _$BibleDatabase {
         final cols = await customSelect(
           "PRAGMA table_info('${table.actualTableName}')",
         ).get();
+        if (cols.isEmpty) return;
         final colNames = cols.map((r) => r.data['name'] as String).toSet();
         if (!colNames.contains(column.$name)) {
           await m.addColumn(table, column);
@@ -306,6 +308,12 @@ class BibleDatabase extends _$BibleDatabase {
       }
       if (from < 20) {
         await createTableIfNotExists(libraryRibbons);
+      }
+      if (from < 21) {
+        await addColumnIfNotExists(
+          userSettingsTable,
+          userSettingsTable.fontSize,
+        );
       }
     },
     beforeOpen: (details) async {
@@ -797,6 +805,7 @@ class BibleDatabase extends _$BibleDatabase {
         nightPrayerReminderHour: Value(settings.nightPrayerReminderHour),
         nightPrayerReminderMinute: Value(settings.nightPrayerReminderMinute),
         bibleRibbons: Value(settings.bibleRibbons),
+        fontSize: Value(settings.fontSize),
       ),
     );
   }

@@ -231,7 +231,7 @@ class RosaryRouteExtra {
     this.compareLanguage,
     this.initialDate,
     this.hapticsEnabled,
-    this.fontSize = 16.0,
+    this.fontSize = kDefaultReaderFontSize,
   });
 }
 
@@ -409,6 +409,7 @@ GoRouter createAppRouter({
           return RosaryScreen(
             primaryLanguage: settings.primaryLanguage,
             compareLanguage: settings.compareLanguage,
+            fontSize: sanitizeReaderFontSize(settings.fontSize),
           );
         },
       ),

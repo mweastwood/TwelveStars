@@ -3957,6 +3957,18 @@ class $UserSettingsTableTable extends UserSettingsTable
       ).withConverter<List<BibleRibbonBookmark>?>(
         $UserSettingsTableTable.$converterbibleRibbons,
       );
+  static const VerificationMeta _fontSizeMeta = const VerificationMeta(
+    'fontSize',
+  );
+  @override
+  late final GeneratedColumn<double> fontSize = GeneratedColumn<double>(
+    'font_size',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(16.0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3989,6 +4001,7 @@ class $UserSettingsTableTable extends UserSettingsTable
     nightPrayerReminderHour,
     nightPrayerReminderMinute,
     bibleRibbons,
+    fontSize,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4247,6 +4260,12 @@ class $UserSettingsTableTable extends UserSettingsTable
         ),
       );
     }
+    if (data.containsKey('font_size')) {
+      context.handle(
+        _fontSizeMeta,
+        fontSize.isAcceptableOrUnknown(data['font_size']!, _fontSizeMeta),
+      );
+    }
     return context;
   }
 
@@ -4384,6 +4403,10 @@ class $UserSettingsTableTable extends UserSettingsTable
           data['${effectivePrefix}bible_ribbons'],
         ),
       ),
+      fontSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}font_size'],
+      )!,
     );
   }
 
@@ -4435,6 +4458,7 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
   final Value<int> nightPrayerReminderHour;
   final Value<int> nightPrayerReminderMinute;
   final Value<List<BibleRibbonBookmark>?> bibleRibbons;
+  final Value<double> fontSize;
   const UserSettingsTableCompanion({
     this.id = const Value.absent(),
     this.primaryLanguageCode = const Value.absent(),
@@ -4466,6 +4490,7 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
     this.nightPrayerReminderHour = const Value.absent(),
     this.nightPrayerReminderMinute = const Value.absent(),
     this.bibleRibbons = const Value.absent(),
+    this.fontSize = const Value.absent(),
   });
   UserSettingsTableCompanion.insert({
     this.id = const Value.absent(),
@@ -4498,6 +4523,7 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
     this.nightPrayerReminderHour = const Value.absent(),
     this.nightPrayerReminderMinute = const Value.absent(),
     this.bibleRibbons = const Value.absent(),
+    this.fontSize = const Value.absent(),
   }) : primaryLanguageCode = Value(primaryLanguageCode),
        compareLanguageCode = Value(compareLanguageCode),
        primaryBibleTranslation = Value(primaryBibleTranslation),
@@ -4533,6 +4559,7 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
     Expression<int>? nightPrayerReminderHour,
     Expression<int>? nightPrayerReminderMinute,
     Expression<String>? bibleRibbons,
+    Expression<double>? fontSize,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4589,6 +4616,7 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
       if (nightPrayerReminderMinute != null)
         'night_prayer_reminder_minute': nightPrayerReminderMinute,
       if (bibleRibbons != null) 'bible_ribbons': bibleRibbons,
+      if (fontSize != null) 'font_size': fontSize,
     });
   }
 
@@ -4623,6 +4651,7 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
     Value<int>? nightPrayerReminderHour,
     Value<int>? nightPrayerReminderMinute,
     Value<List<BibleRibbonBookmark>?>? bibleRibbons,
+    Value<double>? fontSize,
   }) {
     return UserSettingsTableCompanion(
       id: id ?? this.id,
@@ -4670,6 +4699,7 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
       nightPrayerReminderMinute:
           nightPrayerReminderMinute ?? this.nightPrayerReminderMinute,
       bibleRibbons: bibleRibbons ?? this.bibleRibbons,
+      fontSize: fontSize ?? this.fontSize,
     );
   }
 
@@ -4814,6 +4844,9 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
         ),
       );
     }
+    if (fontSize.present) {
+      map['font_size'] = Variable<double>(fontSize.value);
+    }
     return map;
   }
 
@@ -4853,7 +4886,8 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
           ..write('nightPrayerReminderEnabled: $nightPrayerReminderEnabled, ')
           ..write('nightPrayerReminderHour: $nightPrayerReminderHour, ')
           ..write('nightPrayerReminderMinute: $nightPrayerReminderMinute, ')
-          ..write('bibleRibbons: $bibleRibbons')
+          ..write('bibleRibbons: $bibleRibbons, ')
+          ..write('fontSize: $fontSize')
           ..write(')'))
         .toString();
   }
@@ -6922,6 +6956,7 @@ typedef $$UserSettingsTableTableCreateCompanionBuilder =
       Value<int> nightPrayerReminderHour,
       Value<int> nightPrayerReminderMinute,
       Value<List<BibleRibbonBookmark>?> bibleRibbons,
+      Value<double> fontSize,
     });
 typedef $$UserSettingsTableTableUpdateCompanionBuilder =
     UserSettingsTableCompanion Function({
@@ -6955,6 +6990,7 @@ typedef $$UserSettingsTableTableUpdateCompanionBuilder =
       Value<int> nightPrayerReminderHour,
       Value<int> nightPrayerReminderMinute,
       Value<List<BibleRibbonBookmark>?> bibleRibbons,
+      Value<double> fontSize,
     });
 
 class $$UserSettingsTableTableFilterComposer
@@ -7126,6 +7162,11 @@ class $$UserSettingsTableTableFilterComposer
     column: $table.bibleRibbons,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
+
+  ColumnFilters<double> get fontSize => $composableBuilder(
+    column: $table.fontSize,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$UserSettingsTableTableOrderingComposer
@@ -7284,6 +7325,11 @@ class $$UserSettingsTableTableOrderingComposer
 
   ColumnOrderings<String> get bibleRibbons => $composableBuilder(
     column: $table.bibleRibbons,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fontSize => $composableBuilder(
+    column: $table.fontSize,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -7447,6 +7493,9 @@ class $$UserSettingsTableTableAnnotationComposer
     column: $table.bibleRibbons,
     builder: (column) => column,
   );
+
+  GeneratedColumn<double> get fontSize =>
+      $composableBuilder(column: $table.fontSize, builder: (column) => column);
 }
 
 class $$UserSettingsTableTableTableManager
@@ -7522,6 +7571,7 @@ class $$UserSettingsTableTableTableManager
                 Value<int> nightPrayerReminderMinute = const Value.absent(),
                 Value<List<BibleRibbonBookmark>?> bibleRibbons =
                     const Value.absent(),
+                Value<double> fontSize = const Value.absent(),
               }) => UserSettingsTableCompanion(
                 id: id,
                 primaryLanguageCode: primaryLanguageCode,
@@ -7553,6 +7603,7 @@ class $$UserSettingsTableTableTableManager
                 nightPrayerReminderHour: nightPrayerReminderHour,
                 nightPrayerReminderMinute: nightPrayerReminderMinute,
                 bibleRibbons: bibleRibbons,
+                fontSize: fontSize,
               ),
           createCompanionCallback:
               ({
@@ -7589,6 +7640,7 @@ class $$UserSettingsTableTableTableManager
                 Value<int> nightPrayerReminderMinute = const Value.absent(),
                 Value<List<BibleRibbonBookmark>?> bibleRibbons =
                     const Value.absent(),
+                Value<double> fontSize = const Value.absent(),
               }) => UserSettingsTableCompanion.insert(
                 id: id,
                 primaryLanguageCode: primaryLanguageCode,
@@ -7620,6 +7672,7 @@ class $$UserSettingsTableTableTableManager
                 nightPrayerReminderHour: nightPrayerReminderHour,
                 nightPrayerReminderMinute: nightPrayerReminderMinute,
                 bibleRibbons: bibleRibbons,
+                fontSize: fontSize,
               ),
           withReferenceMapper: (p0) => p0
               .map(
