@@ -22,40 +22,48 @@ void main() {
     await testDb.close();
   });
 
-  testWidgets('renders search bar and 4 consolidated bookshelves with spines', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      buildTestableWidget(
-        child: Scaffold(
-          body: LibraryCatalogView(
-            onOpenReader:
-                (
-                  book, {
-                  volumeKey,
-                  assetPath,
-                  sectionId,
-                  sectionIndex,
-                  questionNumber,
-                  itemIndex,
-                  subIndex,
-                }) {},
+  testWidgets(
+    'renders 4 consolidated bookshelves with spines, no search bar, and optional trailingAction',
+    (tester) async {
+      await tester.pumpWidget(
+        buildTestableWidget(
+          child: Scaffold(
+            body: LibraryCatalogView(
+              topicsContent: const Text('Mock Topics'),
+              trailingAction: const IconButton(
+                key: Key('custom_trailing_action'),
+                icon: Icon(Icons.bookmarks_outlined),
+                onPressed: null,
+              ),
+              onOpenReader:
+                  (
+                    book, {
+                    volumeKey,
+                    assetPath,
+                    sectionId,
+                    sectionIndex,
+                    questionNumber,
+                    itemIndex,
+                    subIndex,
+                  }) {},
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byType(TextField), findsOneWidget);
-    expect(find.text('Search books, saints & topics...'), findsOneWidget);
-    expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
-    expect(find.text('CATECHISMS'), findsOneWidget);
-    expect(find.text('CHURCH FATHERS'), findsOneWidget);
-    expect(find.text('DOCTORS OF THE CHURCH'), findsOneWidget);
-    // Reading Desk is hidden when empty
-    expect(find.byKey(const Key('library_reading_desk_shelf')), findsNothing);
-    expect(find.byType(LibraryBookSpine), findsWidgets);
-  });
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
+      expect(find.byKey(const Key('custom_trailing_action')), findsOneWidget);
+      expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
+      expect(find.text('CATECHISMS'), findsOneWidget);
+      expect(find.text('CHURCH FATHERS'), findsOneWidget);
+      expect(find.text('DOCTORS OF THE CHURCH'), findsOneWidget);
+      // Reading Desk is hidden when empty
+      expect(find.byKey(const Key('library_reading_desk_shelf')), findsNothing);
+      expect(find.byType(LibraryBookSpine), findsWidgets);
+    },
+  );
 
   testWidgets('switches cleanly between Bookshelves and Topics modes', (
     tester,

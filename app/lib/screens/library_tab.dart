@@ -448,8 +448,7 @@ class _LibraryTabState extends State<LibraryTab> {
       readingPositionsByBook: _readingPositionsByBook,
       ribbonsByBook: _ribbonsByBook,
       onToggleDesk: _toggleDeskBook,
-      searchHintText: 'Search books, saints & topics...',
-      searchTrailing: Badge(
+      trailingAction: Badge(
         isLabelVisible: (_favorites.length + _comments.length) > 0,
         label: Text('${_favorites.length + _comments.length}'),
         child: IconButton.filledTonal(

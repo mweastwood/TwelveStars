@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -15,31 +14,6 @@ import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/widgets/reader/reader_selection_action_bar.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 import '../test_helper.dart';
-
-/// Polls until search results are rendered on screen, or until [timeout] is exceeded.
-///
-/// Alternates between [tester.runAsync] to allow the background isolate worker
-/// (`compute`) to complete and post results back to the main isolate, and
-/// [tester.pump] to process setState and rebuild the widget tree.
-Future<void> _waitForSearchResults(
-  WidgetTester tester, {
-  Duration timeout = const Duration(seconds: 5),
-  Duration step = const Duration(milliseconds: 50),
-}) async {
-  final maxAttempts = timeout.inMicroseconds ~/ step.inMicroseconds;
-  for (var i = 0; i < maxAttempts; i++) {
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pump(step);
-    if (find.text('SEARCH RESULTS').evaluate().isNotEmpty &&
-        find.byType(CircularProgressIndicator).evaluate().isEmpty) {
-      return;
-    }
-  }
-  throw TimeoutException(
-    'Timed out waiting for search results to appear',
-    timeout,
-  );
-}
 
 Future<void> _openBookDetailSheet(WidgetTester tester, String bookId) async {
   final spineFinder = find.byKey(ValueKey('book_spine_$bookId'));
@@ -188,36 +162,6 @@ void main() {
         tester,
         'library_tab_volume_picker_modal_golden',
       );
-    });
-
-    testGoldens('LibraryTab renders global search results correctly', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        await LibraryHelper.loadBookData(
-          'assets/catechism/json/didache_lightfoot.json',
-        );
-        await LibraryHelper.loadBookData(
-          'assets/catechism/json/first_clement_lightfoot.json',
-        );
-      });
-
-      await tester.pumpWidgetBuilder(
-        const Scaffold(body: LibraryTab()),
-        wrapper: materialAppWrapper(),
-        surfaceSize: const Size(480, 800),
-      );
-      await tester.pumpAndSettle();
-
-      final searchField = find.byType(TextField).first;
-      await tester.runAsync(() async {
-        await tester.enterText(searchField, 'Baptism');
-      });
-      await _waitForSearchResults(tester);
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pumpAndSettle();
-
-      await screenMatchesGolden(tester, 'library_tab_search_results_golden');
     });
 
     testGoldens('LibraryTab renders thematic spark card correctly', (
@@ -1271,34 +1215,6 @@ void main() {
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('Baltimore Catechism'), findsWidgets);
-    });
-
-    testWidgets('global search groups results by book with match counts', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        await LibraryHelper.loadBookData(
-          'assets/catechism/json/didache_lightfoot.json',
-        );
-        await LibraryHelper.loadBookData(
-          'assets/catechism/json/first_clement_lightfoot.json',
-        );
-      });
-
-      await tester.pumpWidget(
-        buildTestableWidget(child: const Scaffold(body: LibraryTab())),
-      );
-      await tester.pumpAndSettle();
-
-      final searchField = find.byType(TextField).first;
-      await tester.runAsync(() async {
-        await tester.enterText(searchField, 'Baptism');
-      });
-      await _waitForSearchResults(tester);
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text('SEARCH RESULTS'), findsOneWidget);
-      expect(find.textContaining('match'), findsWidgets);
     });
 
     testWidgets('favorites tab filters bookmarks by book', (tester) async {

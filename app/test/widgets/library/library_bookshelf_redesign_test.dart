@@ -443,8 +443,35 @@ void main() {
     );
 
     testWidgets(
-      'Searching while in Topics mode and tapping Clear search restores Topics mode without stale results',
+      'LibraryTab omits search bar and renders Bookshelves | Topics + Saved button cleanly at 320px with 2.0x text scale',
       (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 640),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: const Scaffold(body: LibraryTab()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TextField), findsNothing);
+        expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
+        expect(find.byKey(const Key('library_saved_button')), findsOneWidget);
+
+        // Verify Topics toggle works cleanly at standard mobile width too
+        tester.view.physicalSize = const Size(412, 844);
         await tester.pumpWidget(
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
@@ -452,16 +479,9 @@ void main() {
 
         await tester.tap(find.text('Topics'));
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TextField), findsNothing);
         expect(find.text('EXPLORE BY THEME'), findsOneWidget);
-
-        await tester.enterText(find.byType(TextField), 'Eucharist');
-        await tester.pump();
-        await tester.tap(find.byTooltip('Clear search'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('EXPLORE BY THEME'), findsOneWidget);
-        expect(find.text('SEARCH RESULTS'), findsNothing);
-        expect(find.byType(CircularProgressIndicator), findsNothing);
       },
     );
   });
