@@ -3192,6 +3192,225 @@ class LibraryRibbonsCompanion extends UpdateCompanion<LibraryRibbon> {
   }
 }
 
+class LibraryDeskBooks extends Table
+    with TableInfo<LibraryDeskBooks, LibraryDeskBook> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  LibraryDeskBooks(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  late final GeneratedColumn<String> bookId = GeneratedColumn<String>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  late final GeneratedColumn<DateTime> addedAt = GeneratedColumn<DateTime>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [bookId, addedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'library_desk_books';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LibraryDeskBook> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {bookId};
+  @override
+  LibraryDeskBook map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LibraryDeskBook(
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_id'],
+      )!,
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added_at'],
+      )!,
+    );
+  }
+
+  @override
+  LibraryDeskBooks createAlias(String alias) {
+    return LibraryDeskBooks(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class LibraryDeskBook extends DataClass implements Insertable<LibraryDeskBook> {
+  final String bookId;
+  final DateTime addedAt;
+  const LibraryDeskBook({required this.bookId, required this.addedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['book_id'] = Variable<String>(bookId);
+    map['added_at'] = Variable<DateTime>(addedAt);
+    return map;
+  }
+
+  LibraryDeskBooksCompanion toCompanion(bool nullToAbsent) {
+    return LibraryDeskBooksCompanion(
+      bookId: Value(bookId),
+      addedAt: Value(addedAt),
+    );
+  }
+
+  factory LibraryDeskBook.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LibraryDeskBook(
+      bookId: serializer.fromJson<String>(json['book_id']),
+      addedAt: serializer.fromJson<DateTime>(json['added_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'book_id': serializer.toJson<String>(bookId),
+      'added_at': serializer.toJson<DateTime>(addedAt),
+    };
+  }
+
+  LibraryDeskBook copyWith({String? bookId, DateTime? addedAt}) =>
+      LibraryDeskBook(
+        bookId: bookId ?? this.bookId,
+        addedAt: addedAt ?? this.addedAt,
+      );
+  LibraryDeskBook copyWithCompanion(LibraryDeskBooksCompanion data) {
+    return LibraryDeskBook(
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryDeskBook(')
+          ..write('bookId: $bookId, ')
+          ..write('addedAt: $addedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(bookId, addedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LibraryDeskBook &&
+          other.bookId == this.bookId &&
+          other.addedAt == this.addedAt);
+}
+
+class LibraryDeskBooksCompanion extends UpdateCompanion<LibraryDeskBook> {
+  final Value<String> bookId;
+  final Value<DateTime> addedAt;
+  final Value<int> rowid;
+  const LibraryDeskBooksCompanion({
+    this.bookId = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LibraryDeskBooksCompanion.insert({
+    required String bookId,
+    required DateTime addedAt,
+    this.rowid = const Value.absent(),
+  }) : bookId = Value(bookId),
+       addedAt = Value(addedAt);
+  static Insertable<LibraryDeskBook> custom({
+    Expression<String>? bookId,
+    Expression<DateTime>? addedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (bookId != null) 'book_id': bookId,
+      if (addedAt != null) 'added_at': addedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LibraryDeskBooksCompanion copyWith({
+    Value<String>? bookId,
+    Value<DateTime>? addedAt,
+    Value<int>? rowid,
+  }) {
+    return LibraryDeskBooksCompanion(
+      bookId: bookId ?? this.bookId,
+      addedAt: addedAt ?? this.addedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (bookId.present) {
+      map['book_id'] = Variable<String>(bookId.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<DateTime>(addedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryDeskBooksCompanion(')
+          ..write('bookId: $bookId, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PrayersTable extends Prayers with TableInfo<$PrayersTable, Prayer> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -4905,6 +5124,7 @@ abstract class _$BibleDatabase extends GeneratedDatabase {
     this,
   );
   late final LibraryRibbons libraryRibbons = LibraryRibbons(this);
+  late final LibraryDeskBooks libraryDeskBooks = LibraryDeskBooks(this);
   late final Index idxBibleVersesLookup = Index(
     'idx_bible_verses_lookup',
     'CREATE INDEX idx_bible_verses_lookup ON bible_verses (translation_code, book_number, chapter)',
@@ -4936,6 +5156,7 @@ abstract class _$BibleDatabase extends GeneratedDatabase {
     libraryBookmarks,
     bookReadingPositions,
     libraryRibbons,
+    libraryDeskBooks,
     idxBibleVersesLookup,
     idxLectionaryKey,
     idxUserCommentsDocNode,
@@ -6656,6 +6877,158 @@ typedef $LibraryRibbonsProcessedTableManager =
       LibraryRibbon,
       PrefetchHooks Function()
     >;
+typedef $LibraryDeskBooksCreateCompanionBuilder =
+    LibraryDeskBooksCompanion Function({
+      required String bookId,
+      required DateTime addedAt,
+      Value<int> rowid,
+    });
+typedef $LibraryDeskBooksUpdateCompanionBuilder =
+    LibraryDeskBooksCompanion Function({
+      Value<String> bookId,
+      Value<DateTime> addedAt,
+      Value<int> rowid,
+    });
+
+class $LibraryDeskBooksFilterComposer
+    extends Composer<_$BibleDatabase, LibraryDeskBooks> {
+  $LibraryDeskBooksFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $LibraryDeskBooksOrderingComposer
+    extends Composer<_$BibleDatabase, LibraryDeskBooks> {
+  $LibraryDeskBooksOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $LibraryDeskBooksAnnotationComposer
+    extends Composer<_$BibleDatabase, LibraryDeskBooks> {
+  $LibraryDeskBooksAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get bookId =>
+      $composableBuilder(column: $table.bookId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+}
+
+class $LibraryDeskBooksTableManager
+    extends
+        RootTableManager<
+          _$BibleDatabase,
+          LibraryDeskBooks,
+          LibraryDeskBook,
+          $LibraryDeskBooksFilterComposer,
+          $LibraryDeskBooksOrderingComposer,
+          $LibraryDeskBooksAnnotationComposer,
+          $LibraryDeskBooksCreateCompanionBuilder,
+          $LibraryDeskBooksUpdateCompanionBuilder,
+          (
+            LibraryDeskBook,
+            BaseReferences<_$BibleDatabase, LibraryDeskBooks, LibraryDeskBook>,
+          ),
+          LibraryDeskBook,
+          PrefetchHooks Function()
+        > {
+  $LibraryDeskBooksTableManager(_$BibleDatabase db, LibraryDeskBooks table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $LibraryDeskBooksFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $LibraryDeskBooksOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $LibraryDeskBooksAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> bookId = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryDeskBooksCompanion(
+                bookId: bookId,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String bookId,
+                required DateTime addedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryDeskBooksCompanion.insert(
+                bookId: bookId,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<LibraryDeskBooks, LibraryDeskBook>(table),
+                  BaseReferences<
+                    _$BibleDatabase,
+                    LibraryDeskBooks,
+                    LibraryDeskBook
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $LibraryDeskBooksProcessedTableManager =
+    ProcessedTableManager<
+      _$BibleDatabase,
+      LibraryDeskBooks,
+      LibraryDeskBook,
+      $LibraryDeskBooksFilterComposer,
+      $LibraryDeskBooksOrderingComposer,
+      $LibraryDeskBooksAnnotationComposer,
+      $LibraryDeskBooksCreateCompanionBuilder,
+      $LibraryDeskBooksUpdateCompanionBuilder,
+      (
+        LibraryDeskBook,
+        BaseReferences<_$BibleDatabase, LibraryDeskBooks, LibraryDeskBook>,
+      ),
+      LibraryDeskBook,
+      PrefetchHooks Function()
+    >;
 typedef $$PrayersTableCreateCompanionBuilder =
     PrayersCompanion Function({
       Value<int> isarId,
@@ -7726,6 +8099,8 @@ class $BibleDatabaseManager {
       $BookReadingPositionsTableManager(_db, _db.bookReadingPositions);
   $LibraryRibbonsTableManager get libraryRibbons =>
       $LibraryRibbonsTableManager(_db, _db.libraryRibbons);
+  $LibraryDeskBooksTableManager get libraryDeskBooks =>
+      $LibraryDeskBooksTableManager(_db, _db.libraryDeskBooks);
   $$PrayersTableTableManager get prayers =>
       $$PrayersTableTableManager(_db, _db.prayers);
   $$UserSettingsTableTableTableManager get userSettingsTable =>

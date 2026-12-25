@@ -135,6 +135,7 @@ class LibraryVolumePickerSheet extends StatelessWidget {
                 ),
                 onTap: () {
                   if (popOnSelect) {
+                    if (!(ModalRoute.of(ctx)?.isCurrent ?? false)) return;
                     Navigator.pop(ctx);
                   }
                   onSelectVolume(vol);

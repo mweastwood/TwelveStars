@@ -277,7 +277,7 @@ void main() {
 
   group('Book Reading Position Operations', () {
     test('save and get book reading positions', () async {
-      expect(testDb.schemaVersion, equals(21));
+      expect(testDb.schemaVersion, equals(22));
 
       await testDb.saveBookReadingPosition(
         bookId: 'baltimore_catechism',
@@ -312,7 +312,7 @@ void main() {
 
   group('Library Bookmarks Operations', () {
     test('save, get, and delete library bookmarks in BibleDatabase', () async {
-      expect(testDb.schemaVersion, equals(21));
+      expect(testDb.schemaVersion, equals(22));
 
       final now = DateTime.now();
       await testDb.saveLibraryBookmark(
@@ -610,7 +610,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -702,7 +702,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -804,7 +804,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -906,7 +906,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         final initialSettings = UserSettings(
           angelusReminderEnabled: true,
@@ -1042,7 +1042,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         final settings = UserSettings(
           bibleRibbons: [
@@ -1177,7 +1177,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         // Verses should be cleared by the v17 migration to force reseed
         final verses = await migratedDb.select(migratedDb.bibleVerses).get();
@@ -1240,7 +1240,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         final indexResult = await migratedDb
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -1291,7 +1291,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         // Verses should be cleared by the v19 migration to force reseed
         final verses = await migratedDb.select(migratedDb.bibleVerses).get();
@@ -1326,7 +1326,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         // Existing reading position is preserved
         final pos = await migratedDb.getBookReadingPosition(
@@ -1506,7 +1506,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
         final ribbons = await migratedDb.getLibraryRibbons('didache');
         expect(ribbons.length, equals(1));
         expect(ribbons.first.sectionIndex, equals(2));
@@ -1560,7 +1560,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(21));
+        expect(migratedDb.schemaVersion, equals(22));
 
         final loaded = await migratedDb.getUserSettings();
         expect(loaded, isNotNull);
@@ -1627,12 +1627,93 @@ void main() {
     );
 
     test(
+      'migrates from schema version 21 to 22 and creates empty library_desk_books table with add/get/remove',
+      () async {
+        final rawDb = NativeDatabase.memory(
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE book_reading_positions (
+                book_id TEXT NOT NULL PRIMARY KEY,
+                volume_key TEXT,
+                section_index INT NOT NULL DEFAULT 0,
+                section_id TEXT,
+                updated_at DATETIME NOT NULL
+              );
+              INSERT INTO book_reading_positions (book_id, section_index, updated_at)
+              VALUES ('didache_lightfoot', 2, 1700000000);
+              PRAGMA user_version = 21;
+            ''');
+          },
+        );
+        final migratedDb = BibleDatabase(rawDb);
+        addTearDown(migratedDb.close);
+
+        expect(migratedDb.schemaVersion, equals(22));
+
+        // Desk starts empty even when reading positions exist (explicit-only desk)
+        expect(await migratedDb.getLibraryDeskBooks(), isEmpty);
+
+        final t1 = DateTime(2026, 12, 24, 10);
+        final t2 = DateTime(2026, 12, 25, 10);
+        await migratedDb.addBookToDesk('didache_lightfoot', addedAt: t1);
+        await migratedDb.addBookToDesk('augustine_confessions', addedAt: t2);
+
+        final desk = await migratedDb.getLibraryDeskBooks();
+        expect(
+          desk.map((d) => d.bookId).toList(),
+          equals(['augustine_confessions', 'didache_lightfoot']),
+        );
+
+        await migratedDb.removeBookFromDesk('augustine_confessions');
+        final remaining = await migratedDb.getLibraryDeskBooks();
+        expect(
+          remaining.map((d) => d.bookId).toList(),
+          equals(['didache_lightfoot']),
+        );
+
+        final allPositions = await migratedDb.getAllBookReadingPositions();
+        expect(
+          allPositions.map((p) => p.bookId),
+          contains('didache_lightfoot'),
+        );
+      },
+    );
+
+    test(
+      'v21 to v22 migration is idempotent when library_desk_books already exists',
+      () async {
+        final rawDb = NativeDatabase.memory(
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE library_desk_books (
+                book_id TEXT NOT NULL PRIMARY KEY,
+                added_at DATETIME NOT NULL
+              );
+              INSERT INTO library_desk_books (book_id, added_at)
+              VALUES ('kempis_imitation_of_christ', 1700000000);
+              PRAGMA user_version = 21;
+            ''');
+          },
+        );
+        final migratedDb = BibleDatabase(rawDb);
+        addTearDown(migratedDb.close);
+
+        expect(migratedDb.schemaVersion, equals(22));
+        final desk = await migratedDb.getLibraryDeskBooks();
+        expect(
+          desk.map((d) => d.bookId).toList(),
+          equals(['kempis_imitation_of_christ']),
+        );
+      },
+    );
+
+    test(
       'creates composite indexes on fresh database initialization',
       () async {
         final freshDb = BibleDatabase(NativeDatabase.memory());
         addTearDown(freshDb.close);
 
-        expect(freshDb.schemaVersion, equals(21));
+        expect(freshDb.schemaVersion, equals(22));
 
         final indexResult = await freshDb
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -16,29 +15,46 @@ import 'package:twelve_stars/widgets/reader/reader_selection_action_bar.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 import '../test_helper.dart';
 
-/// Polls until search results are rendered on screen, or until [timeout] is exceeded.
-///
-/// Alternates between [tester.runAsync] to allow the background isolate worker
-/// (`compute`) to complete and post results back to the main isolate, and
-/// [tester.pump] to process setState and rebuild the widget tree.
-Future<void> _waitForSearchResults(
-  WidgetTester tester, {
-  Duration timeout = const Duration(seconds: 5),
-  Duration step = const Duration(milliseconds: 50),
-}) async {
-  final maxAttempts = timeout.inMicroseconds ~/ step.inMicroseconds;
-  for (var i = 0; i < maxAttempts; i++) {
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pump(step);
-    if (find.text('SEARCH RESULTS').evaluate().isNotEmpty &&
-        find.byType(CircularProgressIndicator).evaluate().isEmpty) {
-      return;
-    }
-  }
-  throw TimeoutException(
-    'Timed out waiting for search results to appear',
-    timeout,
+Future<void> _openBookDetailSheet(WidgetTester tester, String bookId) async {
+  final spineFinder = find.byKey(ValueKey('book_spine_$bookId'));
+  await tester.ensureVisible(spineFinder);
+  await tester.pumpAndSettle();
+  await tester.tap(spineFinder);
+  await tester.pumpAndSettle();
+  expect(find.byKey(const Key('library_book_detail_sheet')), findsOneWidget);
+}
+
+Future<void> _switchToTopicsTab(WidgetTester tester) async {
+  await tester.tap(find.text('Topics'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapInlineVolumeChip(WidgetTester tester, String shortName) async {
+  final chip = find.widgetWithText(ActionChip, shortName);
+  await tester.ensureVisible(chip);
+  await tester.pumpAndSettle();
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selectVolumeFromPicker(
+  WidgetTester tester,
+  String volumeName,
+) async {
+  final browseBtn = find.byKey(const Key('book_sheet_browse_all_volumes'));
+  await tester.ensureVisible(browseBtn);
+  await tester.pumpAndSettle();
+  await tester.tap(browseBtn);
+  await tester.pumpAndSettle();
+
+  final volumeFinder = find.text(volumeName);
+  await tester.scrollUntilVisible(
+    volumeFinder,
+    200,
+    scrollable: find.byType(Scrollable).last,
   );
+  await tester.tap(volumeFinder);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -79,6 +95,7 @@ void main() {
     testGoldens('LibraryTab renders continue reading hero card correctly', (
       tester,
     ) async {
+      await testDb.addBookToDesk('didache_lightfoot');
       await testDb.saveBookReadingPosition(
         bookId: 'didache_lightfoot',
         sectionIndex: 2,
@@ -108,6 +125,10 @@ void main() {
     testGoldens('LibraryTab renders category filter state correctly', (
       tester,
     ) async {
+      await tester.runAsync(() async {
+        await ThematicHelper.loadAllPassages();
+      });
+
       await tester.pumpWidgetBuilder(
         const Scaffold(body: LibraryTab()),
         wrapper: materialAppWrapper(),
@@ -115,14 +136,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final filterFinder = find.widgetWithText(FilterChip, 'Apostolic Fathers');
-      await tester.scrollUntilVisible(
-        filterFinder,
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(filterFinder);
-      await tester.pumpAndSettle();
+      await _switchToTopicsTab(tester);
 
       await screenMatchesGolden(tester, 'library_tab_category_filter_golden');
     });
@@ -137,12 +151,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final browseBtn = find.widgetWithText(TextButton, 'Browse All ▾').first;
-      await tester.scrollUntilVisible(
-        browseBtn,
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await _openBookDetailSheet(tester, 'baltimore_catechism');
+      final browseBtn = find.byKey(const Key('book_sheet_browse_all_volumes'));
+      await tester.ensureVisible(browseBtn);
+      await tester.pumpAndSettle();
       await tester.tap(browseBtn);
       await tester.pumpAndSettle();
 
@@ -150,36 +162,6 @@ void main() {
         tester,
         'library_tab_volume_picker_modal_golden',
       );
-    });
-
-    testGoldens('LibraryTab renders global search results correctly', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        await LibraryHelper.loadBookData(
-          'assets/catechism/json/didache_lightfoot.json',
-        );
-        await LibraryHelper.loadBookData(
-          'assets/catechism/json/first_clement_lightfoot.json',
-        );
-      });
-
-      await tester.pumpWidgetBuilder(
-        const Scaffold(body: LibraryTab()),
-        wrapper: materialAppWrapper(),
-        surfaceSize: const Size(480, 800),
-      );
-      await tester.pumpAndSettle();
-
-      final searchField = find.byType(TextField).first;
-      await tester.runAsync(() async {
-        await tester.enterText(searchField, 'Baptism');
-      });
-      await _waitForSearchResults(tester);
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pumpAndSettle();
-
-      await screenMatchesGolden(tester, 'library_tab_search_results_golden');
     });
 
     testGoldens('LibraryTab renders thematic spark card correctly', (
@@ -196,6 +178,8 @@ void main() {
       );
       await tester.pump();
       await tester.pumpAndSettle();
+
+      await _switchToTopicsTab(tester);
 
       final moreBtn = find.byTooltip('More from this theme');
       await tester.scrollUntilVisible(
@@ -302,14 +286,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final authorFinder = find.text(
-          'By Pope St. Clement of Rome (Trans. J. B. Lightfoot)',
-        );
-        await tester.scrollUntilVisible(
-          authorFinder,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
+        await _openBookDetailSheet(tester, 'first_clement_lightfoot');
+        final authorFinder = find.byKey(const Key('book_sheet_author_saint'));
+        await tester.ensureVisible(authorFinder);
+        await tester.pumpAndSettle();
         await tester.tap(authorFinder);
         await tester.pumpAndSettle();
 
@@ -326,153 +306,24 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('CATECHISMS & DOCTRINE'), findsOneWidget);
-      expect(find.text('Baltimore Catechism'), findsOneWidget);
-      expect(find.text('Catechism of the Council of Trent'), findsOneWidget);
-      expect(find.text('The Didache'), findsOneWidget);
-      expect(find.text('First Epistle of Clement'), findsOneWidget);
-      expect(find.text('Second Epistle of Clement'), findsOneWidget);
-      expect(find.text('Epistles of St. Ignatius'), findsOneWidget);
-      expect(find.text('Epistle & Martyrdom of St. Polycarp'), findsOneWidget);
-      expect(find.text('The Epistle to Diognetus'), findsOneWidget);
-      expect(find.text('Apologies of St. Justin Martyr'), findsOneWidget);
-      expect(find.text('Dialogue with Trypho'), findsOneWidget);
-      expect(find.text('Against Heresies'), findsOneWidget);
-      expect(find.text('On the Incarnation of the Word'), findsOneWidget);
-      expect(find.text('The Confessions'), findsOneWidget);
-      expect(find.text('The City of God'), findsOneWidget);
-      expect(find.text('Catechetical Lectures'), findsOneWidget);
-      expect(find.text('On the Holy Spirit'), findsOneWidget);
-      expect(find.text('The Five Theological Orations'), findsOneWidget);
-      expect(find.text('On the Priesthood'), findsOneWidget);
-      expect(find.text('Proslogion'), findsOneWidget);
-      expect(find.text('Cur Deus Homo'), findsOneWidget);
-      expect(find.text('Ascent of Mount Carmel'), findsOneWidget);
-      expect(find.text('Dark Night of the Soul'), findsOneWidget);
-      expect(find.text('On the Mysteries & On the Sacraments'), findsOneWidget);
-      expect(find.text('Compendium of Theology'), findsOneWidget);
-      expect(find.text('The Catechetical Instructions'), findsOneWidget);
-      expect(find.text('True Devotion to Mary'), findsOneWidget);
-      expect(find.text('The Rule of St. Benedict'), findsOneWidget);
-      expect(find.text('Introduction to the Devout Life'), findsOneWidget);
-      expect(find.text('Treatise on the Love of God'), findsOneWidget);
-      expect(find.text('The Interior Castle'), findsOneWidget);
-      expect(find.text('The Imitation of Christ'), findsOneWidget);
-      expect(find.text("The Mind's Road to God"), findsOneWidget);
-      expect(find.text('The Tome & Selected Works'), findsOneWidget);
-      expect(find.text('Pastoral Rule'), findsOneWidget);
-      expect(
-        find.text('On the Unity of the Church & Treatises'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('An Exact Exposition of the Orthodox Faith'),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
+      expect(find.text('Bookshelves'), findsOneWidget);
+      expect(find.text('Topics'), findsOneWidget);
 
-      // Verify Baltimore Catechism volume chips exist
-      expect(find.text('No. 1 (First Communion)'), findsOneWidget);
-      expect(find.text('No. 2 (Confirmation & Grammar)'), findsOneWidget);
-      expect(find.text('No. 3 (Post-Confirmation Course)'), findsOneWidget);
-      expect(find.text('No. 4 (Explanation by Fr. Kinkead)'), findsOneWidget);
+      // Verify all 4 consolidated bookshelf headers render
+      expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
+      expect(find.text('CATECHISMS'), findsOneWidget);
+      expect(find.text('CHURCH FATHERS'), findsOneWidget);
+      expect(find.text('DOCTORS OF THE CHURCH'), findsOneWidget);
 
-      // Verify Ignatius volume chips exist
-      expect(find.text('Epistle to the Ephesians'), findsOneWidget);
-      expect(find.text('Epistle to the Romans'), findsOneWidget);
-      expect(find.text('Epistle to the Smyrnaeans'), findsOneWidget);
-
-      // Verify Polycarp volume chips exist
-      expect(find.text('Epistle to the Philippians'), findsOneWidget);
-      expect(find.text('The Martyrdom of Polycarp'), findsOneWidget);
-
-      // Verify Justin Martyr volume chips exist
-      expect(find.text('First Apology'), findsOneWidget);
-      expect(find.text('Second Apology'), findsOneWidget);
-
-      // Verify Irenaeus volume chips exist
-      expect(find.text('Book I (Gnostic Sects)'), findsOneWidget);
-      expect(find.text('Book III (Faith & Tradition)'), findsOneWidget);
-
-      // Verify Augustine volume chips exist
-      expect(find.text('Book I (Infancy & Childhood)'), findsOneWidget);
-      expect(find.text('Book VIII (Conversion in the Garden)'), findsOneWidget);
-      expect(find.text('Book I (The Sack of Rome)'), findsOneWidget);
-      expect(find.text('Book XIX (Peace & the Supreme Good)'), findsOneWidget);
-
-      // Verify Cyril volume chips exist
-      expect(find.text('Vol. I (Procatechesis & Faith)'), findsOneWidget);
-      expect(find.text('Vol. IV (The Mysteries)'), findsOneWidget);
-
-      // Verify Gregory volume chips exist
-      expect(find.text('Oration I (Against the Eunomians)'), findsOneWidget);
-      expect(find.text('Oration V (On the Holy Spirit)'), findsOneWidget);
-
-      // Verify Chrysostom volume chips exist
-      expect(find.text('Book I (Youth & the Holy Scheme)'), findsOneWidget);
-      expect(
-        find.text('Book VI (Purity of Heart & Final Reconciliation)'),
-        findsOneWidget,
-      );
-
-      // Verify Ambrose volume chips exist
-      expect(find.text('On the Mysteries (De Mysteriis)'), findsOneWidget);
-      expect(find.text('On the Sacraments (De Sacramentis)'), findsOneWidget);
-
-      // Verify St. Leo the Great volume chips exist
-      expect(
-        find.text('Vol. I (The Tome to Flavian & Christological Letters)'),
-        findsOneWidget,
-      );
-      expect(
-        find.text(
-          'Vol. II (Selected Festal Sermons & Epistles on Church Order)',
-        ),
-        findsOneWidget,
-      );
-
-      // Verify Gregory the Great Pastoral Rule volume chips exist
-      expect(find.text('Book I (The Pastoral Office)'), findsOneWidget);
-      expect(
-        find.text('Book IV (Humility & Self-Examination)'),
-        findsOneWidget,
-      );
-
-      // Verify Aquinas volume chips exist
-      expect(find.text('Part I (On Faith)'), findsOneWidget);
-      expect(find.text('Part II (On Hope)'), findsOneWidget);
-      expect(find.text('Part I (The Apostles\' Creed)'), findsOneWidget);
-      expect(find.text('Part II (The Sacraments)'), findsOneWidget);
-      expect(find.text('Part III (The Commandments)'), findsOneWidget);
-      expect(find.text('Part IV (The Lord\'s Prayer)'), findsOneWidget);
-      expect(find.text('Part V (The Hail Mary)'), findsOneWidget);
-
-      // Verify Anselm volume chips exist
-      expect(find.text('Book I: The Necessity of Redemption'), findsOneWidget);
-      expect(find.text('Book II: The God-Man and Atonement'), findsOneWidget);
-
-      // Verify St. Francis de Sales volume chips exist
-      expect(find.text('Part I (First Desire for Devotion)'), findsOneWidget);
-      expect(
-        find.text('Part V (Renewing the Soul in Devotion)'),
-        findsOneWidget,
-      );
-
-      // Verify Cyprian volume chips exist
-      expect(
-        find.text('Vol. I: On the Unity of the Church & The Lapsed'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Vol. II: On the Lord\'s Prayer & Christian Life'),
-        findsOneWidget,
-      );
-
-      // Verify St. John Damascene volume chips exist
-      expect(find.text('Book I (The Godhead & the Trinity)'), findsOneWidget);
-      expect(
-        find.text('Book IV (Resurrection, Sacraments & Icons)'),
-        findsOneWidget,
-      );
+      // Verify every catalog book has a book spine rendered on a shelf
+      for (final book in LibraryHelper.getCatalog()) {
+        expect(
+          find.byKey(ValueKey('book_spine_${book.id}')),
+          findsOneWidget,
+          reason: 'Expected spine for ${book.id} (${book.title})',
+        );
+      }
     });
 
     testWidgets('tapping Gregory volume chip opens LibraryReaderScreen', (
@@ -489,14 +340,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final oration5Chip = find.text('Oration V (On the Holy Spirit)');
-      await tester.scrollUntilVisible(
-        oration5Chip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(oration5Chip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'gregory_theological_orations');
+      await _tapInlineVolumeChip(tester, 'Oration V');
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('The Five Theological Orations'), findsWidgets);
@@ -516,14 +361,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final part1Chip = find.text('Part I (On Faith)');
-        await tester.scrollUntilVisible(
-          part1Chip,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(part1Chip);
-        await tester.pumpAndSettle();
+        await _openBookDetailSheet(tester, 'aquinas_compendium_of_theology');
+        await _tapInlineVolumeChip(tester, 'Part I');
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
         expect(find.text('Compendium of Theology'), findsWidgets);
@@ -544,14 +383,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final creedChip = find.text('Part I (The Apostles\' Creed)');
-        await tester.scrollUntilVisible(
-          creedChip,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(creedChip);
-        await tester.pumpAndSettle();
+        await _openBookDetailSheet(tester, 'aquinas_catechetical_instructions');
+        await _tapInlineVolumeChip(tester, 'The Creed');
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
         expect(find.text('The Catechetical Instructions'), findsWidgets);
@@ -572,14 +405,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final part1Chip = find.text('Part I (First Desire for Devotion)');
-        await tester.scrollUntilVisible(
-          part1Chip,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(part1Chip);
-        await tester.pumpAndSettle();
+        await _openBookDetailSheet(tester, 'francis_de_sales_devout_life');
+        await _tapInlineVolumeChip(tester, 'Part I');
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
         expect(find.text('Introduction to the Devout Life'), findsWidgets);
@@ -600,14 +427,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final vol4Chip = find.text('Vol. IV (The Mysteries)');
-      await tester.scrollUntilVisible(
-        vol4Chip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(vol4Chip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'cyril_catechetical_lectures');
+      await _tapInlineVolumeChip(tester, 'Vol. IV');
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('Catechetical Lectures'), findsWidgets);
@@ -627,14 +448,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final book8Chip = find.text('Book VIII (Conversion in the Garden)');
-      await tester.scrollUntilVisible(
-        book8Chip,
-        200,
-        scrollable: find.byType(Scrollable).first,
+      await _openBookDetailSheet(tester, 'augustine_confessions');
+      await _selectVolumeFromPicker(
+        tester,
+        'Book VIII (Conversion in the Garden)',
       );
-      await tester.tap(book8Chip);
-      await tester.pumpAndSettle();
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('The Confessions'), findsWidgets);
@@ -654,14 +472,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final book19Chip = find.text('Book XIX (Peace & the Supreme Good)');
-      await tester.scrollUntilVisible(
-        book19Chip,
-        200,
-        scrollable: find.byType(Scrollable).first,
+      await _openBookDetailSheet(tester, 'augustine_city_of_god');
+      await _selectVolumeFromPicker(
+        tester,
+        'Book XIX (Peace & the Supreme Good)',
       );
-      await tester.tap(book19Chip);
-      await tester.pumpAndSettle();
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('The City of God'), findsWidgets);
@@ -681,14 +496,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final book3Chip = find.text('Book III (Faith & Tradition)');
-      await tester.scrollUntilVisible(
-        book3Chip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(book3Chip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'irenaeus_against_heresies');
+      await _tapInlineVolumeChip(tester, 'Book III');
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('Against Heresies'), findsWidgets);
@@ -708,14 +517,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final apologyChip = find.text('First Apology');
-      await tester.scrollUntilVisible(
-        apologyChip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(apologyChip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'justin_martyr_apologies');
+      await _tapInlineVolumeChip(tester, 'First Apology');
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('Apologies of St. Justin Martyr'), findsWidgets);
@@ -735,14 +538,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final vol1Chip = find.text('No. 1 (First Communion)');
-      await tester.scrollUntilVisible(
-        vol1Chip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(vol1Chip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'baltimore_catechism');
+      await _tapInlineVolumeChip(tester, 'No. 1');
 
       // Reader screen should be visible
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -763,14 +560,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final romansChip = find.text('Epistle to the Romans');
-      await tester.scrollUntilVisible(
-        romansChip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(romansChip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'ignatius_epistles');
+      await _tapInlineVolumeChip(tester, 'Romans');
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('Epistles of St. Ignatius'), findsWidgets);
@@ -790,14 +581,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final philChip = find.text('Epistle to the Philippians');
-      await tester.scrollUntilVisible(
-        philChip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(philChip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'polycarp_writings');
+      await _tapInlineVolumeChip(tester, 'Philippians');
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('Epistle & Martyrdom of St. Polycarp'), findsWidgets);
@@ -817,14 +602,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final martChip = find.text('The Martyrdom of Polycarp');
-        await tester.scrollUntilVisible(
-          martChip,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(martChip);
-        await tester.pumpAndSettle();
+        await _openBookDetailSheet(tester, 'polycarp_writings');
+        await _tapInlineVolumeChip(tester, 'Martyrdom');
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
         expect(find.text('Epistle & Martyrdom of St. Polycarp'), findsWidgets);
@@ -845,21 +624,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final diognetusCard = find.ancestor(
-          of: find.text('The Epistle to Diognetus'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: diognetusCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'diognetus_lightfoot');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -881,21 +647,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final clementCard = find.ancestor(
-          of: find.text('First Epistle of Clement'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: clementCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'first_clement_lightfoot');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -917,21 +670,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final montfortCard = find.ancestor(
-          of: find.text('True Devotion to Mary'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: montfortCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'montfort_true_devotion');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -953,21 +693,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final kempisCard = find.ancestor(
-          of: find.text('The Imitation of Christ'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: kempisCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'kempis_imitation_of_christ');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -989,21 +716,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final didacheCard = find.ancestor(
-        of: find.text('The Didache'),
-        matching: find.byType(Card),
-      );
-      final readBtn = find.descendant(
-        of: didacheCard,
-        matching: find.widgetWithText(FilledButton, 'Read Book'),
-      );
-
-      await tester.scrollUntilVisible(
-        readBtn,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(readBtn);
+      await _openBookDetailSheet(tester, 'didache_lightfoot');
+      await tester.tap(find.byKey(const Key('book_sheet_read_button')));
       await tester.pumpAndSettle();
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -1024,14 +738,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final mysteriesChip = find.text('On the Mysteries (De Mysteriis)');
-        await tester.scrollUntilVisible(
-          mysteriesChip,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(mysteriesChip);
-        await tester.pumpAndSettle();
+        await _openBookDetailSheet(tester, 'ambrose_mysteries_and_sacraments');
+        await _tapInlineVolumeChip(tester, 'On the Mysteries');
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
         expect(find.text('On the Mysteries'), findsWidgets);
@@ -1052,21 +760,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final basilCard = find.ancestor(
-          of: find.text('On the Holy Spirit'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: basilCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'basil_on_the_holy_spirit');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -1088,21 +783,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final vincentCard = find.ancestor(
-          of: find.text('The Commonitory'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: vincentCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'vincent_commonitory');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -1124,21 +806,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final anthonyCard = find.ancestor(
-          of: find.text('Life of St. Anthony'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: anthonyCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'athanasius_life_of_anthony');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -1160,16 +829,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final part1Chip = find.text(
-          'Vol. I: The Way of Prayer & Evangelical Counsels',
-        );
-        await tester.scrollUntilVisible(
-          part1Chip,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(part1Chip);
-        await tester.pumpAndSettle();
+        await _openBookDetailSheet(tester, 'teresa_way_of_perfection');
+        await _tapInlineVolumeChip(tester, 'Vol. I');
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
         expect(find.text('The Way of Perfection'), findsWidgets);
@@ -1190,14 +851,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final book1Chip = find.text('Book I: The Necessity of Redemption');
-      await tester.scrollUntilVisible(
-        book1Chip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(book1Chip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'anselm_cur_deus_homo');
+      await _tapInlineVolumeChip(tester, 'Book I');
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('Cur Deus Homo'), findsWidgets);
@@ -1217,21 +872,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final proslogionCard = find.ancestor(
-        of: find.text('Proslogion'),
-        matching: find.byType(Card),
-      );
-      final readBtn = find.descendant(
-        of: proslogionCard,
-        matching: find.widgetWithText(FilledButton, 'Read Book'),
-      );
-
-      await tester.scrollUntilVisible(
-        readBtn,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(readBtn);
+      await _openBookDetailSheet(tester, 'anselm_proslogion');
+      await tester.tap(find.byKey(const Key('book_sheet_read_button')));
       await tester.pumpAndSettle();
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -1252,21 +894,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final benedictCard = find.ancestor(
-          of: find.text('The Rule of St. Benedict'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: benedictCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'benedict_rule');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -1288,21 +917,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final bonaventureCard = find.ancestor(
-          of: find.text("The Mind's Road to God"),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: bonaventureCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'bonaventure_minds_road_to_god');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -1405,95 +1021,93 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Initially All is selected and all categories are present
-      expect(find.widgetWithText(FilterChip, 'All'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'Catechisms'), findsOneWidget);
+      // Initially Bookshelves mode is active with all 4 consolidated shelves
+      expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
       expect(
-        find.widgetWithText(FilterChip, 'Apostolic Fathers'),
-        findsOneWidget,
-      );
-      expect(find.widgetWithText(FilterChip, 'Church Fathers'), findsOneWidget);
-      expect(
-        find.widgetWithText(FilterChip, 'Early Apologists'),
-        findsOneWidget,
-      );
-
-      expect(
-        find.byKey(const ValueKey('book_card_baltimore_catechism')),
+        find.byKey(const ValueKey('library_shelf_spiritualClassics')),
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey('book_card_didache_lightfoot')),
+        find.byKey(const ValueKey('library_shelf_catechisms')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('library_shelf_churchFathers')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('library_shelf_doctorsOfTheChurch')),
         findsOneWidget,
       );
 
-      // Select 'Apostolic Fathers'
-      final apostolicChip = find.widgetWithText(
-        FilterChip,
-        'Apostolic Fathers',
+      // Verify consolidated shelf groupings
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('library_shelf_catechisms')),
+          matching: find.byKey(
+            const ValueKey('book_spine_baltimore_catechism'),
+          ),
+        ),
+        findsOneWidget,
       );
-      await tester.scrollUntilVisible(
-        apostolicChip,
-        200,
-        scrollable: find.byType(Scrollable).first,
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('library_shelf_churchFathers')),
+          matching: find.byKey(const ValueKey('book_spine_didache_lightfoot')),
+        ),
+        findsOneWidget,
       );
-      await tester.tap(apostolicChip);
-      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('library_shelf_spiritualClassics')),
+          matching: find.byKey(
+            const ValueKey('book_spine_kempis_imitation_of_christ'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('library_shelf_doctorsOfTheChurch')),
+          matching: find.byKey(
+            const ValueKey('book_spine_aquinas_compendium_of_theology'),
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      // Switch to Topics mode
+      await _switchToTopicsTab(tester);
 
       expect(
-        find.byKey(const ValueKey('book_card_baltimore_catechism')),
+        find.byKey(const ValueKey('library_shelf_catechisms')),
         findsNothing,
       );
-      expect(
-        find.byKey(const ValueKey('book_card_didache_lightfoot')),
-        findsOneWidget,
-      );
-      expect(find.text('First Epistle of Clement'), findsOneWidget);
-      expect(find.text('Epistles of St. Ignatius'), findsOneWidget);
+      expect(find.text('EXPLORE BY THEME'), findsOneWidget);
 
-      // Select 'Catechisms'
-      final catechismsChip = find.widgetWithText(FilterChip, 'Catechisms');
-      await tester.scrollUntilVisible(
-        catechismsChip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(catechismsChip);
+      // Switch back to Bookshelves mode
+      await tester.tap(find.text('Bookshelves'));
       await tester.pumpAndSettle();
 
       expect(
-        find.byKey(const ValueKey('book_card_baltimore_catechism')),
-        findsOneWidget,
-      );
-      expect(find.text('Catechism of the Council of Trent'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('book_card_didache_lightfoot')),
-        findsNothing,
-      );
-
-      // Select 'All'
-      final allChip = find.widgetWithText(FilterChip, 'All');
-      await tester.scrollUntilVisible(
-        allChip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(allChip);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('book_card_baltimore_catechism')),
+        find.byKey(const ValueKey('library_shelf_catechisms')),
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey('book_card_didache_lightfoot')),
+        find.byKey(const ValueKey('book_spine_baltimore_catechism')),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('book_spine_didache_lightfoot')),
+        findsOneWidget,
+      );
+      expect(find.text('EXPLORE BY THEME'), findsNothing);
     });
 
     testWidgets('renders continue reading hero card and resumes reading', (
       tester,
     ) async {
+      await testDb.addBookToDesk('didache_lightfoot');
       await testDb.saveBookReadingPosition(
         bookId: 'didache_lightfoot',
         sectionIndex: 2,
@@ -1511,21 +1125,33 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('CONTINUE READING'), findsOneWidget);
-      expect(find.text('The Didache'), findsWidgets);
-      expect(find.text('Resume'), findsOneWidget);
-
-      final resumeBtn = find.text('Resume');
-      await tester.scrollUntilVisible(
-        resumeBtn,
-        200,
-        scrollable: find.byType(Scrollable).first,
+      expect(
+        find.byKey(const Key('library_reading_desk_shelf')),
+        findsOneWidget,
       );
-      await tester.tap(resumeBtn);
+      expect(find.text('ON YOUR DESK'), findsOneWidget);
+      final deskCover = find.byKey(
+        const ValueKey('desk_book_cover_didache_lightfoot'),
+      );
+      expect(deskCover, findsOneWidget);
+
+      await tester.ensureVisible(deskCover);
+      await tester.pumpAndSettle();
+      await tester.tap(deskCover);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('library_book_detail_sheet')),
+        findsOneWidget,
+      );
+      expect(find.text('Resume Reading'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('book_sheet_read_button')));
       await tester.pumpAndSettle();
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('The Didache'), findsWidgets);
+      expect(find.text('Section 3 of 16'), findsOneWidget);
     });
 
     testWidgets('renders era badges and volume counts on book cards', (
@@ -1536,11 +1162,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('1885 AD'), findsWidgets);
-      expect(find.text('c. 96 AD'), findsWidgets);
-      expect(find.text('1566 AD'), findsWidgets);
-      expect(find.text('4 Volumes'), findsWidgets);
-      expect(find.text('22 Volumes'), findsWidgets);
+      await _openBookDetailSheet(tester, 'baltimore_catechism');
+      expect(find.text('1885 AD'), findsOneWidget);
+      expect(find.text('4 Volumes'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      await _openBookDetailSheet(tester, 'first_clement_lightfoot');
+      expect(find.text('c. 96 AD'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      await _openBookDetailSheet(tester, 'council_of_trent');
+      expect(find.text('1566 AD'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      await _openBookDetailSheet(tester, 'augustine_city_of_god');
+      expect(find.text('22 Volumes'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('tapping Browse All opens volume picker modal sheet', (
@@ -1557,12 +1198,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final browseBtn = find.widgetWithText(TextButton, 'Browse All ▾').first;
-      await tester.scrollUntilVisible(
-        browseBtn,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await _openBookDetailSheet(tester, 'baltimore_catechism');
+      final browseBtn = find.byKey(const Key('book_sheet_browse_all_volumes'));
+      await tester.ensureVisible(browseBtn);
+      await tester.pumpAndSettle();
       await tester.tap(browseBtn);
       await tester.pumpAndSettle();
 
@@ -1576,34 +1215,6 @@ void main() {
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('Baltimore Catechism'), findsWidgets);
-    });
-
-    testWidgets('global search groups results by book with match counts', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        await LibraryHelper.loadBookData(
-          'assets/catechism/json/didache_lightfoot.json',
-        );
-        await LibraryHelper.loadBookData(
-          'assets/catechism/json/first_clement_lightfoot.json',
-        );
-      });
-
-      await tester.pumpWidget(
-        buildTestableWidget(child: const Scaffold(body: LibraryTab())),
-      );
-      await tester.pumpAndSettle();
-
-      final searchField = find.byType(TextField).first;
-      await tester.runAsync(() async {
-        await tester.enterText(searchField, 'Baptism');
-      });
-      await _waitForSearchResults(tester);
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text('SEARCH RESULTS'), findsOneWidget);
-      expect(find.textContaining('match'), findsWidgets);
     });
 
     testWidgets('favorites tab filters bookmarks by book', (tester) async {
@@ -2540,14 +2151,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final chip = find.text('Book I (Youth & the Holy Scheme)');
-      await tester.scrollUntilVisible(
-        chip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'chrysostom_on_the_priesthood');
+      await _tapInlineVolumeChip(tester, 'Book I');
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(find.text('On the Priesthood'), findsWidgets);
@@ -2835,17 +2440,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Scroll and find "Read Book" for Didache
-        final didacheCard = find.ancestor(
-          of: find.text('The Didache'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: didacheCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-        await tester.ensureVisible(readBtn);
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'didache_lightfoot');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -2867,21 +2463,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final tryphoCard = find.ancestor(
-          of: find.text('Dialogue with Trypho'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: tryphoCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'justin_dialogue_trypho');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -2903,21 +2486,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final ascentCard = find.ancestor(
-          of: find.text('Ascent of Mount Carmel'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: ascentCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'john_cross_ascent_mount_carmel');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -2939,21 +2509,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final darkNightCard = find.ancestor(
-          of: find.text('Dark Night of the Soul'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: darkNightCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'john_cross_dark_night_soul');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -3138,21 +2695,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final teresaCard = find.ancestor(
-          of: find.text('The Interior Castle'),
-          matching: find.byType(Card),
-        );
-        final readBtn = find.descendant(
-          of: teresaCard,
-          matching: find.widgetWithText(FilledButton, 'Read Book'),
-        );
-
-        await tester.scrollUntilVisible(
-          readBtn,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await _openBookDetailSheet(tester, 'teresa_interior_castle');
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
         await tester.pumpAndSettle();
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
@@ -3293,16 +2837,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final chip = find.text(
-          'Vol. I (The Tome to Flavian & Christological Letters)',
-        );
-        await tester.scrollUntilVisible(
-          chip,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(chip);
-        await tester.pumpAndSettle();
+        await _openBookDetailSheet(tester, 'leo_great_tome_and_sermons');
+        await _tapInlineVolumeChip(tester, 'Vol. I (Tome & Letters)');
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
         expect(find.text('The Tome & Selected Works'), findsWidgets);
@@ -3421,14 +2957,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final book1Chip = find.text('Book I (The Godhead & the Trinity)');
-      await tester.scrollUntilVisible(
-        book1Chip,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(book1Chip);
-      await tester.pumpAndSettle();
+      await _openBookDetailSheet(tester, 'john_damascene_orthodox_faith');
+      await _tapInlineVolumeChip(tester, 'Book I');
 
       expect(find.byType(LibraryReaderScreen), findsOneWidget);
       expect(
@@ -3484,14 +3014,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final book1Chip = find.text('Book I (The Pastoral Office)');
-        await tester.scrollUntilVisible(
-          book1Chip,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(book1Chip);
-        await tester.pumpAndSettle();
+        await _openBookDetailSheet(tester, 'gregory_pastoral_rule');
+        await _tapInlineVolumeChip(tester, 'Book I');
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
         expect(find.text('Pastoral Rule'), findsWidgets);
@@ -3545,16 +3069,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final vol1Chip = find.text(
-          'Vol. I (Origin and Motives of Divine Love)',
-        );
-        await tester.scrollUntilVisible(
-          vol1Chip,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(vol1Chip);
-        await tester.pumpAndSettle();
+        await _openBookDetailSheet(tester, 'francis_de_sales_love_of_god');
+        await _tapInlineVolumeChip(tester, 'Vol. I');
 
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
         expect(find.text('Treatise on the Love of God'), findsWidgets);
@@ -3606,14 +3122,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final authorFinder = find.text(
-          'By Pope St. Clement of Rome (Trans. J. B. Lightfoot)',
-        );
-        await tester.scrollUntilVisible(
-          authorFinder,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
+        await _openBookDetailSheet(tester, 'first_clement_lightfoot');
+        final authorFinder = find.byKey(const Key('book_sheet_author_saint'));
+        await tester.ensureVisible(authorFinder);
+        await tester.pumpAndSettle();
         await tester.tap(authorFinder);
         await tester.pumpAndSettle();
 
@@ -3634,14 +3146,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final authorFinder = find.text(
-          'By St. Thomas Aquinas (Trans. Cyril Vollert)',
-        );
-        await tester.scrollUntilVisible(
-          authorFinder,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
+        await _openBookDetailSheet(tester, 'aquinas_compendium_of_theology');
+        final authorFinder = find.byKey(const Key('book_sheet_author_saint'));
+        await tester.ensureVisible(authorFinder);
+        await tester.pumpAndSettle();
         await tester.tap(authorFinder);
         await tester.pumpAndSettle();
 
@@ -3662,6 +3170,7 @@ void main() {
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
+        await _switchToTopicsTab(tester);
 
         expect(find.text("TODAY'S SPARK"), findsOneWidget);
         expect(find.byTooltip('More from this theme'), findsOneWidget);
@@ -3678,6 +3187,7 @@ void main() {
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
+        await _switchToTopicsTab(tester);
 
         expect(find.text('EXPLORE BY THEME'), findsOneWidget);
         expect(find.text('The Seven Sacraments'), findsOneWidget);
@@ -3699,6 +3209,7 @@ void main() {
         buildTestableWidget(child: const Scaffold(body: LibraryTab())),
       );
       await tester.pumpAndSettle();
+      await _switchToTopicsTab(tester);
 
       final chip = find.widgetWithText(ActionChip, '🕊️ Eucharist');
       await tester.scrollUntilVisible(
@@ -3724,6 +3235,7 @@ void main() {
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
+        await _switchToTopicsTab(tester);
 
         final moreBtn = find.byTooltip('More from this theme');
         await tester.scrollUntilVisible(
@@ -3749,6 +3261,7 @@ void main() {
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
+        await _switchToTopicsTab(tester);
 
         final readBtn = find.byTooltip('Read in context');
         await tester.scrollUntilVisible(
@@ -3775,6 +3288,7 @@ void main() {
         buildTestableWidget(child: const Scaffold(body: LibraryTab())),
       );
       await tester.pumpAndSettle();
+      await _switchToTopicsTab(tester);
 
       final bookmarkBtn = find.byTooltip('Bookmark reflection');
       expect(bookmarkBtn, findsOneWidget);
@@ -3810,6 +3324,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await _switchToTopicsTab(tester);
 
       expect(find.text("TODAY'S SPARK"), findsOneWidget);
       final expectedQuoteA = expectedPassageA.keyExcerpt.isNotEmpty
@@ -3833,6 +3348,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await _switchToTopicsTab(tester);
 
       expect(find.text(expectedQuoteB), findsOneWidget);
       expect(find.text('— ${expectedPassageB.author}'), findsOneWidget);
@@ -3954,6 +3470,7 @@ void main() {
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
+        await _switchToTopicsTab(tester);
 
         final bookmarkBtn = find.byTooltip('Bookmark reflection');
         expect(bookmarkBtn, findsOneWidget);

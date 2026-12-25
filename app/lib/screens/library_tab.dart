@@ -50,6 +50,10 @@ class _LibraryTabState extends State<LibraryTab> {
   bool _loadingComments = true;
 
   BookReadingPosition? _latestReadingPosition;
+  Map<String, BookReadingPosition> _readingPositionsByBook = const {};
+  List<LibraryDeskBook> _deskBooks = const [];
+  int _deskLoadGeneration = 0;
+  Map<String, List<LibraryRibbon>> _ribbonsByBook = const {};
 
   ThematicPassage? _featuredPassage;
 
@@ -63,6 +67,8 @@ class _LibraryTabState extends State<LibraryTab> {
     _loadFavorites();
     _loadComments();
     _loadLatestReadingPosition();
+    _loadDeskBooks();
+    _loadAllRibbons();
     _loadThematicPassages();
   }
 
@@ -137,13 +143,54 @@ class _LibraryTabState extends State<LibraryTab> {
 
   Future<void> _loadLatestReadingPosition() async {
     try {
-      final pos = await BibleDatabaseHelper.db.getLatestBookReadingPosition();
+      final positions = await BibleDatabaseHelper.db
+          .getAllBookReadingPositions();
       if (mounted) {
         setState(() {
-          _latestReadingPosition = pos;
+          _latestReadingPosition = positions.isNotEmpty
+              ? positions.first
+              : null;
+          _readingPositionsByBook = {for (final p in positions) p.bookId: p};
         });
       }
     } catch (_) {}
+  }
+
+  Future<void> _loadDeskBooks() async {
+    final generation = ++_deskLoadGeneration;
+    try {
+      final desk = await BibleDatabaseHelper.db.getLibraryDeskBooks();
+      if (mounted && generation == _deskLoadGeneration) {
+        setState(() {
+          _deskBooks = desk;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadAllRibbons() async {
+    try {
+      final ribbons = await BibleDatabaseHelper.db.getAllLibraryRibbons();
+      final grouped = <String, List<LibraryRibbon>>{};
+      for (final ribbon in ribbons) {
+        grouped.putIfAbsent(ribbon.bookId, () => []).add(ribbon);
+      }
+      if (mounted) {
+        setState(() {
+          _ribbonsByBook = grouped;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleDeskBook(LibraryBookItem book, bool addToDesk) async {
+    if (addToDesk) {
+      await BibleDatabaseHelper.db.addBookToDesk(book.id);
+      HapticFeedback.lightImpact();
+    } else {
+      await BibleDatabaseHelper.db.removeBookFromDesk(book.id);
+    }
+    await _loadDeskBooks();
   }
 
   Future<void> _loadFavorites() async {
@@ -197,6 +244,8 @@ class _LibraryTabState extends State<LibraryTab> {
       _loadFavorites();
       _loadComments();
       _loadLatestReadingPosition();
+      _loadDeskBooks();
+      _loadAllRibbons();
     });
   }
 
@@ -330,6 +379,8 @@ class _LibraryTabState extends State<LibraryTab> {
       _loadFavorites();
       _loadComments();
       _loadLatestReadingPosition();
+      _loadDeskBooks();
+      _loadAllRibbons();
     });
   }
 
@@ -393,8 +444,11 @@ class _LibraryTabState extends State<LibraryTab> {
     return LibraryCatalogView(
       catalog: widget.catalog,
       latestReadingPosition: _latestReadingPosition,
-      searchHintText: 'Search catechisms, library & topics...',
-      searchTrailing: Badge(
+      deskBooks: _deskBooks,
+      readingPositionsByBook: _readingPositionsByBook,
+      ribbonsByBook: _ribbonsByBook,
+      onToggleDesk: _toggleDeskBook,
+      trailingAction: Badge(
         isLabelVisible: (_favorites.length + _comments.length) > 0,
         label: Text('${_favorites.length + _comments.length}'),
         child: IconButton.filledTonal(
@@ -404,7 +458,7 @@ class _LibraryTabState extends State<LibraryTab> {
           onPressed: _showSavedModalSheet,
         ),
       ),
-      header: Column(
+      topicsContent: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_featuredPassage != null) ...[
