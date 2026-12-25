@@ -776,17 +776,21 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
 
-        // Open search in book and search for 'Where is God'
+        // Open book-scoped SearchScreen and search for 'Where is God'
         await tester.tap(find.byTooltip('Search in Book'));
         await tester.pumpAndSettle();
+        expect(find.byKey(const Key('search_book_scope_chip')), findsOneWidget);
 
         await tester.enterText(find.byType(TextField), 'Where is God');
+        await tester.pump(const Duration(milliseconds: 250));
         await tester.pumpAndSettle();
 
-        // Tap the first search result
-        await tester.tap(find.byType(ListTile).first);
+        // Tap the Volume 1 search result card
+        final vol1Result = find.text('Baltimore Catechism No. 1 — Q. 15');
+        expect(vol1Result, findsOneWidget);
+        await tester.tap(vol1Result);
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump(const Duration(milliseconds: 300));
 
         // Should have navigated to Section 3 and highlighted the matched QA item
         expect(find.text('Section 3 of 35'), findsOneWidget);
@@ -889,19 +893,23 @@ void main() {
 
         expect(find.byType(ReaderSelectionActionBar), findsOneWidget);
 
-        // Enter search mode and search for a term in Section 2 ("Where is God")
+        // Open book-scoped SearchScreen and search for a term in Section 2 ("Where is God")
         await tester.tap(find.byTooltip('Search in Book'));
         await tester.pumpAndSettle();
 
         expect(find.byType(ReaderSelectionActionBar), findsNothing);
+        expect(find.byKey(const Key('search_book_scope_chip')), findsOneWidget);
 
         await tester.enterText(find.byType(TextField), 'Where is God');
+        await tester.pump(const Duration(milliseconds: 250));
         await tester.pumpAndSettle();
 
-        // Tap the first result (in Section 2 'Lesson 2', which has fewer items than highIndex)
-        await tester.tap(find.byType(ListTile).first);
+        // Tap the Volume 1 result (in Section 2 'Lesson 2', which has fewer items than highIndex)
+        final vol1Result = find.text('Baltimore Catechism No. 1 — Q. 15');
+        expect(vol1Result, findsOneWidget);
+        await tester.tap(vol1Result);
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump(const Duration(milliseconds: 300));
 
         expect(tester.takeException(), isNull);
         expect(find.text('Section 3 of 35'), findsOneWidget);
