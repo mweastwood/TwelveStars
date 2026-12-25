@@ -6,27 +6,32 @@ import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/thematic_bookmark_helper.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/library/library_catalog_view.dart';
-import 'package:twelve_stars/widgets/library/library_saved_sheet.dart';
 import 'package:twelve_stars/widgets/library/library_thematic_shelf.dart';
 import 'package:twelve_stars/widgets/library/library_thematic_spark_card.dart';
 
 class LibraryTabController {
-  VoidCallback? _onShowSaved;
+  VoidCallback? _onOpenNotes;
 
-  void showSavedModalSheet() {
-    _onShowSaved?.call();
+  void openNotesScreen() {
+    _onOpenNotes?.call();
   }
 
-  void attach({required VoidCallback onShowSaved}) {
-    _onShowSaved = onShowSaved;
+  /// Legacy alias for [openNotesScreen].
+  void showSavedModalSheet() {
+    openNotesScreen();
+  }
+
+  void attach({required VoidCallback onOpenNotes}) {
+    _onOpenNotes = onOpenNotes;
   }
 
   void detach() {
-    _onShowSaved = null;
+    _onOpenNotes = null;
   }
 }
 
@@ -35,8 +40,16 @@ class LibraryTab extends StatefulWidget {
 
   final LibraryTabController? controller;
   final List<LibraryBookItem>? catalog;
+  final ValueChanged<FavoritePassage>? onSelectBibleFavorite;
+  final ValueChanged<UserComment>? onSelectBibleComment;
 
-  const LibraryTab({super.key, this.controller, this.catalog});
+  const LibraryTab({
+    super.key,
+    this.controller,
+    this.catalog,
+    this.onSelectBibleFavorite,
+    this.onSelectBibleComment,
+  });
 
   @override
   State<LibraryTab> createState() => _LibraryTabState();
@@ -44,10 +57,6 @@ class LibraryTab extends StatefulWidget {
 
 class _LibraryTabState extends State<LibraryTab> {
   List<LibraryBookmark> _favorites = [];
-  bool _loadingFavorites = true;
-
-  List<UserComment> _comments = [];
-  bool _loadingComments = true;
 
   BookReadingPosition? _latestReadingPosition;
   Map<String, BookReadingPosition> _readingPositionsByBook = const {};
@@ -63,9 +72,8 @@ class _LibraryTabState extends State<LibraryTab> {
   @override
   void initState() {
     super.initState();
-    widget.controller?.attach(onShowSaved: _showSavedModalSheet);
+    widget.controller?.attach(onOpenNotes: _openNotesScreen);
     _loadFavorites();
-    _loadComments();
     _loadLatestReadingPosition();
     _loadDeskBooks();
     _loadAllRibbons();
@@ -77,7 +85,7 @@ class _LibraryTabState extends State<LibraryTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?.detach();
-      widget.controller?.attach(onShowSaved: _showSavedModalSheet);
+      widget.controller?.attach(onOpenNotes: _openNotesScreen);
     }
   }
 
@@ -126,7 +134,6 @@ class _LibraryTabState extends State<LibraryTab> {
       if (!mounted) return;
       setState(() {
         _favorites = result.updatedBookmarks;
-        _loadingFavorites = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -195,35 +202,14 @@ class _LibraryTabState extends State<LibraryTab> {
 
   Future<void> _loadFavorites() async {
     if (!mounted) return;
-    setState(() => _loadingFavorites = true);
     try {
       final favs = await BibleDatabaseHelper.db.getLibraryBookmarks();
       if (mounted) {
         setState(() {
           _favorites = favs;
-          _loadingFavorites = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _loadingFavorites = false);
-    }
-  }
-
-  Future<void> _loadComments() async {
-    if (!mounted) return;
-    setState(() => _loadingComments = true);
-    try {
-      final nonBibleComments = await BibleDatabaseHelper.db
-          .getLibraryComments();
-      if (mounted) {
-        setState(() {
-          _comments = nonBibleComments;
-          _loadingComments = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loadingComments = false);
-    }
+    } catch (_) {}
   }
 
   void _openThemeBrowser({String? themeId}) {
@@ -242,7 +228,6 @@ class _LibraryTabState extends State<LibraryTab> {
     navFuture.then((_) {
       if (!mounted) return;
       _loadFavorites();
-      _loadComments();
       _loadLatestReadingPosition();
       _loadDeskBooks();
       _loadAllRibbons();
@@ -377,66 +362,76 @@ class _LibraryTabState extends State<LibraryTab> {
     navFuture.then((_) {
       if (!mounted) return;
       _loadFavorites();
-      _loadComments();
       _loadLatestReadingPosition();
       _loadDeskBooks();
       _loadAllRibbons();
     });
   }
 
-  void _showSavedModalSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.85,
-          minChildSize: 0.45,
-          maxChildSize: 0.95,
-          expand: false,
-          builder: (childContext, scrollController) {
-            return LibrarySavedSheet(
-              scrollController: scrollController,
-              catalog: _catalog,
-              favorites: _favorites,
-              loadingFavorites: _loadingFavorites,
-              comments: _comments,
-              loadingComments: _loadingComments,
-              onFavoritesChanged: _loadFavorites,
-              onCommentsChanged: _loadComments,
-              onOpenReader:
-                  (
-                    book, {
-                    volumeKey,
-                    assetPath,
-                    sectionIndex,
-                    sectionId,
-                    itemIndex,
-                    subIndex,
-                    questionNumber,
-                  }) {
-                    Navigator.of(sheetContext).pop();
-                    if (!mounted) return;
-                    _openReader(
-                      context,
-                      book,
-                      volumeKey: volumeKey,
-                      assetPath: assetPath,
-                      sectionId: sectionId,
-                      sectionIndex: sectionIndex,
-                      itemIndex: itemIndex,
-                      subIndex: subIndex,
-                      questionNumber: questionNumber,
-                    );
-                  },
-            );
-          },
-        );
-      },
-    );
+  void _openNotesScreen() {
+    final router = GoRouter.maybeOf(context);
+
+    void onSelectLibrary(
+      LibraryBookItem book, {
+      String? volumeKey,
+      String? assetPath,
+      String? sectionId,
+      int? sectionIndex,
+      int? itemIndex,
+      int? subIndex,
+      int? questionNumber,
+    }) {
+      if (router != null) {
+        if (router.canPop()) router.pop();
+      } else if (mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+      if (!mounted) return;
+      _openReader(
+        context,
+        book,
+        volumeKey: volumeKey,
+        assetPath: assetPath,
+        sectionId: sectionId,
+        sectionIndex: sectionIndex,
+        itemIndex: itemIndex,
+        subIndex: subIndex,
+        questionNumber: questionNumber,
+      );
+    }
+
+    final Future<Object?> navFuture = router != null
+        ? router.push(
+            AppRoutes.notes,
+            extra: BibleNotesRouteExtra(
+              initialCorpus: NotesCorpus.library,
+              libraryCatalog: _catalog,
+              onSelectFavorite: widget.onSelectBibleFavorite,
+              onSelectComment: widget.onSelectBibleComment,
+              onSelectLibraryAnnotation: onSelectLibrary,
+              onFavoritesOrCommentsChanged: _loadFavorites,
+            ),
+          )
+        : Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => BibleNotesScreen(
+                initialCorpus: NotesCorpus.library,
+                libraryCatalog: _catalog,
+                onSelectFavorite: widget.onSelectBibleFavorite,
+                onSelectComment: widget.onSelectBibleComment,
+                onSelectLibraryAnnotation: onSelectLibrary,
+                onFavoritesOrCommentsChanged: _loadFavorites,
+              ),
+            ),
+          );
+    navFuture.then((_) {
+      if (!mounted) return;
+      _loadFavorites();
+      _loadLatestReadingPosition();
+      _loadDeskBooks();
+      _loadAllRibbons();
+    });
   }
 
   @override
@@ -448,16 +443,6 @@ class _LibraryTabState extends State<LibraryTab> {
       readingPositionsByBook: _readingPositionsByBook,
       ribbonsByBook: _ribbonsByBook,
       onToggleDesk: _toggleDeskBook,
-      trailingAction: Badge(
-        isLabelVisible: (_favorites.length + _comments.length) > 0,
-        label: Text('${_favorites.length + _comments.length}'),
-        child: IconButton.filledTonal(
-          key: const Key('library_saved_button'),
-          icon: const Icon(Icons.bookmarks_outlined),
-          tooltip: 'Saved Passages & Notes',
-          onPressed: _showSavedModalSheet,
-        ),
-      ),
       topicsContent: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

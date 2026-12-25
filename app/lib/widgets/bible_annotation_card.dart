@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_citation_parser.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/catalog/library_annotation_resolver.dart';
+import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reader/bible_reader_adapter.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/widgets/reader/reader_annotation_chip.dart';
@@ -53,16 +55,124 @@ class BibleAnnotationItem {
   String get citation => formatCitation();
 }
 
-class BibleAnnotationCard extends StatelessWidget {
-  final BibleAnnotationItem item;
+/// Unified model for a Library favorite ([LibraryBookmark]) or Library note
+/// ([UserComment]) displayed in the shared Notes & Favorites screen.
+class LibraryAnnotationItem {
+  final String canonicalBookId;
+  final String bookTitle;
+  final String citation;
+  final String textPreview;
+  final BibleAnnotationType type;
+  final LibraryBookmark? bookmark;
+  final UserComment? comment;
+  final ResolvedLibraryAnnotation resolved;
+  final int sectionIndex;
+  final DateTime createdAt;
+
+  const LibraryAnnotationItem({
+    required this.canonicalBookId,
+    required this.bookTitle,
+    required this.citation,
+    required this.textPreview,
+    required this.type,
+    this.bookmark,
+    this.comment,
+    required this.resolved,
+    required this.sectionIndex,
+    required this.createdAt,
+  });
+
+  factory LibraryAnnotationItem.fromBookmark(
+    LibraryBookmark bookmark,
+    List<LibraryBookItem> catalog,
+  ) {
+    final resolved = resolveLibraryAnnotation(
+      documentId: bookmark.documentId,
+      nodeId: bookmark.nodeId,
+      catalog: catalog,
+    );
+    final canonicalId =
+        resolved.book?.id ??
+        canonicalLibraryBookId(bookmark.documentId, catalog);
+    final bookTitle = resolved.book?.title ?? bookmark.documentId;
+    final parts = bookmark.textPreview.split('\n');
+    final firstLine = parts.first.trim();
+    final citation = firstLine.isNotEmpty ? firstLine : bookTitle;
+    final preview = parts.length > 1 ? parts.sublist(1).join(' ').trim() : '';
+
+    return LibraryAnnotationItem(
+      canonicalBookId: canonicalId,
+      bookTitle: bookTitle,
+      citation: citation,
+      textPreview: preview,
+      type: BibleAnnotationType.favorite,
+      bookmark: bookmark,
+      resolved: resolved,
+      sectionIndex: bookmark.sectionIndex,
+      createdAt: bookmark.createdAt,
+    );
+  }
+
+  factory LibraryAnnotationItem.fromComment(
+    UserComment comment,
+    List<LibraryBookItem> catalog,
+  ) {
+    final resolved = resolveLibraryAnnotation(
+      documentId: comment.documentId,
+      nodeId: comment.nodeId,
+      catalog: catalog,
+    );
+    final canonicalId =
+        resolved.book?.id ??
+        canonicalLibraryBookId(comment.documentId, catalog);
+    final book = resolved.book;
+    final bookTitle = book?.title ?? comment.documentId;
+    String citation = bookTitle;
+    final headerVol = book?.resolveVolume(
+      volumeKey: resolved.volumeKey,
+      fallbackToFirst: false,
+    );
+    if (book != null && headerVol != null) {
+      citation = '${book.title} (${headerVol.shortName})';
+    }
+
+    return LibraryAnnotationItem(
+      canonicalBookId: canonicalId,
+      bookTitle: bookTitle,
+      citation: citation,
+      textPreview: (comment.textPreview ?? '').trim(),
+      type: BibleAnnotationType.comment,
+      comment: comment,
+      resolved: resolved,
+      sectionIndex: comment.sectionIndex,
+      createdAt: comment.createdAt,
+    );
+  }
+
+  int get recordId => bookmark?.id ?? comment?.id ?? 0;
+}
+
+/// Shared card layout for both Bible and Library favorites and notes.
+class ReaderAnnotationCard extends StatelessWidget {
+  final Key? cardKey;
+  final String citation;
+  final IconData? leadingIcon;
+  final BibleAnnotationType type;
+  final String textPreview;
+  final String? commentText;
   final VoidCallback? onOpen;
   final VoidCallback? onCopy;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
-  const BibleAnnotationCard({
+  const ReaderAnnotationCard({
     super.key,
-    required this.item,
+    this.cardKey,
+    required this.citation,
+    this.leadingIcon,
+    required this.type,
+    required this.textPreview,
+    this.commentText,
     this.onOpen,
     this.onCopy,
     this.onEdit,
@@ -72,12 +182,10 @@ class BibleAnnotationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isFav = item.type == BibleAnnotationType.favorite;
+    final isFav = type == BibleAnnotationType.favorite;
 
     return Card(
-      key: Key(
-        'bible_annotation_${item.type.name}_${item.bookNumber}_${item.chapter}_${item.startVerse}',
-      ),
+      key: cardKey,
       margin: const EdgeInsets.only(bottom: 12.0),
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -94,18 +202,27 @@ class BibleAnnotationCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Row: Citation + Badge
+              // Header Row: Optional Source Icon + Citation + Badge
               Row(
                 children: [
+                  if (leadingIcon != null) ...[
+                    Icon(
+                      leadingIcon,
+                      size: 16,
+                      color: theme.colorScheme.primary.withValues(alpha: 0.8),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Expanded(
                     child: Text(
-                      item.citation,
+                      citation,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: theme.colorScheme.primary,
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   isFav
                       ? const ReaderAnnotationChip.favorite(label: 'Favorite')
                       : ReaderAnnotationChip.comments(label: 'Note'),
@@ -113,8 +230,8 @@ class BibleAnnotationCard extends StatelessWidget {
               ),
               const SizedBox(height: 10.0),
 
-              // Scripture Verse Preview
-              if (item.textPreview.isNotEmpty)
+              // Quoted Passage Preview
+              if (textPreview.isNotEmpty)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -134,7 +251,7 @@ class BibleAnnotationCard extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    '"${item.textPreview}"',
+                    '"$textPreview"',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontStyle: FontStyle.italic,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -144,7 +261,7 @@ class BibleAnnotationCard extends StatelessWidget {
                 ),
 
               // Personal Note Block (if comment)
-              if (item.comment != null) ...[
+              if (commentText != null) ...[
                 const SizedBox(height: 10.0),
                 Row(
                   children: [
@@ -165,7 +282,7 @@ class BibleAnnotationCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4.0),
                 Text(
-                  item.comment!.commentText,
+                  commentText!,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurface,
                     fontWeight: FontWeight.w500,
@@ -196,7 +313,7 @@ class BibleAnnotationCard extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     onPressed: onCopy,
                   ),
-                  if (item.type == BibleAnnotationType.comment)
+                  if (type == BibleAnnotationType.comment)
                     IconButton(
                       tooltip: 'Edit note',
                       icon: const Icon(Icons.edit_outlined, size: 18),
@@ -219,6 +336,80 @@ class BibleAnnotationCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class BibleAnnotationCard extends StatelessWidget {
+  final BibleAnnotationItem item;
+  final bool showSourceIcon;
+  final VoidCallback? onOpen;
+  final VoidCallback? onCopy;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  const BibleAnnotationCard({
+    super.key,
+    required this.item,
+    this.showSourceIcon = false,
+    this.onOpen,
+    this.onCopy,
+    this.onEdit,
+    this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ReaderAnnotationCard(
+      cardKey: Key(
+        'bible_annotation_${item.type.name}_${item.bookNumber}_${item.chapter}_${item.startVerse}',
+      ),
+      citation: item.citation,
+      leadingIcon: showSourceIcon ? Icons.menu_book_rounded : null,
+      type: item.type,
+      textPreview: item.textPreview,
+      commentText: item.comment?.commentText,
+      onOpen: onOpen,
+      onCopy: onCopy,
+      onEdit: onEdit,
+      onDelete: onDelete,
+    );
+  }
+}
+
+class LibraryAnnotationCard extends StatelessWidget {
+  final LibraryAnnotationItem item;
+  final bool showSourceIcon;
+  final VoidCallback? onOpen;
+  final VoidCallback? onCopy;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  const LibraryAnnotationCard({
+    super.key,
+    required this.item,
+    this.showSourceIcon = false,
+    this.onOpen,
+    this.onCopy,
+    this.onEdit,
+    this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ReaderAnnotationCard(
+      cardKey: Key(
+        'library_annotation_${item.type.name}_${item.canonicalBookId}_${item.recordId}',
+      ),
+      citation: item.citation,
+      leadingIcon: showSourceIcon ? Icons.library_books_rounded : null,
+      type: item.type,
+      textPreview: item.textPreview,
+      commentText: item.comment?.commentText,
+      onOpen: onOpen,
+      onCopy: onCopy,
+      onEdit: onEdit,
+      onDelete: onDelete,
     );
   }
 }

@@ -593,7 +593,7 @@ class BibleTabState extends State<BibleTab>
     return true;
   }
 
-  void _openNotesScreen() {
+  void openNotesScreen() {
     final currentRef =
         _allChapters.isNotEmpty && _currentPageIndex < _allChapters.length
         ? _allChapters[_currentPageIndex]
@@ -601,8 +601,9 @@ class BibleTabState extends State<BibleTab>
     final router = GoRouter.maybeOf(context);
     if (router != null) {
       router.push(
-        AppRoutes.bibleNotes,
+        AppRoutes.notes,
         extra: BibleNotesRouteExtra(
+          initialCorpus: NotesCorpus.bible,
           currentBook: currentRef?.book,
           currentChapter: currentRef?.chapter,
           onSelectFavorite: (fav) {
@@ -620,6 +621,7 @@ class BibleTabState extends State<BibleTab>
         context,
         MaterialPageRoute(
           builder: (context) => BibleNotesScreen(
+            initialCorpus: NotesCorpus.bible,
             currentBook: currentRef?.book,
             currentChapter: currentRef?.chapter,
             onSelectFavorite: (fav) {
@@ -877,20 +879,7 @@ class BibleTabState extends State<BibleTab>
               ),
             ),
 
-          // 4. Notes FAB (floats above collapsed bottom sheet when not selecting verses)
-          if (!_isPanelExpanded && !_isSelectingVerses)
-            Positioned(
-              right: 16,
-              bottom: 88, // float 16px above collapsed bottom sheet (72px)
-              child: FloatingActionButton.extended(
-                key: const Key('bible_notes_fab'),
-                onPressed: _openNotesScreen,
-                icon: const Icon(Icons.edit_note_rounded),
-                label: const Text('Notes'),
-              ),
-            ),
-
-          // 5. Persistent Peeking Bottom Panel
+          // 4. Persistent Peeking Bottom Panel
           Positioned(
             left: 0,
             right: 0,

@@ -328,7 +328,9 @@ void main() {
       },
     );
 
-    testWidgets('/bible/notes renders BibleNotesScreen', (tester) async {
+    testWidgets('/bible/notes and /notes render unified BibleNotesScreen', (
+      tester,
+    ) async {
       final router = createAppRouter(initialLocation: AppRoutes.bibleNotes);
       addTearDown(router.dispose);
 
@@ -337,6 +339,24 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.byType(BibleNotesScreen), findsOneWidget);
+      expect(find.byKey(const Key('breadcrumb_bible')), findsOneWidget);
+
+      router.go(AppRoutes.notes);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(BibleNotesScreen), findsOneWidget);
+      expect(find.byKey(const Key('filter_bible_chip')), findsOneWidget);
+      expect(find.byKey(const Key('filter_library_chip')), findsOneWidget);
+      expect(find.byKey(const Key('breadcrumb_bible')), findsNothing);
+      expect(find.byKey(const Key('breadcrumb_library')), findsNothing);
+
+      router.go('${AppRoutes.notes}?tab=library');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(BibleNotesScreen), findsOneWidget);
+      expect(find.byKey(const Key('breadcrumb_library')), findsOneWidget);
     });
 
     testWidgets(

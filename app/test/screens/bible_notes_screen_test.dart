@@ -110,7 +110,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Bible Notes'), findsOneWidget);
+        expect(find.text('Notes & Favorites'), findsOneWidget);
         expect(find.text('Favorites (3)'), findsOneWidget);
         expect(find.text('Notes (3)'), findsOneWidget);
 
@@ -398,22 +398,27 @@ void main() {
       },
     );
 
-    testWidgets('BibleTab displays Notes FAB and opens BibleNotesScreen', (
+    testWidgets('BibleTab opens unified Notes & Favorites screen without FAB', (
       tester,
     ) async {
+      final bibleKey = GlobalKey<BibleTabState>();
       await tester.pumpWidget(
-        buildTestableWidget(child: const Scaffold(body: BibleTab())),
+        buildTestableWidget(
+          child: Scaffold(body: BibleTab(key: bibleKey)),
+        ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('bible_notes_fab')), findsOneWidget);
-      expect(find.text('Notes'), findsOneWidget);
+      expect(find.byKey(const Key('bible_notes_fab')), findsNothing);
 
-      await tester.tap(find.byKey(const Key('bible_notes_fab')));
+      bibleKey.currentState!.openNotesScreen();
       await tester.pumpAndSettle();
 
       expect(find.byType(BibleNotesScreen), findsOneWidget);
-      expect(find.text('Bible Notes'), findsOneWidget);
+      expect(find.text('Notes & Favorites'), findsOneWidget);
+      expect(find.byType(SegmentedButton<NotesCorpus>), findsNothing);
+      expect(find.byKey(const Key('filter_bible_chip')), findsOneWidget);
+      expect(find.byKey(const Key('filter_library_chip')), findsOneWidget);
       expect(
         find.byKey(const Key('bible_notes_scope_segmented_button')),
         findsOneWidget,
@@ -421,7 +426,13 @@ void main() {
       expect(find.byKey(const Key('breadcrumb_bible')), findsOneWidget);
       expect(find.byKey(const Key('breadcrumb_book')), findsOneWidget);
       expect(find.byKey(const Key('breadcrumb_chapter')), findsOneWidget);
-      expect(find.text('Bible'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('breadcrumb_bible')),
+          matching: find.text('Bible'),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byKey(const Key('breadcrumb_book')),
@@ -452,7 +463,13 @@ void main() {
         expect(find.byKey(const Key('breadcrumb_bible')), findsOneWidget);
         expect(find.byKey(const Key('breadcrumb_book')), findsOneWidget);
         expect(find.byKey(const Key('breadcrumb_chapter')), findsOneWidget);
-        expect(find.text('Bible'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('breadcrumb_bible')),
+            matching: find.text('Bible'),
+          ),
+          findsOneWidget,
+        );
         expect(
           find.descendant(
             of: find.byKey(const Key('breadcrumb_book')),
@@ -828,6 +845,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: BibleNotesScreen(
+            initialCorpus: NotesCorpus.bible,
             initialFavorites: mockFavorites,
             initialComments: mockComments,
           ),
@@ -918,6 +936,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             home: BibleNotesScreen(
+              initialCorpus: NotesCorpus.bible,
               initialFavorites: mockFavorites,
               initialComments: mockComments,
             ),
@@ -1018,6 +1037,122 @@ void main() {
 
         expect(find.text('Psalms 22:1-2 (Modern 23:1-2)'), findsOneWidget);
         expect(find.text('Chapter 22 (23)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'merges Bible and Library annotations by default, filters cleanly via FilterChips (no SegmentedButton), edits Library notes, and renders cleanly at 320px with 2.0x text scale',
+      (tester) async {
+        await testDb.saveLibraryBookmark(
+          LibraryBookmarksCompanion.insert(
+            documentId: 'didache_lightfoot',
+            sectionIndex: 0,
+            nodeId: 'ch1_0',
+            textPreview:
+                'The Didache, Chapter 1\nThere are two ways, one of life and one of death.',
+            createdAt: DateTime(2026, 2, 1),
+          ),
+        );
+        await testDb.saveComment(
+          UserCommentsCompanion.insert(
+            documentId: 'baltimore_catechism',
+            sectionIndex: 0,
+            nodeId: 'no1:lesson_01_1',
+            commentText: 'Original Baltimore note',
+            textPreview: const Value('Who made the world? God made the world.'),
+            createdAt: DateTime(2026, 2, 2),
+          ),
+        );
+
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 640),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: BibleNotesScreen(
+                initialFavorites: mockFavorites,
+                initialComments: mockComments,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(SegmentedButton<NotesCorpus>), findsNothing);
+        expect(find.byKey(const Key('filter_bible_chip')), findsOneWidget);
+        expect(find.byKey(const Key('filter_library_chip')), findsOneWidget);
+
+        // Merged All view displays BOTH Library and Bible items together
+        expect(find.text('Original Baltimore note'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Romans 8:28'),
+          200,
+          scrollable: find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(find.text('Romans 8:28'), findsOneWidget);
+
+        // Filter to Library only via FilterChip
+        await tester.tap(find.byKey(const Key('filter_library_chip')));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Original Baltimore note'), findsOneWidget);
+        expect(find.text('Romans 8:28'), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('The Didache, Chapter 1'),
+          200,
+          scrollable: find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(find.text('The Didache, Chapter 1'), findsOneWidget);
+
+        // Search filters Library annotations
+        await tester.enterText(
+          find.byKey(const Key('bible_notes_search_field')),
+          'Baltimore',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Original Baltimore note'), findsOneWidget);
+        expect(find.text('The Didache, Chapter 1'), findsNothing);
+
+        // Edit Library note via shared edit dialog
+        await tester.tap(find.byTooltip('Edit note'));
+        await tester.pumpAndSettle();
+        final dialogField = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        );
+        await tester.enterText(dialogField, 'Updated Baltimore reflection');
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Updated Baltimore reflection'), findsOneWidget);
+        expect(find.text('Original Baltimore note'), findsNothing);
+
+        // Tapping Library chip again clears source filter back to merged All view
+        await tester.enterText(
+          find.byKey(const Key('bible_notes_search_field')),
+          '',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('filter_library_chip')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('breadcrumb_library')), findsNothing);
       },
     );
   });

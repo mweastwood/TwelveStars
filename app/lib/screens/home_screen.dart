@@ -338,6 +338,34 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
+  void _navigateToBibleFavorite(FavoritePassage fav) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(AppRoutes.biblePathForFavorite(fav));
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+    if (_isSearching) _closeSearch();
+    setState(() => _currentTab = 2);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bibleTabKey.currentState?.navigateToFavorite(fav);
+    });
+  }
+
+  void _navigateToBibleComment(UserComment comment) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(AppRoutes.biblePathForComment(comment));
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+    if (_isSearching) _closeSearch();
+    setState(() => _currentTab = 2);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bibleTabKey.currentState?.navigateToComment(comment);
+    });
+  }
+
   Widget _buildActiveTab(ThemeData theme, {required bool isWide}) {
     switch (_currentTab) {
       case 0:
@@ -378,7 +406,11 @@ class _HomeScreenState extends State<HomeScreen>
       case 2:
         return BibleTab(key: _bibleTabKey, fontSize: _fontSize);
       case 3:
-        return LibraryTab(controller: _libraryTabController);
+        return LibraryTab(
+          controller: _libraryTabController,
+          onSelectBibleFavorite: _navigateToBibleFavorite,
+          onSelectBibleComment: _navigateToBibleComment,
+        );
       default:
         return const SizedBox.shrink();
     }
@@ -496,13 +528,22 @@ class _HomeScreenState extends State<HomeScreen>
                 tooltip: 'Search prayers',
                 onPressed: _openSearch,
               ),
+            if (_currentTab == 2)
+              IconButton(
+                key: const Key('bible_notes_appbar_button'),
+                icon: const Icon(Icons.edit_note_rounded),
+                tooltip: 'Notes & Favorites',
+                onPressed: () {
+                  _bibleTabKey.currentState?.openNotesScreen();
+                },
+              ),
           ] else if (_currentTab == 3) ...[
             IconButton(
               key: const Key('library_saved_appbar_button'),
-              icon: const Icon(Icons.bookmarks_outlined),
-              tooltip: 'Saved Passages & Notes',
+              icon: const Icon(Icons.edit_note_rounded),
+              tooltip: 'Notes & Favorites',
               onPressed: () {
-                _libraryTabController.showSavedModalSheet();
+                _libraryTabController.openNotesScreen();
               },
             ),
           ],
@@ -696,42 +737,17 @@ class _HomeScreenState extends State<HomeScreen>
           ListTile(
             key: const Key('drawer_bible_notes_tile'),
             leading: const Icon(Icons.edit_note_rounded),
-            title: const Text('Bible Notes'),
+            title: const Text('Notes & Favorites'),
             onTap: () {
               final router = GoRouter.maybeOf(context);
               Navigator.pop(context); // Close drawer
-              void onSelectFav(FavoritePassage fav) {
-                if (router != null) {
-                  router.go(AppRoutes.biblePathForFavorite(fav));
-                } else {
-                  Navigator.pop(context);
-                }
-                if (_isSearching) _closeSearch();
-                setState(() => _currentTab = 2); // Switch to Bible tab
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _bibleTabKey.currentState?.navigateToFavorite(fav);
-                });
-              }
-
-              void onSelectComm(UserComment comment) {
-                if (router != null) {
-                  router.go(AppRoutes.biblePathForComment(comment));
-                } else {
-                  Navigator.pop(context);
-                }
-                if (_isSearching) _closeSearch();
-                setState(() => _currentTab = 2); // Switch to Bible tab
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _bibleTabKey.currentState?.navigateToComment(comment);
-                });
-              }
 
               if (router != null) {
                 router.push(
-                  AppRoutes.bibleNotes,
+                  AppRoutes.notes,
                   extra: BibleNotesRouteExtra(
-                    onSelectFavorite: onSelectFav,
-                    onSelectComment: onSelectComm,
+                    onSelectFavorite: _navigateToBibleFavorite,
+                    onSelectComment: _navigateToBibleComment,
                   ),
                 );
               } else {
@@ -739,8 +755,8 @@ class _HomeScreenState extends State<HomeScreen>
                   context,
                   MaterialPageRoute(
                     builder: (context) => BibleNotesScreen(
-                      onSelectFavorite: onSelectFav,
-                      onSelectComment: onSelectComm,
+                      onSelectFavorite: _navigateToBibleFavorite,
+                      onSelectComment: _navigateToBibleComment,
                     ),
                   ),
                 );

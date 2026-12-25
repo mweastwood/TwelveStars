@@ -1,45 +1,90 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/bible_numbering_mapper.dart';
+import 'package:twelve_stars/logic/catalog/library_annotation_resolver.dart';
+import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
+import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/widgets/bible_annotation_card.dart';
 import 'package:twelve_stars/widgets/bible_chapter_view.dart';
 import 'package:twelve_stars/widgets/reader/bible_notes_filter_header.dart';
 import 'package:twelve_stars/widgets/reader/bible_verse_modals.dart';
 
 export 'package:twelve_stars/widgets/bible_annotation_card.dart'
-    show BibleAnnotationItem, BibleAnnotationType;
+    show
+        BibleAnnotationItem,
+        BibleAnnotationType,
+        LibraryAnnotationCard,
+        LibraryAnnotationItem,
+        ReaderAnnotationCard;
 export 'package:twelve_stars/widgets/reader/bible_notes_filter_header.dart'
-    show BibleNotesScope, BibleNotesFilterHeader;
+    show
+        BibleNotesFilterHeader,
+        BibleNotesScope,
+        LibraryNotesBookOption,
+        LibraryNotesScope,
+        NotesCorpus;
+
+/// Callback invoked when the user opens a saved Library favorite or note from
+/// [BibleNotesScreen] (`NotesAndFavoritesScreen`).
+typedef LibraryAnnotationSelectCallback =
+    void Function(
+      LibraryBookItem book, {
+      String? volumeKey,
+      String? assetPath,
+      String? sectionId,
+      int? sectionIndex,
+      int? itemIndex,
+      int? subIndex,
+      int? questionNumber,
+    });
+
+/// Unified alias for the shared Bible & Library Notes & Favorites screen.
+typedef NotesAndFavoritesScreen = BibleNotesScreen;
 
 class BibleNotesScreen extends StatefulWidget {
   static ValueNotifier<int> get annotationsRevision =>
       BibleChapterView.annotationsRevision;
 
+  /// Optional initial source filter (`null` = All merged Bible + Library).
+  final NotesCorpus? initialCorpus;
   final ValueChanged<FavoritePassage>? onSelectFavorite;
   final ValueChanged<UserComment>? onSelectComment;
+  final LibraryAnnotationSelectCallback? onSelectLibraryAnnotation;
   final VoidCallback? onFavoritesOrCommentsChanged;
   final List<FavoritePassage>? initialFavorites;
   final List<UserComment>? initialComments;
+  final List<LibraryBookmark>? initialLibraryFavorites;
+  final List<UserComment>? initialLibraryComments;
+  final List<LibraryBookItem>? libraryCatalog;
   final BibleBook? currentBook;
   final int? currentChapter;
   final BibleNotesScope? initialScope;
+  final String? currentLibraryBookId;
 
   const BibleNotesScreen({
     super.key,
+    this.initialCorpus,
     this.onSelectFavorite,
     this.onSelectComment,
+    this.onSelectLibraryAnnotation,
     this.onFavoritesOrCommentsChanged,
     this.initialFavorites,
     this.initialComments,
+    this.initialLibraryFavorites,
+    this.initialLibraryComments,
+    this.libraryCatalog,
     this.currentBook,
     this.currentChapter,
     this.initialScope,
+    this.currentLibraryBookId,
   });
 
   @override
@@ -48,22 +93,38 @@ class BibleNotesScreen extends StatefulWidget {
 
 class _BibleNotesScreenState extends State<BibleNotesScreen>
     with UserSettingsStateMixin<BibleNotesScreen> {
+  NotesCorpus? _corpus;
+
+  // Bible state
   List<FavoritePassage> _favorites = [];
   List<UserComment> _comments = [];
   List<BibleAnnotationItem> _cachedUnifiedItems = const [];
-  bool _isLoading = true;
-  bool _hasMutatedData = false;
-
   BibleBook? _activeBook;
   int? _activeChapter;
   late BibleNotesScope _scope;
 
+  // Library state
+  List<LibraryBookmark> _libraryFavorites = [];
+  List<UserComment> _libraryComments = [];
+  List<LibraryAnnotationItem> _cachedLibraryItems = const [];
+  String? _activeLibraryBookId;
+  late LibraryNotesScope _libraryScope;
+
+  bool _isLoading = true;
+  bool _hasMutatedBibleData = false;
+  bool _hasMutatedLibraryData = false;
+  int _loadGeneration = 0;
+
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _listScrollController = ScrollController();
   BibleAnnotationType? _selectedTypeFilter;
 
   BibleNumberingSystem get _numberingSystem =>
       currentSettings.bibleNumberingSystem;
+
+  List<LibraryBookItem> get _effectiveLibraryCatalog =>
+      widget.libraryCatalog ?? LibraryHelper.getCatalog();
 
   @override
   void onUserSettingsChanged(UserSettings settings) {
@@ -73,6 +134,14 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
   @override
   void initState() {
     super.initState();
+    _corpus =
+        widget.initialCorpus ??
+        (widget.currentBook != null
+            ? NotesCorpus.bible
+            : (widget.currentLibraryBookId != null &&
+                      widget.currentLibraryBookId!.isNotEmpty
+                  ? NotesCorpus.library
+                  : null));
     _activeBook = widget.currentBook;
     _activeChapter = widget.currentChapter;
     _scope =
@@ -82,19 +151,87 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
                   ? BibleNotesScope.chapter
                   : BibleNotesScope.book)
             : BibleNotesScope.all);
+
+    final rawLibraryBookId = widget.currentLibraryBookId;
+    if (rawLibraryBookId != null && rawLibraryBookId.isNotEmpty) {
+      _activeLibraryBookId = canonicalLibraryBookId(
+        rawLibraryBookId,
+        _effectiveLibraryCatalog,
+      );
+      _libraryScope = LibraryNotesScope.book;
+    } else {
+      _activeLibraryBookId = null;
+      _libraryScope = LibraryNotesScope.all;
+    }
+
     _loadData();
+  }
+
+  @override
+  void didUpdateWidget(covariant BibleNotesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialCorpus != oldWidget.initialCorpus ||
+        widget.currentBook != oldWidget.currentBook ||
+        widget.currentChapter != oldWidget.currentChapter ||
+        widget.currentLibraryBookId != oldWidget.currentLibraryBookId) {
+      setState(() {
+        _corpus =
+            widget.initialCorpus ??
+            (widget.currentBook != null
+                ? NotesCorpus.bible
+                : (widget.currentLibraryBookId != null &&
+                          widget.currentLibraryBookId!.isNotEmpty
+                      ? NotesCorpus.library
+                      : null));
+        _activeBook = widget.currentBook;
+        _activeChapter = widget.currentChapter;
+        _scope =
+            widget.initialScope ??
+            (_activeBook != null
+                ? (_activeChapter != null
+                      ? BibleNotesScope.chapter
+                      : BibleNotesScope.book)
+                : BibleNotesScope.all);
+        final rawLibraryBookId = widget.currentLibraryBookId;
+        if (rawLibraryBookId != null && rawLibraryBookId.isNotEmpty) {
+          _activeLibraryBookId = canonicalLibraryBookId(
+            rawLibraryBookId,
+            _effectiveLibraryCatalog,
+          );
+          _libraryScope = LibraryNotesScope.book;
+        } else {
+          _activeLibraryBookId = null;
+          _libraryScope = LibraryNotesScope.all;
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _listScrollController.dispose();
     super.dispose();
   }
 
+  void _resetScrollToTop() {
+    if (_listScrollController.hasClients) {
+      _listScrollController.jumpTo(0);
+    }
+  }
+
   Future<void> _loadData() async {
-    if (!_hasMutatedData &&
+    final generation = ++_loadGeneration;
+    final hasInjectedBible =
+        !_hasMutatedBibleData &&
         widget.initialFavorites != null &&
-        widget.initialComments != null) {
+        widget.initialComments != null;
+    final hasInjectedLibrary =
+        !_hasMutatedLibraryData &&
+        widget.initialLibraryFavorites != null &&
+        widget.initialLibraryComments != null;
+
+    if (hasInjectedBible && hasInjectedLibrary) {
       setState(() {
         _favorites = List<FavoritePassage>.from(widget.initialFavorites!);
         _comments = widget.initialComments!
@@ -102,50 +239,116 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
               (c) => catholicBookAbbrevs.contains(c.documentId.toUpperCase()),
             )
             .toList();
+        _libraryFavorites = List<LibraryBookmark>.from(
+          widget.initialLibraryFavorites!,
+        );
+        _libraryComments = List<UserComment>.from(
+          widget.initialLibraryComments!,
+        );
         _recomputeUnifiedItems();
+        _recomputeLibraryItems();
         _isLoading = false;
       });
       return;
     }
 
-    setState(() => _isLoading = true);
+    if (hasInjectedBible) {
+      _favorites = List<FavoritePassage>.from(widget.initialFavorites!);
+      _comments = widget.initialComments!
+          .where(
+            (c) => catholicBookAbbrevs.contains(c.documentId.toUpperCase()),
+          )
+          .toList();
+      _recomputeUnifiedItems();
+    }
+    if (hasInjectedLibrary) {
+      _libraryFavorites = List<LibraryBookmark>.from(
+        widget.initialLibraryFavorites!,
+      );
+      _libraryComments = List<UserComment>.from(widget.initialLibraryComments!);
+      _recomputeLibraryItems();
+    }
+
+    // If the currently visible corpus already has injected data, avoid flashing
+    // a spinner while the other corpus loads in the background.
+    final activeCorpusReady = switch (_corpus) {
+      NotesCorpus.bible => hasInjectedBible,
+      NotesCorpus.library => hasInjectedLibrary,
+      null => hasInjectedBible || hasInjectedLibrary,
+    };
+    if (!activeCorpusReady) {
+      setState(() => _isLoading = true);
+    } else {
+      setState(() => _isLoading = false);
+    }
+
     try {
-      final dbFavs = await BibleDatabaseHelper.db.getFavorites();
-      final favs = _hasMutatedData
-          ? (widget.initialFavorites == null || dbFavs.isNotEmpty
-                ? dbFavs
-                : _favorites)
-          : (widget.initialFavorites != null
-                ? List<FavoritePassage>.from(widget.initialFavorites!)
-                : dbFavs);
+      List<FavoritePassage> favs = _favorites;
+      List<UserComment> bibleComments = _comments;
+      if (!hasInjectedBible) {
+        final dbFavs = await BibleDatabaseHelper.db.getFavorites();
+        favs = _hasMutatedBibleData
+            ? (widget.initialFavorites == null || dbFavs.isNotEmpty
+                  ? dbFavs
+                  : _favorites)
+            : (widget.initialFavorites != null
+                  ? List<FavoritePassage>.from(widget.initialFavorites!)
+                  : dbFavs);
 
-      final dbComments = await BibleDatabaseHelper.db.getBibleComments();
-      final bibleComments = _hasMutatedData
-          ? (widget.initialComments == null || dbComments.isNotEmpty
-                ? dbComments
-                : _comments)
-          : (widget.initialComments != null
-                ? widget.initialComments!
-                      .where(
-                        (c) => catholicBookAbbrevs.contains(
-                          c.documentId.toUpperCase(),
-                        ),
-                      )
-                      .toList()
-                : dbComments);
+        final dbComments = await BibleDatabaseHelper.db.getBibleComments();
+        bibleComments = _hasMutatedBibleData
+            ? (widget.initialComments == null || dbComments.isNotEmpty
+                  ? dbComments
+                  : _comments)
+            : (widget.initialComments != null
+                  ? widget.initialComments!
+                        .where(
+                          (c) => catholicBookAbbrevs.contains(
+                            c.documentId.toUpperCase(),
+                          ),
+                        )
+                        .toList()
+                  : dbComments);
+      }
 
-      if (mounted) {
+      List<LibraryBookmark> libFavs = _libraryFavorites;
+      List<UserComment> libComments = _libraryComments;
+      if (!hasInjectedLibrary) {
+        final dbLibFavs = await BibleDatabaseHelper.db.getLibraryBookmarks();
+        libFavs = _hasMutatedLibraryData
+            ? (widget.initialLibraryFavorites == null || dbLibFavs.isNotEmpty
+                  ? dbLibFavs
+                  : _libraryFavorites)
+            : (widget.initialLibraryFavorites != null
+                  ? List<LibraryBookmark>.from(widget.initialLibraryFavorites!)
+                  : dbLibFavs);
+
+        final dbLibComments = await BibleDatabaseHelper.db.getLibraryComments();
+        libComments = _hasMutatedLibraryData
+            ? (widget.initialLibraryComments == null || dbLibComments.isNotEmpty
+                  ? dbLibComments
+                  : _libraryComments)
+            : (widget.initialLibraryComments != null
+                  ? List<UserComment>.from(widget.initialLibraryComments!)
+                  : dbLibComments);
+      }
+
+      if (mounted && generation == _loadGeneration) {
         setState(() {
           _favorites = favs;
           _comments = bibleComments;
+          _libraryFavorites = libFavs;
+          _libraryComments = libComments;
           _recomputeUnifiedItems();
+          _recomputeLibraryItems();
           _isLoading = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(() {
           _recomputeUnifiedItems();
+          _recomputeLibraryItems();
           _isLoading = false;
         });
       }
@@ -212,7 +415,28 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
     _cachedUnifiedItems = items;
   }
 
-  bool _matchesScope(
+  void _recomputeLibraryItems() {
+    final catalog = _effectiveLibraryCatalog;
+    final items = <LibraryAnnotationItem>[
+      for (final fav in _libraryFavorites)
+        LibraryAnnotationItem.fromBookmark(fav, catalog),
+      for (final comment in _libraryComments)
+        LibraryAnnotationItem.fromComment(comment, catalog),
+    ];
+
+    // Most recent first, with deterministic tiebreakers.
+    items.sort((a, b) {
+      final dateCmp = b.createdAt.compareTo(a.createdAt);
+      if (dateCmp != 0) return dateCmp;
+      final titleCmp = a.bookTitle.compareTo(b.bookTitle);
+      if (titleCmp != 0) return titleCmp;
+      return b.recordId.compareTo(a.recordId);
+    });
+
+    _cachedLibraryItems = items;
+  }
+
+  bool _matchesBibleScope(
     BibleAnnotationItem item, [
     BibleNotesScope? scopeOverride,
   ]) {
@@ -232,7 +456,18 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
     }
   }
 
-  List<BibleAnnotationItem> _getFilteredItems([
+  bool _matchesLibraryScope(
+    LibraryAnnotationItem item, [
+    LibraryNotesScope? scopeOverride,
+  ]) {
+    final scope = scopeOverride ?? _libraryScope;
+    if (scope == LibraryNotesScope.all || _activeLibraryBookId == null) {
+      return true;
+    }
+    return item.canonicalBookId == _activeLibraryBookId;
+  }
+
+  List<BibleAnnotationItem> _getFilteredBibleItems([
     List<BibleAnnotationItem>? items,
   ]) {
     final unified = items ?? _cachedUnifiedItems;
@@ -243,7 +478,7 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
         return false;
       }
 
-      if (!_matchesScope(item)) {
+      if (_corpus == NotesCorpus.bible && !_matchesBibleScope(item)) {
         return false;
       }
 
@@ -272,10 +507,75 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
     }).toList();
   }
 
-  void _onOpenItem(BibleAnnotationItem item) {
+  List<LibraryAnnotationItem> _getFilteredLibraryItems([
+    List<LibraryAnnotationItem>? items,
+  ]) {
+    final unified = items ?? _cachedLibraryItems;
+    final query = _searchQuery.trim().toLowerCase();
+
+    return unified.where((item) {
+      if (_selectedTypeFilter != null && item.type != _selectedTypeFilter) {
+        return false;
+      }
+      if (_corpus == NotesCorpus.library && !_matchesLibraryScope(item)) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+
+      final matchBook = item.bookTitle.toLowerCase().contains(query);
+      final matchCitation = item.citation.toLowerCase().contains(query);
+      final matchPreview = item.textPreview.toLowerCase().contains(query);
+      final matchComment =
+          item.comment != null &&
+          item.comment!.commentText.toLowerCase().contains(query);
+
+      return matchBook || matchCitation || matchPreview || matchComment;
+    }).toList();
+  }
+
+  List<LibraryNotesBookOption> _buildLibraryBookOptions() {
+    final titlesById = <String, String>{};
+    final catalog = _effectiveLibraryCatalog;
+
+    for (final item in _cachedLibraryItems) {
+      titlesById.putIfAbsent(item.canonicalBookId, () => item.bookTitle);
+    }
+    if (_activeLibraryBookId != null &&
+        !titlesById.containsKey(_activeLibraryBookId)) {
+      final book = LibraryCatalog.findBookById(
+        _activeLibraryBookId!,
+        catalog: catalog,
+      );
+      titlesById[_activeLibraryBookId!] = book?.title ?? _activeLibraryBookId!;
+    }
+
+    final options = titlesById.entries
+        .map((e) => LibraryNotesBookOption(bookId: e.key, title: e.value))
+        .toList();
+    options.sort((a, b) => a.title.compareTo(b.title));
+    return options;
+  }
+
+  String? _resolveLibraryBookTitle(String? bookId) {
+    if (bookId == null) return null;
+    final book = LibraryCatalog.findBookById(
+      bookId,
+      catalog: _effectiveLibraryCatalog,
+    );
+    if (book != null) return book.title;
+    for (final item in _cachedLibraryItems) {
+      if (item.canonicalBookId == bookId) return item.bookTitle;
+    }
+    return bookId;
+  }
+
+  void _onOpenBibleItem(BibleAnnotationItem item) {
+    final router = GoRouter.maybeOf(context);
     if (item.type == BibleAnnotationType.favorite && item.favorite != null) {
       if (widget.onSelectFavorite != null) {
         widget.onSelectFavorite!(item.favorite!);
+      } else if (router != null) {
+        router.go(AppRoutes.biblePathForFavorite(item.favorite!));
       } else {
         Navigator.pop(context, item.favorite);
       }
@@ -283,19 +583,96 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
         item.comment != null) {
       if (widget.onSelectComment != null) {
         widget.onSelectComment!(item.comment!);
+      } else if (router != null) {
+        router.go(AppRoutes.biblePathForComment(item.comment!));
       } else {
         Navigator.pop(context, item.comment);
       }
     }
   }
 
-  Future<void> _copyItem(BibleAnnotationItem item) async {
-    final buffer = StringBuffer(item.citation);
-    if (item.textPreview.isNotEmpty) {
-      buffer.write('\n"${item.textPreview}"');
+  void _onOpenLibraryItem(LibraryAnnotationItem item) {
+    final resolved = item.resolved;
+    final book = resolved.book;
+    if (book == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not locate this book in the library.'),
+        ),
+      );
+      return;
     }
-    if (item.comment != null) {
-      buffer.write('\nNote: ${item.comment!.commentText}');
+
+    if (widget.onSelectLibraryAnnotation != null) {
+      widget.onSelectLibraryAnnotation!(
+        book,
+        volumeKey: resolved.volumeKey,
+        assetPath: resolved.assetPath,
+        sectionId: resolved.sectionId,
+        sectionIndex: item.sectionIndex,
+        itemIndex: resolved.itemIndex,
+        subIndex: resolved.subIndex,
+        questionNumber: resolved.questionNumber,
+      );
+      return;
+    }
+
+    final router = GoRouter.maybeOf(context);
+    final sessionId = DateTime.now().millisecondsSinceEpoch.toString();
+    final Future<Object?> navFuture = router != null
+        ? router.push(
+            AppRoutes.libraryBookPath(
+              book.id,
+              volumeKey: resolved.volumeKey,
+              sectionId: resolved.sectionId,
+              questionNumber: resolved.questionNumber,
+              itemIndex: resolved.itemIndex,
+              subIndex: resolved.subIndex,
+            ),
+            extra: LibraryReaderRouteExtra(
+              bookItem: book,
+              initialVolumeKey: resolved.volumeKey,
+              initialAssetPath: resolved.assetPath,
+              initialSectionId: resolved.sectionId,
+              initialSectionIndex: item.sectionIndex,
+              initialQuestionNumber: resolved.questionNumber,
+              initialItemIndex: resolved.itemIndex,
+              initialSubIndex: resolved.subIndex,
+              navigationSessionId: sessionId,
+            ),
+          )
+        : Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => LibraryReaderScreen(
+                bookItem: book,
+                initialVolumeKey: resolved.volumeKey,
+                initialAssetPath: resolved.assetPath,
+                initialSectionId: resolved.sectionId,
+                initialSectionIndex: item.sectionIndex,
+                initialQuestionNumber: resolved.questionNumber,
+                initialItemIndex: resolved.itemIndex,
+                initialSubIndex: resolved.subIndex,
+                navigationSessionId: sessionId,
+              ),
+            ),
+          );
+    navFuture.then((_) {
+      if (mounted) _loadData();
+    });
+  }
+
+  Future<void> _copyAnnotation({
+    required String citation,
+    required String textPreview,
+    String? commentText,
+  }) async {
+    final buffer = StringBuffer(citation);
+    if (textPreview.isNotEmpty) {
+      buffer.write('\n"$textPreview"');
+    }
+    if (commentText != null && commentText.isNotEmpty) {
+      buffer.write('\nNote: $commentText');
     }
     await Clipboard.setData(ClipboardData(text: buffer.toString()));
 
@@ -303,14 +680,14 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Copied ${item.citation} to clipboard'),
+          content: Text('Copied $citation to clipboard'),
           duration: const Duration(seconds: 2),
         ),
       );
     }
   }
 
-  Future<void> _editComment(UserComment comment) async {
+  Future<void> _editBibleComment(UserComment comment) async {
     final book =
         catholicBooksByAbbrev[comment.documentId.toUpperCase()] ??
         catholicBooks.first;
@@ -330,7 +707,7 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
       commentId: comment.id,
       initialText: comment.commentText,
       onCommentUpdated: (updatedText) async {
-        _hasMutatedData = true;
+        _hasMutatedBibleData = true;
         _comments = _comments
             .map(
               (c) =>
@@ -344,7 +721,31 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
     );
   }
 
-  Future<void> _deleteItem(BibleAnnotationItem item) async {
+  Future<void> _editLibraryComment(LibraryAnnotationItem item) async {
+    final comment = item.comment;
+    if (comment == null) return;
+
+    await showEditCommentDialog(
+      context: context,
+      citation: item.citation,
+      textPreview: item.textPreview,
+      commentId: comment.id,
+      initialText: comment.commentText,
+      onCommentUpdated: (updatedText) async {
+        _hasMutatedLibraryData = true;
+        _libraryComments = _libraryComments
+            .map(
+              (c) =>
+                  c.id == comment.id ? c.copyWith(commentText: updatedText) : c,
+            )
+            .toList();
+        await _loadData();
+        widget.onFavoritesOrCommentsChanged?.call();
+      },
+    );
+  }
+
+  Future<void> _deleteBibleItem(BibleAnnotationItem item) async {
     final isFav = item.type == BibleAnnotationType.favorite;
     final confirmed = await showDeleteConfirmationDialog(
       context: context,
@@ -380,60 +781,222 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
         );
       }
     }
-    _hasMutatedData = true;
+    _hasMutatedBibleData = true;
     await _loadData();
     BibleChapterView.annotationsRevision.value++;
     widget.onFavoritesOrCommentsChanged?.call();
+  }
+
+  Future<void> _deleteLibraryItem(LibraryAnnotationItem item) async {
+    final isFav = item.type == BibleAnnotationType.favorite;
+    final confirmed = await showDeleteConfirmationDialog(
+      context: context,
+      title: isFav ? 'Remove Favorite' : 'Delete Comment',
+      content: isFav
+          ? 'Are you sure you want to remove "${item.citation}" from your favorites?'
+          : 'Are you sure you want to delete your note on ${item.citation}?',
+      confirmLabel: isFav ? 'Remove' : 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+
+    if (isFav && item.bookmark != null) {
+      await BibleDatabaseHelper.db.deleteLibraryBookmark(item.bookmark!.id);
+      _libraryFavorites = _libraryFavorites
+          .where((f) => f.id != item.bookmark!.id)
+          .toList();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Removed ${item.citation} from Favorites'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } else if (!isFav && item.comment != null) {
+      await BibleDatabaseHelper.db.deleteComment(item.comment!.id);
+      _libraryComments = _libraryComments
+          .where((c) => c.id != item.comment!.id)
+          .toList();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Deleted note on ${item.citation}'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    }
+    _hasMutatedLibraryData = true;
+    await _loadData();
+    widget.onFavoritesOrCommentsChanged?.call();
+  }
+
+  List<Widget> _buildMergedAllCards({
+    required List<BibleAnnotationItem> bibleItems,
+    required List<LibraryAnnotationItem> libraryItems,
+  }) {
+    final entries =
+        <
+          ({DateTime createdAt, bool hasTimestamp, int tieOrder, Widget card})
+        >[];
+
+    for (int i = 0; i < bibleItems.length; i++) {
+      final item = bibleItems[i];
+      entries.add((
+        createdAt: item.createdAt,
+        hasTimestamp: item.createdAt.millisecondsSinceEpoch > 0,
+        tieOrder: i,
+        card: _buildBibleAnnotationCard(item, showSourceIcon: true),
+      ));
+    }
+    for (int i = 0; i < libraryItems.length; i++) {
+      final item = libraryItems[i];
+      entries.add((
+        createdAt: item.createdAt,
+        hasTimestamp: item.createdAt.millisecondsSinceEpoch > 0,
+        tieOrder: bibleItems.length + i,
+        card: _buildLibraryAnnotationCard(item, showSourceIcon: true),
+      ));
+    }
+
+    // Timestamped items newest-first, followed by untimestamped Bible favorites
+    // in canonical biblical order.
+    entries.sort((a, b) {
+      if (a.hasTimestamp != b.hasTimestamp) {
+        return a.hasTimestamp ? -1 : 1;
+      }
+      if (a.hasTimestamp && b.hasTimestamp) {
+        final dateCmp = b.createdAt.compareTo(a.createdAt);
+        if (dateCmp != 0) return dateCmp;
+      }
+      return a.tieOrder.compareTo(b.tieOrder);
+    });
+
+    return entries.map((e) => e.card).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isWide = isWideScreen(context);
-    final unified = _cachedUnifiedItems;
-    final filteredItems = _getFilteredItems(unified);
+    final isBible = _corpus == NotesCorpus.bible;
+    final isLibrary = _corpus == NotesCorpus.library;
 
-    // Scope counts (respecting _showFavorites / _showComments)
     int chapterCount = 0;
     int bookCount = 0;
     int allCount = 0;
-
-    for (final item in unified) {
-      final matchesType =
-          _selectedTypeFilter == null || item.type == _selectedTypeFilter;
-      if (!matchesType) continue;
-
-      if (_matchesScope(item, BibleNotesScope.all)) {
-        allCount++;
-      }
-      if (_matchesScope(item, BibleNotesScope.book)) {
-        bookCount++;
-      }
-      if (_matchesScope(item, BibleNotesScope.chapter)) {
-        chapterCount++;
-      }
-    }
-
-    // Type counts (respecting active scope)
     int favCount = 0;
     int noteCount = 0;
 
-    for (final item in unified) {
-      if (!_matchesScope(item)) continue;
+    final bibleItemsAll = _cachedUnifiedItems;
+    final libraryItemsAll = _cachedLibraryItems;
 
-      if (item.type == BibleAnnotationType.favorite) {
-        favCount++;
-      } else if (item.type == BibleAnnotationType.comment) {
-        noteCount++;
+    int bibleCount = 0;
+    for (final item in bibleItemsAll) {
+      if (_selectedTypeFilter == null || item.type == _selectedTypeFilter) {
+        bibleCount++;
+      }
+    }
+    int libraryCount = 0;
+    for (final item in libraryItemsAll) {
+      if (_selectedTypeFilter == null || item.type == _selectedTypeFilter) {
+        libraryCount++;
       }
     }
 
+    final List<Widget> cards;
+    if (isLibrary) {
+      for (final item in libraryItemsAll) {
+        final matchesType =
+            _selectedTypeFilter == null || item.type == _selectedTypeFilter;
+        if (matchesType) {
+          allCount++;
+          if (_matchesLibraryScope(item, LibraryNotesScope.book)) {
+            bookCount++;
+          }
+        }
+        if (_matchesLibraryScope(item)) {
+          if (item.type == BibleAnnotationType.favorite) {
+            favCount++;
+          } else {
+            noteCount++;
+          }
+        }
+      }
+      final filtered = _getFilteredLibraryItems(libraryItemsAll);
+      cards = filtered.map(_buildLibraryAnnotationCard).toList();
+    } else if (isBible) {
+      for (final item in bibleItemsAll) {
+        final matchesType =
+            _selectedTypeFilter == null || item.type == _selectedTypeFilter;
+        if (matchesType) {
+          if (_matchesBibleScope(item, BibleNotesScope.all)) allCount++;
+          if (_matchesBibleScope(item, BibleNotesScope.book)) bookCount++;
+          if (_matchesBibleScope(item, BibleNotesScope.chapter)) chapterCount++;
+        }
+        if (_matchesBibleScope(item)) {
+          if (item.type == BibleAnnotationType.favorite) {
+            favCount++;
+          } else {
+            noteCount++;
+          }
+        }
+      }
+      final filtered = _getFilteredBibleItems(bibleItemsAll);
+      cards = filtered.map(_buildBibleAnnotationCard).toList();
+    } else {
+      // Merged All view: show both Bible & Library annotations together
+      for (final item in bibleItemsAll) {
+        if (item.type == BibleAnnotationType.favorite) {
+          favCount++;
+        } else {
+          noteCount++;
+        }
+      }
+      for (final item in libraryItemsAll) {
+        if (item.type == BibleAnnotationType.favorite) {
+          favCount++;
+        } else {
+          noteCount++;
+        }
+      }
+      allCount = bibleCount + libraryCount;
+
+      final filteredBible = _getFilteredBibleItems(bibleItemsAll);
+      final filteredLibrary = _getFilteredLibraryItems(libraryItemsAll);
+      cards = _buildMergedAllCards(
+        bibleItems: filteredBible,
+        libraryItems: filteredLibrary,
+      );
+    }
+
+    final libraryOptions = isLibrary
+        ? _buildLibraryBookOptions()
+        : const <LibraryNotesBookOption>[];
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Bible Notes')),
+      appBar: AppBar(title: const Text('Notes & Favorites')),
       body: Column(
         children: [
-          // 1. Search Bar & Filter Header
+          // 1. Search Bar, Filter Chips & Contextual Scope Pickers
           BibleNotesFilterHeader(
+            corpus: _corpus,
+            onCorpusChanged: (nextCorpus) {
+              if (nextCorpus == _corpus) return;
+              _resetScrollToTop();
+              setState(() {
+                _corpus = nextCorpus;
+                // When clearing source filter back to All, reset book/chapter scopes
+                // so the merged All view shows everything across both corpora.
+                if (nextCorpus == null) {
+                  _activeBook = null;
+                  _activeChapter = null;
+                  _scope = BibleNotesScope.all;
+                  _activeLibraryBookId = null;
+                  _libraryScope = LibraryNotesScope.all;
+                }
+              });
+            },
             searchController: _searchController,
             searchQuery: _searchQuery,
             onSearchChanged: (val) {
@@ -447,13 +1010,22 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
             activeBook: _activeBook,
             activeChapter: _activeChapter,
             numberingSystem: _numberingSystem,
+            libraryScope: _libraryScope,
+            activeLibraryBookId: _activeLibraryBookId,
+            activeLibraryBookTitle: _resolveLibraryBookTitle(
+              _activeLibraryBookId,
+            ),
+            libraryBookOptions: libraryOptions,
             selectedTypeFilter: _selectedTypeFilter,
+            bibleCount: bibleCount,
+            libraryCount: libraryCount,
             favCount: favCount,
             noteCount: noteCount,
             allCount: allCount,
             bookCount: bookCount,
             chapterCount: chapterCount,
             onBookChanged: (newBook) {
+              _resetScrollToTop();
               setState(() {
                 _activeBook = newBook;
                 if (newBook != null) {
@@ -466,6 +1038,7 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
               });
             },
             onChapterChanged: (newChapter) {
+              _resetScrollToTop();
               setState(() {
                 _activeChapter = newChapter;
                 if (newChapter != null) {
@@ -476,6 +1049,7 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
               });
             },
             onSelectBibleScope: () {
+              _resetScrollToTop();
               setState(() {
                 _activeBook = null;
                 _activeChapter = null;
@@ -483,12 +1057,30 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
               });
             },
             onSelectBookScope: () {
+              _resetScrollToTop();
               setState(() {
                 _activeChapter = null;
                 _scope = BibleNotesScope.book;
               });
             },
+            onLibraryBookChanged: (newBookId) {
+              _resetScrollToTop();
+              setState(() {
+                _activeLibraryBookId = newBookId;
+                _libraryScope = newBookId != null
+                    ? LibraryNotesScope.book
+                    : LibraryNotesScope.all;
+              });
+            },
+            onSelectAllLibraryScope: () {
+              _resetScrollToTop();
+              setState(() {
+                _activeLibraryBookId = null;
+                _libraryScope = LibraryNotesScope.all;
+              });
+            },
             onToggleTypeFilter: (type) {
+              _resetScrollToTop();
               setState(() {
                 if (_selectedTypeFilter == type) {
                   _selectedTypeFilter = null;
@@ -504,11 +1096,11 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : filteredItems.isEmpty
+                : cards.isEmpty
                 ? _buildEmptyState(theme)
                 : isWide
-                ? _buildMasonryWideLayout(filteredItems)
-                : _buildSingleColumnLayout(filteredItems),
+                ? _buildMasonryWideLayout(cards)
+                : _buildSingleColumnLayout(cards),
           ),
         ],
       ),
@@ -516,6 +1108,8 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
   }
 
   Widget _buildEmptyState(ThemeData theme) {
+    final isLibrary = _corpus == NotesCorpus.library;
+    final isBible = _corpus == NotesCorpus.bible;
     String message;
     String subMessage;
 
@@ -533,7 +1127,30 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
       };
       message = 'No $searchTarget found matching "$_searchQuery"';
       subMessage = 'Try checking for typos or clear your search query.';
-    } else if (_scope == BibleNotesScope.chapter &&
+    } else if (isLibrary) {
+      if (_libraryScope == LibraryNotesScope.book &&
+          _activeLibraryBookId != null) {
+        final bookTitle =
+            _resolveLibraryBookTitle(_activeLibraryBookId) ??
+            _activeLibraryBookId!;
+        message = 'No $typeLabel in $bookTitle.';
+        subMessage =
+            'Try switching to "Library" above or selecting another book.';
+      } else if (_selectedTypeFilter == BibleAnnotationType.favorite) {
+        message = 'No saved Library favorites yet.';
+        subMessage =
+            'Long-press any passage in a Library book to save passages to your favorites.';
+      } else if (_selectedTypeFilter == BibleAnnotationType.comment) {
+        message = 'No saved Library notes yet.';
+        subMessage =
+            'Long-press any passage in a Library book to add personal notes.';
+      } else {
+        message = 'No saved Library favorites or notes yet.';
+        subMessage =
+            'Long-press any passage in a Library book to add notes or save passages to your favorites.';
+      }
+    } else if (isBible &&
+        _scope == BibleNotesScope.chapter &&
         _activeBook != null &&
         _activeChapter != null) {
       final chapterRef = BibleVerseResolver.formatChapterReference(
@@ -545,20 +1162,26 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
       message = 'No $typeLabel in $chapterRef.';
       subMessage =
           'Try switching to "${_activeBook!.bookName}" or "All Bible" above.';
-    } else if (_scope == BibleNotesScope.book && _activeBook != null) {
+    } else if (isBible &&
+        _scope == BibleNotesScope.book &&
+        _activeBook != null) {
       message = 'No $typeLabel in ${_activeBook!.bookName}.';
       subMessage = 'Try switching to "All Bible" or selecting another book.';
     } else if (_selectedTypeFilter == BibleAnnotationType.favorite) {
       message = 'No saved favorites yet.';
-      subMessage =
-          'Long-press any verse in the Bible reader to save passages to your favorites.';
+      subMessage = isBible
+          ? 'Long-press any verse in the Bible reader to save passages to your favorites.'
+          : 'Long-press any passage in the Bible or Library reader to save passages to your favorites.';
     } else if (_selectedTypeFilter == BibleAnnotationType.comment) {
       message = 'No saved notes yet.';
-      subMessage = 'Long-press any verse in the Bible reader to add notes.';
+      subMessage = isBible
+          ? 'Long-press any verse in the Bible reader to add notes.'
+          : 'Long-press any passage in the Bible or Library reader to add notes.';
     } else {
       message = 'No saved favorites or notes yet.';
-      subMessage =
-          'Long-press any verse in the Bible reader to add notes or save passages to your favorites.';
+      subMessage = isBible
+          ? 'Long-press any verse in the Bible reader to add notes or save passages to your favorites.'
+          : 'Long-press any passage in the Bible or Library reader to add notes or save passages to your favorites.';
     }
 
     return Center(
@@ -597,48 +1220,74 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
     );
   }
 
-  Widget _buildAnnotationCard(BibleAnnotationItem item) {
+  Widget _buildBibleAnnotationCard(
+    BibleAnnotationItem item, {
+    bool showSourceIcon = false,
+  }) {
     return BibleAnnotationCard(
       item: item,
-      onOpen: () => _onOpenItem(item),
-      onCopy: () => _copyItem(item),
-      onEdit: item.comment != null ? () => _editComment(item.comment!) : null,
-      onDelete: () => _deleteItem(item),
+      showSourceIcon: showSourceIcon,
+      onOpen: () => _onOpenBibleItem(item),
+      onCopy: () => _copyAnnotation(
+        citation: item.citation,
+        textPreview: item.textPreview,
+        commentText: item.comment?.commentText,
+      ),
+      onEdit: item.comment != null
+          ? () => _editBibleComment(item.comment!)
+          : null,
+      onDelete: () => _deleteBibleItem(item),
     );
   }
 
-  Widget _buildSingleColumnLayout(List<BibleAnnotationItem> items) {
+  Widget _buildLibraryAnnotationCard(
+    LibraryAnnotationItem item, {
+    bool showSourceIcon = false,
+  }) {
+    return LibraryAnnotationCard(
+      item: item,
+      showSourceIcon: showSourceIcon,
+      onOpen: () => _onOpenLibraryItem(item),
+      onCopy: () => _copyAnnotation(
+        citation: item.citation,
+        textPreview: item.textPreview,
+        commentText: item.comment?.commentText,
+      ),
+      onEdit: item.comment != null ? () => _editLibraryComment(item) : null,
+      onDelete: () => _deleteLibraryItem(item),
+    );
+  }
+
+  Widget _buildSingleColumnLayout(List<Widget> cards) {
     return ListView.builder(
+      controller: _listScrollController,
       padding: const EdgeInsets.all(16.0),
-      itemCount: items.length,
-      itemBuilder: (context, index) => _buildAnnotationCard(items[index]),
+      itemCount: cards.length,
+      itemBuilder: (context, index) => cards[index],
     );
   }
 
-  Widget _buildMasonryWideLayout(List<BibleAnnotationItem> items) {
-    final col1 = <BibleAnnotationItem>[];
-    final col2 = <BibleAnnotationItem>[];
+  Widget _buildMasonryWideLayout(List<Widget> cards) {
+    final col1 = <Widget>[];
+    final col2 = <Widget>[];
 
-    for (int i = 0; i < items.length; i++) {
+    for (int i = 0; i < cards.length; i++) {
       if (i % 2 == 0) {
-        col1.add(items[i]);
+        col1.add(cards[i]);
       } else {
-        col2.add(items[i]);
+        col2.add(cards[i]);
       }
     }
 
     return SingleChildScrollView(
+      controller: _listScrollController,
       padding: const EdgeInsets.all(16.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(children: col1.map(_buildAnnotationCard).toList()),
-          ),
+          Expanded(child: Column(children: col1)),
           const SizedBox(width: 16.0),
-          Expanded(
-            child: Column(children: col2.map(_buildAnnotationCard).toList()),
-          ),
+          Expanded(child: Column(children: col2)),
         ],
       ),
     );

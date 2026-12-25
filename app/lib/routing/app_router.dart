@@ -24,6 +24,7 @@ class AppRoutes {
   static const String prayers = '/prayers';
   static const String rosary = '/prayers/rosary';
   static const String bible = '/bible';
+  static const String notes = '/notes';
   static const String bibleNotes = '/bible/notes';
   static const String library = '/library';
   static const String libraryBook = '/library/book';
@@ -262,16 +263,26 @@ class LibraryReaderRouteExtra {
 }
 
 class BibleNotesRouteExtra {
+  final NotesCorpus? initialCorpus;
   final ValueChanged<FavoritePassage>? onSelectFavorite;
   final ValueChanged<UserComment>? onSelectComment;
+  final LibraryAnnotationSelectCallback? onSelectLibraryAnnotation;
+  final VoidCallback? onFavoritesOrCommentsChanged;
   final BibleBook? currentBook;
   final int? currentChapter;
+  final List<LibraryBookItem>? libraryCatalog;
+  final String? currentLibraryBookId;
 
   const BibleNotesRouteExtra({
+    this.initialCorpus,
     this.onSelectFavorite,
     this.onSelectComment,
+    this.onSelectLibraryAnnotation,
+    this.onFavoritesOrCommentsChanged,
     this.currentBook,
     this.currentChapter,
+    this.libraryCatalog,
+    this.currentLibraryBookId,
   });
 }
 
@@ -413,26 +424,12 @@ GoRouter createAppRouter({
         },
       ),
       GoRoute(
+        path: AppRoutes.notes,
+        builder: (context, state) => _buildNotesScreenFromState(context, state),
+      ),
+      GoRoute(
         path: AppRoutes.bibleNotes,
-        builder: (context, state) {
-          final extra = state.extra;
-          if (extra is BibleNotesRouteExtra) {
-            return BibleNotesScreen(
-              currentBook: extra.currentBook,
-              currentChapter: extra.currentChapter,
-              onSelectFavorite: extra.onSelectFavorite,
-              onSelectComment: extra.onSelectComment,
-            );
-          }
-          return BibleNotesScreen(
-            onSelectFavorite: (fav) {
-              context.go(AppRoutes.biblePathForFavorite(fav));
-            },
-            onSelectComment: (comment) {
-              context.go(AppRoutes.biblePathForComment(comment));
-            },
-          );
-        },
+        builder: (context, state) => _buildNotesScreenFromState(context, state),
       ),
       GoRoute(
         path: '${AppRoutes.libraryBook}/:bookId',
@@ -560,5 +557,48 @@ Widget _buildLibraryReaderFromState(GoRouterState state) {
     initialQuestionNumber: questionNumber,
     initialItemIndex: itemIndex,
     initialSubIndex: subIndex,
+  );
+}
+
+Widget _buildNotesScreenFromState(BuildContext context, GoRouterState state) {
+  final extra = state.extra;
+  final tabParam = state.uri.queryParameters['tab']?.toLowerCase();
+  final NotesCorpus? queryCorpus = switch (tabParam) {
+    'library' => NotesCorpus.library,
+    'bible' => NotesCorpus.bible,
+    _ =>
+      state.matchedLocation == AppRoutes.bibleNotes ? NotesCorpus.bible : null,
+  };
+
+  if (extra is BibleNotesRouteExtra) {
+    return BibleNotesScreen(
+      initialCorpus: extra.initialCorpus,
+      currentBook: extra.currentBook,
+      currentChapter: extra.currentChapter,
+      libraryCatalog: extra.libraryCatalog,
+      currentLibraryBookId: extra.currentLibraryBookId,
+      onSelectFavorite:
+          extra.onSelectFavorite ??
+          (fav) {
+            context.go(AppRoutes.biblePathForFavorite(fav));
+          },
+      onSelectComment:
+          extra.onSelectComment ??
+          (comment) {
+            context.go(AppRoutes.biblePathForComment(comment));
+          },
+      onSelectLibraryAnnotation: extra.onSelectLibraryAnnotation,
+      onFavoritesOrCommentsChanged: extra.onFavoritesOrCommentsChanged,
+    );
+  }
+
+  return BibleNotesScreen(
+    initialCorpus: queryCorpus,
+    onSelectFavorite: (fav) {
+      context.go(AppRoutes.biblePathForFavorite(fav));
+    },
+    onSelectComment: (comment) {
+      context.go(AppRoutes.biblePathForComment(comment));
+    },
   );
 }
