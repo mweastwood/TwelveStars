@@ -468,7 +468,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byType(TextField), findsNothing);
         expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
-        expect(find.byKey(const Key('library_saved_button')), findsOneWidget);
+        expect(find.byKey(const Key('library_saved_button')), findsNothing);
 
         // Verify Topics toggle works cleanly at standard mobile width too
         tester.view.physicalSize = const Size(412, 844);

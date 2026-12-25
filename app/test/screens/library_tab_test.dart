@@ -218,16 +218,17 @@ void main() {
         ),
       );
 
+      final controller = LibraryTabController();
       await tester.pumpWidgetBuilder(
-        const Scaffold(body: LibraryTab()),
+        Scaffold(body: LibraryTab(controller: controller)),
         wrapper: materialAppWrapper(),
         surfaceSize: const Size(480, 800),
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('library_saved_button')));
+      controller.openNotesScreen();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Favorites'));
+      await tester.tap(find.byKey(const Key('filter_favorites_chip')));
       await tester.pumpAndSettle();
 
       await screenMatchesGolden(tester, 'library_tab_favorites_tab_golden');
@@ -257,16 +258,17 @@ void main() {
         ),
       );
 
+      final controller = LibraryTabController();
       await tester.pumpWidgetBuilder(
-        const Scaffold(body: LibraryTab()),
+        Scaffold(body: LibraryTab(controller: controller)),
         wrapper: materialAppWrapper(),
         surfaceSize: const Size(480, 800),
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('library_saved_button')));
+      controller.openNotesScreen();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Comments'));
+      await tester.tap(find.byKey(const Key('filter_notes_chip')));
       await tester.pumpAndSettle();
 
       await screenMatchesGolden(tester, 'library_tab_comments_tab_golden');
@@ -939,28 +941,30 @@ void main() {
         ),
       );
 
+      final controller = LibraryTabController();
       await tester.pumpWidget(
-        buildTestableWidget(child: const Scaffold(body: LibraryTab())),
+        buildTestableWidget(
+          child: Scaffold(body: LibraryTab(controller: controller)),
+        ),
       );
       await tester.pumpAndSettle();
 
-      // Open Saved modal sheet and tap Favorites tab
-      await tester.tap(find.byKey(const Key('library_saved_button')));
+      // Open unified Notes & Favorites screen and filter Favorites
+      controller.openNotesScreen();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Favorites'));
+      await tester.tap(find.byKey(const Key('filter_favorites_chip')));
       await tester.pumpAndSettle();
 
       expect(find.text('The Didache, Chapter 1, Q. 1'), findsOneWidget);
-      expect(find.text('There are two ways...'), findsOneWidget);
+      expect(find.text('"There are two ways..."'), findsOneWidget);
 
-      // Delete the favorite
+      // Delete the favorite (confirmed via dialog)
       await tester.tap(find.byIcon(Icons.delete_outline));
       await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
 
-      expect(
-        find.text('No favorite passages saved in Library yet.'),
-        findsOneWidget,
-      );
+      expect(find.text('No saved Library favorites yet.'), findsOneWidget);
     });
 
     testWidgets('Comments tab displays saved comments and can delete them', (
@@ -976,15 +980,18 @@ void main() {
         ),
       );
 
+      final controller = LibraryTabController();
       await tester.pumpWidget(
-        buildTestableWidget(child: const Scaffold(body: LibraryTab())),
+        buildTestableWidget(
+          child: Scaffold(body: LibraryTab(controller: controller)),
+        ),
       );
       await tester.pumpAndSettle();
 
-      // Open Saved modal sheet and tap Comments tab
-      await tester.tap(find.byKey(const Key('library_saved_button')));
+      // Open unified Notes & Favorites screen and filter Notes
+      controller.openNotesScreen();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Comments'));
+      await tester.tap(find.byKey(const Key('filter_notes_chip')));
       await tester.pumpAndSettle();
 
       expect(find.text('Important lesson on God.'), findsOneWidget);
@@ -995,7 +1002,7 @@ void main() {
 
       expect(find.text('Delete Comment'), findsOneWidget);
       expect(
-        find.text('Are you sure you want to delete this comment?'),
+        find.textContaining('Are you sure you want to delete your note on'),
         findsOneWidget,
       );
 
@@ -1012,7 +1019,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
 
-      expect(find.text('No comments on library books yet.'), findsOneWidget);
+      expect(find.text('No saved Library notes yet.'), findsOneWidget);
     });
 
     testWidgets('category filter chips filter books correctly', (tester) async {
@@ -1237,29 +1244,34 @@ void main() {
         ),
       );
 
+      final controller = LibraryTabController();
       await tester.pumpWidget(
-        buildTestableWidget(child: const Scaffold(body: LibraryTab())),
+        buildTestableWidget(
+          child: Scaffold(body: LibraryTab(controller: controller)),
+        ),
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('library_saved_button')));
+      controller.openNotesScreen();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Favorites'));
+      await tester.tap(find.byKey(const Key('filter_favorites_chip')));
       await tester.pumpAndSettle();
 
-      expect(find.text('All (2)'), findsOneWidget);
+      expect(find.text('Favorites (2)'), findsOneWidget);
       expect(find.text('The Didache, Chapter 1'), findsOneWidget);
       expect(find.text('First Clement, Chapter 1'), findsOneWidget);
 
-      // Filter to Didache
-      await tester.tap(find.widgetWithText(FilterChip, 'The Didache (1)'));
+      // Filter to Didache via unified book dropdown
+      await tester.tap(find.byKey(const Key('library_notes_book_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('The Didache').last);
       await tester.pumpAndSettle();
 
       expect(find.text('The Didache, Chapter 1'), findsOneWidget);
       expect(find.text('First Clement, Chapter 1'), findsNothing);
 
-      // Return to All
-      await tester.tap(find.widgetWithText(FilterChip, 'All (2)'));
+      // Return to All via Library breadcrumb
+      await tester.tap(find.byKey(const Key('breadcrumb_library')));
       await tester.pumpAndSettle();
 
       expect(find.text('The Didache, Chapter 1'), findsOneWidget);
@@ -1286,22 +1298,27 @@ void main() {
         ),
       );
 
+      final controller = LibraryTabController();
       await tester.pumpWidget(
-        buildTestableWidget(child: const Scaffold(body: LibraryTab())),
+        buildTestableWidget(
+          child: Scaffold(body: LibraryTab(controller: controller)),
+        ),
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('library_saved_button')));
+      controller.openNotesScreen();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Comments'));
+      await tester.tap(find.byKey(const Key('filter_notes_chip')));
       await tester.pumpAndSettle();
 
-      expect(find.text('All (2)'), findsOneWidget);
+      expect(find.text('Notes (2)'), findsOneWidget);
       expect(find.text('Note on Didache'), findsOneWidget);
       expect(find.text('Note on Baltimore'), findsOneWidget);
 
-      // Filter to Didache
-      await tester.tap(find.widgetWithText(FilterChip, 'The Didache (1)'));
+      // Filter to Didache via unified book dropdown
+      await tester.tap(find.byKey(const Key('library_notes_book_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('The Didache').last);
       await tester.pumpAndSettle();
 
       expect(find.text('Note on Didache'), findsOneWidget);
@@ -3388,7 +3405,7 @@ void main() {
     );
 
     testWidgets(
-      'LibrarySavedSheet switches between non-empty Favorites and Comments tabs without ScrollController conflict',
+      'Unified Notes & Favorites opened from LibraryTab switches smoothly between Favorites and Notes filters',
       (tester) async {
         await testDb.saveLibraryBookmark(
           LibraryBookmarksCompanion.insert(
@@ -3413,27 +3430,33 @@ void main() {
           ),
         );
 
+        final controller = LibraryTabController();
         await tester.pumpWidget(
-          buildTestableWidget(child: const Scaffold(body: LibraryTab())),
+          buildTestableWidget(
+            child: Scaffold(body: LibraryTab(controller: controller)),
+          ),
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('library_saved_button')));
+        controller.openNotesScreen();
         await tester.pumpAndSettle();
 
         expect(find.text('The Didache, Chapter 1'), findsOneWidget);
+        expect(find.text('Note on the two ways'), findsOneWidget);
 
-        // Switch to Comments tab while Favorites is also non-empty
-        await tester.tap(find.text('Comments'));
+        // Filter to Notes only
+        await tester.tap(find.byKey(const Key('filter_notes_chip')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('Note on the two ways'), findsOneWidget);
+        expect(find.text('The Didache, Chapter 1'), findsNothing);
 
-        // Switch back to Favorites tab
-        await tester.tap(find.text('Favorites'));
+        // Switch to Favorites only
+        await tester.tap(find.byKey(const Key('filter_favorites_chip')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('The Didache, Chapter 1'), findsOneWidget);
+        expect(find.text('Note on the two ways'), findsNothing);
       },
     );
 

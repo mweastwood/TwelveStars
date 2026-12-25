@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/catalog/library_annotation_resolver.dart';
@@ -8,8 +9,9 @@ import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/logic/reader/reader_selection_controller.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/user_settings_model.dart';
+import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/widgets/library/library_reader_modals.dart';
-import 'package:twelve_stars/widgets/library/library_saved_sheet.dart';
 import 'package:twelve_stars/widgets/reader/library_edition_selector_bar.dart';
 import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
 import 'package:twelve_stars/widgets/reader/library_search_results_view.dart';
@@ -719,91 +721,122 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     );
   }
 
-  Future<void> _openNotesSheet(BuildContext context) async {
+  Future<void> _openNotesScreen(BuildContext context) async {
     if (_isOpeningNotesSheet || _isSearching) return;
     _isOpeningNotesSheet = true;
     try {
       final catalog = LibraryHelper.getCatalog();
-      final canonicalId = canonicalLibraryBookId(widget.bookItem.id, catalog);
-      List<LibraryBookmark> bookFavorites = const [];
-      List<UserComment> bookComments = const [];
-      try {
-        final results = await Future.wait([
-          BibleDatabaseHelper.db.getLibraryBookmarks(),
-          BibleDatabaseHelper.db.getLibraryComments(),
-        ]);
-        final allFavs = results[0] as List<LibraryBookmark>;
-        final allComments = results[1] as List<UserComment>;
-        bookFavorites = allFavs
-            .where(
-              (f) =>
-                  canonicalLibraryBookId(f.documentId, catalog) == canonicalId,
-            )
-            .toList();
-        bookComments = allComments
-            .where(
-              (c) =>
-                  canonicalLibraryBookId(c.documentId, catalog) == canonicalId,
-            )
-            .toList();
-      } catch (_) {}
-
-      if (!mounted || !context.mounted || _isSearching) return;
-      await showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (sheetCtx) {
-          return DraggableScrollableSheet(
-            initialChildSize: 0.85,
-            minChildSize: 0.45,
-            maxChildSize: 0.95,
-            expand: false,
-            builder: (_, scrollController) {
-              return LibrarySavedSheet(
-                scrollController: scrollController,
-                catalog: catalog,
-                filterBookId: widget.bookItem.id,
-                title: 'Notes & Favorites',
-                favorites: bookFavorites,
-                loadingFavorites: false,
-                comments: bookComments,
-                loadingComments: false,
-                onFavoritesChanged: () {
-                  _loadBookmarks();
-                  widget.onFavoriteSaved?.call();
-                },
-                onCommentsChanged: _loadComments,
-                onOpenReader:
-                    (
-                      book, {
-                      String? volumeKey,
-                      String? assetPath,
-                      int? sectionIndex,
-                      String? sectionId,
-                      int? itemIndex,
-                      int? subIndex,
-                      int? questionNumber,
-                    }) {
-                      Navigator.of(sheetCtx).pop();
-                      _jumpFromSavedSheet(
-                        volumeKey: volumeKey,
-                        assetPath: assetPath,
-                        sectionIndex: sectionIndex,
-                        sectionId: sectionId,
-                        itemIndex: itemIndex,
-                        subIndex: subIndex,
-                        questionNumber: questionNumber,
-                      );
-                    },
-              );
-            },
-          );
-        },
+      final currentCanonicalId = canonicalLibraryBookId(
+        widget.bookItem.id,
+        catalog,
       );
+      final router = GoRouter.maybeOf(context);
+
+      void handleSelectLibraryAnnotation(
+        LibraryBookItem book, {
+        String? volumeKey,
+        String? assetPath,
+        String? sectionId,
+        int? sectionIndex,
+        int? itemIndex,
+        int? subIndex,
+        int? questionNumber,
+      }) {
+        if (router != null) {
+          if (router.canPop()) router.pop();
+        } else if (mounted && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+        if (!mounted) return;
+        final targetCanonicalId = canonicalLibraryBookId(book.id, catalog);
+        if (targetCanonicalId == currentCanonicalId) {
+          _jumpFromSavedSheet(
+            volumeKey: volumeKey,
+            assetPath: assetPath,
+            sectionIndex: sectionIndex,
+            sectionId: sectionId,
+            itemIndex: itemIndex,
+            subIndex: subIndex,
+            questionNumber: questionNumber,
+          );
+        } else {
+          final sessionId = DateTime.now().millisecondsSinceEpoch.toString();
+          if (router != null) {
+            router.push(
+              AppRoutes.libraryBookPath(
+                book.id,
+                volumeKey: volumeKey,
+                sectionId: sectionId,
+                questionNumber: questionNumber,
+                itemIndex: itemIndex,
+                subIndex: subIndex,
+              ),
+              extra: LibraryReaderRouteExtra(
+                bookItem: book,
+                initialVolumeKey: volumeKey,
+                initialAssetPath: assetPath,
+                initialSectionId: sectionId,
+                initialSectionIndex: sectionIndex,
+                initialQuestionNumber: questionNumber,
+                initialItemIndex: itemIndex,
+                initialSubIndex: subIndex,
+                navigationSessionId: sessionId,
+              ),
+            );
+          } else {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => LibraryReaderScreen(
+                  bookItem: book,
+                  initialVolumeKey: volumeKey,
+                  initialAssetPath: assetPath,
+                  initialSectionId: sectionId,
+                  initialSectionIndex: sectionIndex,
+                  initialQuestionNumber: questionNumber,
+                  initialItemIndex: itemIndex,
+                  initialSubIndex: subIndex,
+                  navigationSessionId: sessionId,
+                ),
+              ),
+            );
+          }
+        }
+      }
+
+      void handleChanged() {
+        _loadBookmarks();
+        _loadComments();
+        widget.onFavoriteSaved?.call();
+      }
+
+      if (router != null) {
+        await router.push(
+          AppRoutes.notes,
+          extra: BibleNotesRouteExtra(
+            initialCorpus: NotesCorpus.library,
+            libraryCatalog: catalog,
+            currentLibraryBookId: widget.bookItem.id,
+            onSelectLibraryAnnotation: handleSelectLibraryAnnotation,
+            onFavoritesOrCommentsChanged: handleChanged,
+          ),
+        );
+      } else {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => BibleNotesScreen(
+              initialCorpus: NotesCorpus.library,
+              libraryCatalog: catalog,
+              currentLibraryBookId: widget.bookItem.id,
+              onSelectLibraryAnnotation: handleSelectLibraryAnnotation,
+              onFavoritesOrCommentsChanged: handleChanged,
+            ),
+          ),
+        );
+      }
+      if (mounted) {
+        _loadBookmarks();
+        _loadComments();
+      }
     } finally {
       _isOpeningNotesSheet = false;
     }
@@ -961,6 +994,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
           onCloseSearch: _closeSearch,
           onOpenToc: () => _openTocSheet(context),
           onOpenFontOptions: () => _openFontDialog(context),
+          onOpenNotes: () => _openNotesScreen(context),
         ),
         body: SafeArea(
           child: Column(
@@ -1064,7 +1098,6 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
         await _loadBookmarks();
         widget.onFavoriteSaved?.call();
       },
-      onOpenNotes: () => _openNotesSheet(context),
       onSwitchVolume: (vol, idx, [targetQNum]) => _switchVolume(
         vol,
         initialSectionIndex: idx,

@@ -376,7 +376,7 @@ void main() {
     });
 
     testWidgets(
-      'HomeScreen drawer Bible Notes tile navigates to BibleNotesScreen',
+      'HomeScreen drawer Notes & Favorites tile navigates to unified BibleNotesScreen',
       (tester) async {
         await tester.pumpWidget(
           buildTestableWidget(
@@ -392,11 +392,67 @@ void main() {
           find.byKey(const Key('drawer_bible_notes_tile')),
           findsOneWidget,
         );
+        expect(find.text('Notes & Favorites'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('drawer_bible_notes_tile')));
         await tester.pumpAndSettle();
 
         expect(find.byType(BibleNotesScreen), findsOneWidget);
+        expect(find.text('Notes & Favorites'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Bible and Library tabs share standardized AppBar Notes & Favorites button without duplicate body button or FAB',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: HomeScreen(
+              initialDate: DateTime(2026, 7, 6),
+              selectedTab: 2,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Bible tab: AppBar Notes & Favorites button, no floating FAB
+        final bibleAppBarBtn = find.byKey(
+          const Key('bible_notes_appbar_button'),
+        );
+        expect(bibleAppBarBtn, findsOneWidget);
+        expect(find.byKey(const Key('bible_notes_fab')), findsNothing);
+        expect(
+          tester.widget<IconButton>(bibleAppBarBtn).tooltip,
+          'Notes & Favorites',
+        );
+
+        await tester.tap(bibleAppBarBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(BibleNotesScreen), findsOneWidget);
+        expect(find.text('Notes & Favorites'), findsOneWidget);
+        expect(find.byKey(const Key('breadcrumb_bible')), findsOneWidget);
+
+        // Pop back and switch to Library tab
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Library'));
+        await tester.pumpAndSettle();
+
+        // Library tab: single AppBar Notes & Favorites button, no duplicate body button
+        final libAppBarBtn = find.byKey(
+          const Key('library_saved_appbar_button'),
+        );
+        expect(libAppBarBtn, findsOneWidget);
+        expect(find.byKey(const Key('library_saved_button')), findsNothing);
+        expect(
+          tester.widget<IconButton>(libAppBarBtn).tooltip,
+          'Notes & Favorites',
+        );
+
+        await tester.tap(libAppBarBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(BibleNotesScreen), findsOneWidget);
+        expect(find.byKey(const Key('breadcrumb_library')), findsOneWidget);
       },
     );
 

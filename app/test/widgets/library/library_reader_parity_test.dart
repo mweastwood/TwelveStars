@@ -8,10 +8,10 @@ import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
+import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/rosary_screen.dart';
 import 'package:twelve_stars/widgets/library/library_reader_modals.dart';
-import 'package:twelve_stars/widgets/library/library_saved_sheet.dart';
 import 'package:twelve_stars/widgets/library_section_view.dart';
 import 'package:twelve_stars/widgets/prayer_card.dart';
 import 'package:twelve_stars/widgets/reader/reader_annotation_chip.dart';
@@ -186,7 +186,7 @@ void main() {
     );
 
     testWidgets(
-      '3b. Notes FAB hides during selection, opens book-scoped LibrarySavedSheet without leaking other books, and jumps in-place',
+      '3b. Reader uses AppBar Notes & Favorites button (no FAB), opens book-scoped unified screen without leaking other books, and jumps in-place',
       (tester) async {
         late String clementCh3Id;
         await tester.runAsync(() async {
@@ -255,29 +255,16 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
 
-        // Notes FAB is visible by default
-        expect(find.byKey(const Key('library_notes_fab')), findsOneWidget);
-
-        // Long-pressing a passage hides Notes FAB while selection bar is active
-        final firstRow = find
-            .descendant(
-              of: find.byType(LibrarySectionView),
-              matching: find.byType(AnimatedContainer),
-            )
-            .first;
-        await tester.longPress(firstRow);
-        await tester.pump();
+        // Floating FAB is removed; AppBar Notes & Favorites button is present
         expect(find.byKey(const Key('library_notes_fab')), findsNothing);
+        final notesBtn = find.byKey(const Key('library_reader_notes_button'));
+        expect(notesBtn, findsOneWidget);
 
-        // Clearing selection restores Notes FAB
-        await tester.tap(find.byTooltip('Clear Selection'));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('library_notes_fab')), findsOneWidget);
-
-        // Open Notes sheet -> shows ONLY 1 Clement favorites, NOT Confessions
-        await tester.tap(find.byKey(const Key('library_notes_fab')));
+        // Open Notes & Favorites -> shows ONLY 1 Clement items, NOT Confessions
+        await tester.tap(notesBtn);
         await tester.pumpAndSettle();
 
+        expect(find.byType(BibleNotesScreen), findsOneWidget);
         expect(find.text('Notes & Favorites'), findsOneWidget);
         expect(
           find.textContaining('Clement Ch1 favorite snippet'),
@@ -287,9 +274,11 @@ void main() {
           find.textContaining('Clement Ch3 favorite snippet'),
           findsOneWidget,
         );
+        expect(find.text('My Clement reflection'), findsOneWidget);
         expect(find.textContaining('Other book secret favorite'), findsNothing);
+        expect(find.text('Other book secret comment'), findsNothing);
 
-        // Deleting the Ch. 1 favorite triggers _refreshFavorites -> still must NOT leak Confessions!
+        // Deleting Ch. 1 favorite shows confirmation dialog and must NOT leak Confessions!
         final ch1DeleteButton = find.descendant(
           of: find
               .ancestor(
@@ -299,7 +288,10 @@ void main() {
               .first,
           matching: find.byIcon(Icons.delete_outline),
         );
+        await tester.ensureVisible(ch1DeleteButton);
         await tester.tap(ch1DeleteButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
         await tester.pumpAndSettle();
         expect(
           find.textContaining('Clement Ch1 favorite snippet'),
@@ -307,14 +299,14 @@ void main() {
         );
         expect(find.textContaining('Other book secret favorite'), findsNothing);
 
-        // Comments tab shows ONLY 1 Clement comment, NOT Confessions
-        await tester.tap(find.text('Comments'));
+        // Notes filter chip shows ONLY 1 Clement comment, NOT Confessions
+        await tester.tap(find.byKey(const Key('filter_notes_chip')));
         await tester.pumpAndSettle();
         expect(find.text('My Clement reflection'), findsOneWidget);
         expect(find.text('Other book secret comment'), findsNothing);
 
-        // Switch back to Favorites tab and tap Ch. 3 favorite -> jumps IN-PLACE
-        await tester.tap(find.text('Favorites'));
+        // Switch to Favorites filter chip and tap Ch. 3 favorite -> jumps IN-PLACE
+        await tester.tap(find.byKey(const Key('filter_favorites_chip')));
         await tester.pumpAndSettle();
         await tester.tap(find.textContaining('Clement Ch3 favorite snippet'));
         await tester.pumpAndSettle();
@@ -573,28 +565,28 @@ void main() {
         // Verify we start on Book VIII
         expect(find.textContaining('Book VIII'), findsWidgets);
 
-        // Rapid double-tap on Notes FAB -> only 1 LibrarySavedSheet should mount
-        final fab = find.byKey(const Key('library_notes_fab'));
-        expect(fab, findsOneWidget);
-        await tester.tap(fab);
-        await tester.tap(fab, warnIfMissed: false);
+        // Rapid double-tap on AppBar Notes button -> only 1 BibleNotesScreen should mount
+        final notesBtn = find.byKey(const Key('library_reader_notes_button'));
+        expect(notesBtn, findsOneWidget);
+        await tester.tap(notesBtn);
+        await tester.tap(notesBtn, warnIfMissed: false);
         await tester.pumpAndSettle();
 
-        expect(find.byType(LibrarySavedSheet), findsOneWidget);
+        expect(find.byType(BibleNotesScreen), findsOneWidget);
 
         // Tap legacy volume-less favorite while on Book VIII -> switches back to default volume (Book I)
         await tester.tap(find.textContaining('Legacy volume-less snippet'));
         await tester.pumpAndSettle();
-        expect(find.byType(LibrarySavedSheet), findsNothing);
+        expect(find.byType(BibleNotesScreen), findsNothing);
         expect(find.textContaining('Book I'), findsWidgets);
         expect(find.textContaining('Section 1 of'), findsOneWidget);
 
         // Now jump from Book I -> Book VIII, Section 2 via explicit volume-prefixed favorite
-        await tester.tap(find.byKey(const Key('library_notes_fab')));
+        await tester.tap(find.byKey(const Key('library_reader_notes_button')));
         await tester.pumpAndSettle();
         await tester.tap(find.textContaining('Cross-volume favorite snippet'));
         await tester.pumpAndSettle();
-        expect(find.byType(LibrarySavedSheet), findsNothing);
+        expect(find.byType(BibleNotesScreen), findsNothing);
         expect(find.textContaining('Book VIII'), findsWidgets);
         expect(find.textContaining('Section 2 of'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -814,7 +806,7 @@ void main() {
     );
 
     testWidgets(
-      '11. Book-scoped LibrarySavedSheet shows book-specific empty state when only other books have annotations',
+      '11. Book-scoped Notes & Favorites shows book-specific empty state when only other books have annotations and widens via breadcrumb',
       (tester) async {
         await tester.runAsync(() async {
           await LibraryHelper.loadBookData(clementBook.defaultAssetPath!);
@@ -850,17 +842,22 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
 
-        await tester.tap(find.byKey(const Key('library_notes_fab')));
+        await tester.tap(find.byKey(const Key('library_reader_notes_button')));
         await tester.pumpAndSettle();
 
         expect(
-          find.text('No favorite passages saved in this book yet.'),
+          find.text('No notes or favorites in ${clementBook.title}.'),
           findsOneWidget,
         );
 
-        await tester.tap(find.text('Comments'));
+        await tester.tap(find.byKey(const Key('filter_notes_chip')));
         await tester.pumpAndSettle();
-        expect(find.text('No comments in this book yet.'), findsOneWidget);
+        expect(find.text('No notes in ${clementBook.title}.'), findsOneWidget);
+
+        // Tapping the Library breadcrumb widens scope to All Library
+        await tester.tap(find.byKey(const Key('breadcrumb_library')));
+        await tester.pumpAndSettle();
+        expect(find.text('Confessions only comment'), findsOneWidget);
       },
     );
   });

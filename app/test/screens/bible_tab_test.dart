@@ -2575,16 +2575,19 @@ void main() {
           ),
         );
 
+        final bibleKey = GlobalKey<BibleTabState>();
         await tester.pumpWidget(
-          buildTestableWidget(child: const Scaffold(body: BibleTab())),
+          buildTestableWidget(
+            child: Scaffold(body: BibleTab(key: bibleKey)),
+          ),
         );
         await tester.pumpAndSettle();
 
         // Favorite star chip is visible on Genesis 1:1
         expect(find.byIcon(Icons.star_rounded), findsOneWidget);
 
-        // Open BibleNotesScreen via FAB
-        await tester.tap(find.byKey(const Key('bible_notes_fab')));
+        // Open Notes & Favorites screen (triggered from HomeScreen AppBar)
+        bibleKey.currentState!.openNotesScreen();
         await tester.pumpAndSettle();
 
         // Delete the favorite in BibleNotesScreen
@@ -2733,8 +2736,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Initially Notes FAB is visible and no selection action bar is shown
-        expect(find.byKey(const Key('bible_notes_fab')), findsOneWidget);
+        // Floating Notes FAB is removed (entry point lives in AppBar) and no selection bar is shown
+        expect(find.byKey(const Key('bible_notes_fab')), findsNothing);
         expect(find.byType(ReaderSelectionActionBar), findsNothing);
 
         // Long press verse 1 on Genesis 1 to select it
@@ -2751,20 +2754,19 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // On Genesis 2, selection is cleared and Notes FAB is visible
+        // On Genesis 2, selection is cleared
         expect(find.text('Genesis 2 Verse 1'), findsOneWidget);
-        expect(find.byKey(const Key('bible_notes_fab')), findsOneWidget);
         expect(find.byType(ReaderSelectionActionBar), findsNothing);
 
         // Select and deselect a verse on Genesis 2
         await tester.longPress(find.text('Genesis 2 Verse 1'));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('bible_notes_fab')), findsNothing);
+        expect(find.byType(ReaderSelectionActionBar), findsOneWidget);
         await tester.tap(find.byTooltip('Clear Selection'));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('bible_notes_fab')), findsOneWidget);
+        expect(find.byType(ReaderSelectionActionBar), findsNothing);
 
-        // Swipe right back to Genesis 1: Notes FAB is visible and Chapter 1 selection bar does not overlap
+        // Swipe right back to Genesis 1: Chapter 1 selection bar remains cleared
         await tester.drag(
           find.text('Genesis 2 Verse 1'),
           const Offset(400.0, 0.0),
@@ -2772,7 +2774,6 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Genesis 1 Verse 1'), findsOneWidget);
-        expect(find.byKey(const Key('bible_notes_fab')), findsOneWidget);
         expect(find.byType(ReaderSelectionActionBar), findsNothing);
       },
     );

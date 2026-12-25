@@ -5,9 +5,25 @@ import 'package:twelve_stars/widgets/bible_annotation_card.dart';
 
 enum BibleNotesScope { chapter, book, all }
 
-/// Search bar, book/chapter dropdown pickers, breadcrumb scope bar, and
-/// Favorites/Notes filter chips for `BibleNotesScreen`.
+enum NotesCorpus { bible, library }
+
+enum LibraryNotesScope { book, all }
+
+/// Book filter option displayed in the Library book dropdown of
+/// [BibleNotesFilterHeader].
+class LibraryNotesBookOption {
+  final String bookId;
+  final String title;
+
+  const LibraryNotesBookOption({required this.bookId, required this.title});
+}
+
+/// Corpus selector (`Bible | Library`), search bar, book/chapter dropdown
+/// pickers, breadcrumb scope bar, and Favorites/Notes filter chips for
+/// `BibleNotesScreen` (`NotesAndFavoritesScreen`).
 class BibleNotesFilterHeader extends StatelessWidget {
+  final NotesCorpus corpus;
+  final ValueChanged<NotesCorpus>? onCorpusChanged;
   final TextEditingController searchController;
   final String searchQuery;
   final ValueChanged<String> onSearchChanged;
@@ -16,6 +32,10 @@ class BibleNotesFilterHeader extends StatelessWidget {
   final BibleBook? activeBook;
   final int? activeChapter;
   final BibleNumberingSystem numberingSystem;
+  final LibraryNotesScope libraryScope;
+  final String? activeLibraryBookId;
+  final String? activeLibraryBookTitle;
+  final List<LibraryNotesBookOption> libraryBookOptions;
   final BibleAnnotationType? selectedTypeFilter;
   final int favCount;
   final int noteCount;
@@ -26,10 +46,14 @@ class BibleNotesFilterHeader extends StatelessWidget {
   final ValueChanged<int?> onChapterChanged;
   final VoidCallback onSelectBibleScope;
   final VoidCallback onSelectBookScope;
+  final ValueChanged<String?>? onLibraryBookChanged;
+  final VoidCallback? onSelectAllLibraryScope;
   final ValueChanged<BibleAnnotationType> onToggleTypeFilter;
 
   const BibleNotesFilterHeader({
     super.key,
+    this.corpus = NotesCorpus.bible,
+    this.onCorpusChanged,
     required this.searchController,
     required this.searchQuery,
     required this.onSearchChanged,
@@ -38,6 +62,10 @@ class BibleNotesFilterHeader extends StatelessWidget {
     required this.activeBook,
     required this.activeChapter,
     this.numberingSystem = BibleNumberingSystem.vulgate,
+    this.libraryScope = LibraryNotesScope.all,
+    this.activeLibraryBookId,
+    this.activeLibraryBookTitle,
+    this.libraryBookOptions = const [],
     required this.selectedTypeFilter,
     required this.favCount,
     required this.noteCount,
@@ -48,27 +76,64 @@ class BibleNotesFilterHeader extends StatelessWidget {
     required this.onChapterChanged,
     required this.onSelectBibleScope,
     required this.onSelectBookScope,
+    this.onLibraryBookChanged,
+    this.onSelectAllLibraryScope,
     required this.onToggleTypeFilter,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isChapterDropdownDisabled =
-        scope == BibleNotesScope.all || activeBook == null;
+    final isLibrary = corpus == NotesCorpus.library;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // 0. Corpus Switcher (Bible | Library)
+          if (onCorpusChanged != null) ...[
+            SegmentedButton<NotesCorpus>(
+              key: const Key('notes_corpus_segmented_button'),
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment<NotesCorpus>(
+                  value: NotesCorpus.bible,
+                  icon: Icon(Icons.menu_book_outlined, size: 18),
+                  label: Text(
+                    'Bible',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                ButtonSegment<NotesCorpus>(
+                  value: NotesCorpus.library,
+                  icon: Icon(Icons.library_books_outlined, size: 18),
+                  label: Text(
+                    'Library',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+              selected: {corpus},
+              onSelectionChanged: (selection) {
+                if (selection.isEmpty) return;
+                onCorpusChanged!(selection.first);
+              },
+            ),
+            const SizedBox(height: 10.0),
+          ],
+
           // 1. Search Bar
           TextField(
             key: const Key('bible_notes_search_field'),
             controller: searchController,
             onChanged: onSearchChanged,
             decoration: InputDecoration(
-              hintText: 'Search notes, favorites, or verses...',
+              hintText: isLibrary
+                  ? 'Search notes, favorites, or books...'
+                  : 'Search notes, favorites, or verses...',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: searchQuery.isNotEmpty
                   ? IconButton(
@@ -92,116 +157,263 @@ class BibleNotesFilterHeader extends StatelessWidget {
           ),
           const SizedBox(height: 10.0),
 
-          // 2. Book & Chapter Dropdowns
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(
-                      alpha: 0.5,
-                    ),
-                    borderRadius: BorderRadius.circular(10.0),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<BibleBook?>(
-                      key: const Key('bible_notes_book_dropdown'),
-                      value: scope == BibleNotesScope.all ? null : activeBook,
-                      isDense: true,
-                      isExpanded: true,
-                      icon: const Icon(Icons.arrow_drop_down, size: 20),
-                      hint: const Text('All Books'),
-                      items: [
-                        const DropdownMenuItem<BibleBook?>(
-                          value: null,
-                          child: Text('All Books'),
-                        ),
-                        ...catholicBooks.map(
-                          (book) => DropdownMenuItem<BibleBook?>(
-                            value: book,
-                            child: Text(
-                              book.bookName,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ],
-                      onChanged: onBookChanged,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8.0),
-              Expanded(
-                flex: 2,
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(
-                      alpha: isChapterDropdownDisabled ? 0.2 : 0.5,
-                    ),
-                    borderRadius: BorderRadius.circular(10.0),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<int?>(
-                      key: const Key('bible_notes_chapter_dropdown'),
-                      value: scope == BibleNotesScope.chapter
-                          ? activeChapter
-                          : null,
-                      isDense: true,
-                      isExpanded: true,
-                      icon: const Icon(Icons.arrow_drop_down, size: 20),
-                      hint: const Text('Chapter'),
-                      disabledHint: Text(
-                        'Chapter',
-                        style: TextStyle(color: theme.colorScheme.outline),
-                      ),
-                      items: isChapterDropdownDisabled
-                          ? null
-                          : [
-                              const DropdownMenuItem<int?>(
-                                value: null,
-                                child: Text('All Chapters'),
-                              ),
-                              ...List.generate(activeBook!.chaptersCount, (
-                                index,
-                              ) {
-                                final chapNum = index + 1;
-                                final chapLabel =
-                                    BibleVerseResolver.formatChapterPickerLabel(
-                                      bookNumber: activeBook!.bookNumber,
-                                      chapter: chapNum,
-                                      numberingSystem: numberingSystem,
-                                    );
-                                return DropdownMenuItem<int?>(
-                                  value: chapNum,
-                                  child: Text('Ch. $chapLabel'),
-                                );
-                              }),
-                            ],
-                      onChanged: isChapterDropdownDisabled
-                          ? null
-                          : onChapterChanged,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          // 2. Scope Picker Dropdowns
+          if (isLibrary)
+            _buildLibraryBookDropdown(theme)
+          else
+            _buildBibleDropdownRow(theme),
           const SizedBox(height: 10.0),
 
           // 3 & 4. Breadcrumb Scope Path & Type Selector
-          _buildBreadcrumbPath(theme),
+          if (isLibrary)
+            _buildLibraryBreadcrumbPath(theme)
+          else
+            _buildBibleBreadcrumbPath(theme),
         ],
       ),
     );
   }
 
-  Widget _buildBreadcrumbPath(ThemeData theme) {
+  Widget _buildLibraryBookDropdown(ThemeData theme) {
+    final selectedValue =
+        libraryScope == LibraryNotesScope.book &&
+            activeLibraryBookId != null &&
+            libraryBookOptions.any((o) => o.bookId == activeLibraryBookId)
+        ? activeLibraryBookId
+        : null;
+
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: 10.0),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(10.0),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String?>(
+          key: const Key('library_notes_book_dropdown'),
+          value: selectedValue,
+          isDense: true,
+          isExpanded: true,
+          icon: const Icon(Icons.arrow_drop_down, size: 20),
+          hint: const Text('All Books', overflow: TextOverflow.ellipsis),
+          items: [
+            const DropdownMenuItem<String?>(
+              value: null,
+              child: Text('All Books', overflow: TextOverflow.ellipsis),
+            ),
+            ...libraryBookOptions.map(
+              (opt) => DropdownMenuItem<String?>(
+                value: opt.bookId,
+                child: Text(opt.title, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ],
+          onChanged: onLibraryBookChanged,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBibleDropdownRow(ThemeData theme) {
+    final isChapterDropdownDisabled =
+        scope == BibleNotesScope.all || activeBook == null;
+
+    return Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: Container(
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 10.0),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.5,
+              ),
+              borderRadius: BorderRadius.circular(10.0),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<BibleBook?>(
+                key: const Key('bible_notes_book_dropdown'),
+                value: scope == BibleNotesScope.all ? null : activeBook,
+                isDense: true,
+                isExpanded: true,
+                icon: const Icon(Icons.arrow_drop_down, size: 20),
+                hint: const Text('All Books', overflow: TextOverflow.ellipsis),
+                items: [
+                  const DropdownMenuItem<BibleBook?>(
+                    value: null,
+                    child: Text('All Books', overflow: TextOverflow.ellipsis),
+                  ),
+                  ...catholicBooks.map(
+                    (book) => DropdownMenuItem<BibleBook?>(
+                      value: book,
+                      child: Text(
+                        book.bookName,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: onBookChanged,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8.0),
+        Expanded(
+          flex: 2,
+          child: Container(
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 10.0),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: isChapterDropdownDisabled ? 0.2 : 0.5,
+              ),
+              borderRadius: BorderRadius.circular(10.0),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int?>(
+                key: const Key('bible_notes_chapter_dropdown'),
+                value: scope == BibleNotesScope.chapter ? activeChapter : null,
+                isDense: true,
+                isExpanded: true,
+                icon: const Icon(Icons.arrow_drop_down, size: 20),
+                hint: const Text('Chapter', overflow: TextOverflow.ellipsis),
+                disabledHint: Text(
+                  'Chapter',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: theme.colorScheme.outline),
+                ),
+                items: isChapterDropdownDisabled
+                    ? null
+                    : [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text(
+                            'All Chapters',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        ...List.generate(activeBook!.chaptersCount, (index) {
+                          final chapNum = index + 1;
+                          final chapLabel =
+                              BibleVerseResolver.formatChapterPickerLabel(
+                                bookNumber: activeBook!.bookNumber,
+                                chapter: chapNum,
+                                numberingSystem: numberingSystem,
+                              );
+                          return DropdownMenuItem<int?>(
+                            value: chapNum,
+                            child: Text(
+                              'Ch. $chapLabel',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }),
+                      ],
+                onChanged: isChapterDropdownDisabled ? null : onChapterChanged,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLibraryBreadcrumbPath(ThemeData theme) {
+    final isScopedToBook =
+        libraryScope == LibraryNotesScope.book && activeLibraryBookId != null;
+
+    return SingleChildScrollView(
+      key: const Key('library_notes_scope_bar'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Tooltip(
+            message: 'All Library ($allCount)',
+            child: InkWell(
+              key: const Key('breadcrumb_library'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: isScopedToBook ? onSelectAllLibraryScope : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6.0,
+                  vertical: 4.0,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.library_books_rounded,
+                      size: 16,
+                      color: !isScopedToBook
+                          ? theme.colorScheme.onSurface
+                          : theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Library',
+                      style: TextStyle(
+                        fontWeight: !isScopedToBook
+                            ? FontWeight.bold
+                            : FontWeight.w600,
+                        color: !isScopedToBook
+                            ? theme.colorScheme.onSurface
+                            : theme.colorScheme.primary,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (isScopedToBook) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: theme.colorScheme.outline,
+              ),
+            ),
+            Tooltip(
+              message:
+                  '${activeLibraryBookTitle ?? activeLibraryBookId} ($bookCount)',
+              child: Padding(
+                key: const Key('breadcrumb_library_book'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6.0,
+                  vertical: 4.0,
+                ),
+                child: Text(
+                  activeLibraryBookTitle ?? activeLibraryBookId!,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.onSurface,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            child: Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: theme.colorScheme.outline,
+            ),
+          ),
+          ..._buildFilterChips(theme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBibleBreadcrumbPath(ThemeData theme) {
     final canWalkToBible = scope != BibleNotesScope.all;
     final canWalkToBook = scope == BibleNotesScope.chapter;
 

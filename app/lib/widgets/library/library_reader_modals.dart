@@ -691,6 +691,7 @@ PreferredSizeWidget buildLibraryReaderAppBar({
   required VoidCallback onCloseSearch,
   required VoidCallback onOpenToc,
   required VoidCallback onOpenFontOptions,
+  VoidCallback? onOpenNotes,
 }) {
   return AppBar(
     title: isSearching
@@ -733,6 +734,13 @@ PreferredSizeWidget buildLibraryReaderAppBar({
           tooltip: 'Search in Book',
           onPressed: onStartSearch,
         ),
+        if (onOpenNotes != null)
+          IconButton(
+            key: const Key('library_reader_notes_button'),
+            icon: const Icon(Icons.edit_note_rounded),
+            tooltip: 'Notes & Favorites',
+            onPressed: onOpenNotes,
+          ),
         IconButton(
           icon: const Icon(Icons.list),
           tooltip: 'Table of Contents',
@@ -941,18 +949,6 @@ Widget buildLibraryReaderSectionContentView({
             volumes: bookItem.volumes,
             onRibbonTap: onRibbonTap,
             onRibbonLongPress: onRibbonLongPress,
-          ),
-        ),
-      if (onOpenNotes != null && selectionActionBar == null)
-        PositionedDirectional(
-          end: 16,
-          bottom: 16,
-          child: FloatingActionButton.extended(
-            key: const Key('library_notes_fab'),
-            heroTag: null,
-            onPressed: onOpenNotes,
-            icon: const Icon(Icons.edit_note_rounded),
-            label: const Text('Notes'),
           ),
         ),
       if (selectionActionBar != null)
