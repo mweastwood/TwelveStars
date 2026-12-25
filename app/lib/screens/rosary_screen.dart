@@ -14,7 +14,7 @@ class RosaryScreen extends StatefulWidget {
   final PrayerLanguage? compareLanguage;
   final DateTime? initialDate;
   final bool? hapticsEnabled;
-  final double fontSize;
+  final double? fontSize;
 
   const RosaryScreen({
     super.key,
@@ -23,7 +23,7 @@ class RosaryScreen extends StatefulWidget {
     this.compareLanguage,
     this.initialDate,
     this.hapticsEnabled,
-    this.fontSize = 16.0,
+    this.fontSize,
   });
 
   @override
@@ -37,14 +37,18 @@ class _RosaryScreenState extends State<RosaryScreen>
   late List<RosaryStep> _steps;
   final Map<String, int> _preferredVersions = {};
   bool _hapticsEnabled = true;
+  late double _fontSize;
   bool _isFinishDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
     _hapticsEnabled = widget.hapticsEnabled ?? currentSettings.hapticsEnabled;
-    if (widget.hapticsEnabled == null) {
-      _loadHapticsSetting();
+    _fontSize = sanitizeReaderFontSize(
+      widget.fontSize ?? currentSettings.fontSize,
+    );
+    if (widget.hapticsEnabled == null || widget.fontSize == null) {
+      _loadUserSettings();
     }
     _mysteryType = RosaryHelper.getMysteryForDay(
       widget.initialDate ?? TimeHelper.now(),
@@ -54,19 +58,44 @@ class _RosaryScreenState extends State<RosaryScreen>
   }
 
   @override
-  void onUserSettingsChanged(UserSettings settings) {
-    final haptics = widget.hapticsEnabled ?? settings.hapticsEnabled;
-    setState(() {
-      _hapticsEnabled = haptics;
-    });
+  void didUpdateWidget(RosaryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hapticsEnabled != oldWidget.hapticsEnabled ||
+        widget.fontSize != oldWidget.fontSize) {
+      _hapticsEnabled = widget.hapticsEnabled ?? currentSettings.hapticsEnabled;
+      _fontSize = sanitizeReaderFontSize(
+        widget.fontSize ?? currentSettings.fontSize,
+      );
+    }
   }
 
-  Future<void> _loadHapticsSetting() async {
+  @override
+  void onUserSettingsChanged(UserSettings settings) {
+    final haptics = widget.hapticsEnabled ?? settings.hapticsEnabled;
+    final nextFontSize = sanitizeReaderFontSize(
+      widget.fontSize ?? settings.fontSize,
+    );
+    if (haptics != _hapticsEnabled || nextFontSize != _fontSize) {
+      setState(() {
+        _hapticsEnabled = haptics;
+        _fontSize = nextFontSize;
+      });
+    }
+  }
+
+  Future<void> _loadUserSettings() async {
     final settings = await ensureUserSettingsLoaded();
     if (mounted) {
-      setState(() {
-        _hapticsEnabled = settings.hapticsEnabled;
-      });
+      final haptics = widget.hapticsEnabled ?? settings.hapticsEnabled;
+      final nextFontSize = sanitizeReaderFontSize(
+        widget.fontSize ?? settings.fontSize,
+      );
+      if (haptics != _hapticsEnabled || nextFontSize != _fontSize) {
+        setState(() {
+          _hapticsEnabled = haptics;
+          _fontSize = nextFontSize;
+        });
+      }
     }
   }
 
@@ -211,7 +240,7 @@ class _RosaryScreenState extends State<RosaryScreen>
       selectedLanguage: widget.primaryLanguage,
       compareLanguage: widget.compareLanguage,
       initialVersionIndex: initialVersion,
-      fontSize: widget.fontSize,
+      fontSize: _fontSize,
       onVersionChanged: (newIndex) async {
         setState(() {
           _preferredVersions[prefKey] = newIndex;

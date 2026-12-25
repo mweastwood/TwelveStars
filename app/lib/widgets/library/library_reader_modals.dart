@@ -579,34 +579,43 @@ Future<void> showLibraryReaderFavoritesModal({
                                                 )) {
                                                   return;
                                                 }
-                                                final confirmed =
-                                                    await showDeleteConfirmationDialog(
-                                                      context: modalContext,
-                                                      title: 'Remove Favorite',
-                                                      content:
-                                                          'Are you sure you want to remove this saved favorite?',
-                                                      confirmLabel: 'Remove',
-                                                    );
-                                                if (!confirmed) return;
-                                                final parsedId = int.tryParse(
-                                                  bookmark.id,
-                                                );
-                                                if (parsedId == null) return;
-
                                                 deletingIds.add(bookmark.id);
                                                 if (modalContext.mounted) {
                                                   setModalState(() {});
                                                 }
+                                                var deleteFailed = false;
+                                                var deleted = false;
                                                 try {
-                                                  await AnnotationsRepository.deleteLibraryBookmark(
-                                                    parsedId,
-                                                  );
-                                                  localBookmarks.removeWhere(
-                                                    (b) => b.id == bookmark.id,
-                                                  );
-                                                  await onFavoritesChanged();
+                                                  final confirmed =
+                                                      await showDeleteConfirmationDialog(
+                                                        context: modalContext,
+                                                        title:
+                                                            'Remove Favorite',
+                                                        content:
+                                                            'Are you sure you want to remove this saved favorite?',
+                                                        confirmLabel: 'Remove',
+                                                      );
+                                                  if (confirmed) {
+                                                    final parsedId =
+                                                        int.tryParse(
+                                                          bookmark.id,
+                                                        );
+                                                    if (parsedId != null) {
+                                                      await AnnotationsRepository.deleteLibraryBookmark(
+                                                        parsedId,
+                                                      );
+                                                      localBookmarks
+                                                          .removeWhere(
+                                                            (b) =>
+                                                                b.id ==
+                                                                bookmark.id,
+                                                          );
+                                                      await onFavoritesChanged();
+                                                      deleted = true;
+                                                    }
+                                                  }
                                                 } catch (_) {
-                                                  // Preserve item in modal on DB failure.
+                                                  deleteFailed = true;
                                                 } finally {
                                                   deletingIds.remove(
                                                     bookmark.id,
@@ -616,7 +625,24 @@ Future<void> showLibraryReaderFavoritesModal({
                                                 if (!modalContext.mounted) {
                                                   return;
                                                 }
-                                                if (localBookmarks.isEmpty) {
+                                                if (deleteFailed) {
+                                                  setModalState(() {});
+                                                  ScaffoldMessenger.maybeOf(
+                                                    context,
+                                                  )?.showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text(
+                                                        'Could not remove favorite. Please try again.',
+                                                      ),
+                                                      duration: Duration(
+                                                        seconds: 2,
+                                                      ),
+                                                    ),
+                                                  );
+                                                  return;
+                                                }
+                                                if (deleted &&
+                                                    localBookmarks.isEmpty) {
                                                   if (!hasPopped &&
                                                       (ModalRoute.of(
                                                             modalContext,
@@ -626,6 +652,8 @@ Future<void> showLibraryReaderFavoritesModal({
                                                     Navigator.of(
                                                       modalContext,
                                                     ).pop();
+                                                  } else {
+                                                    setModalState(() {});
                                                   }
                                                 } else {
                                                   setModalState(() {});
@@ -921,7 +949,7 @@ Widget buildLibraryReaderSectionContentView({
           bottom: 16,
           child: FloatingActionButton.extended(
             key: const Key('library_notes_fab'),
-            heroTag: 'library_notes_fab',
+            heroTag: null,
             onPressed: onOpenNotes,
             icon: const Icon(Icons.edit_note_rounded),
             label: const Text('Notes'),

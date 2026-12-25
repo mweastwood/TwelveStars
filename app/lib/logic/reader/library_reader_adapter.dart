@@ -152,6 +152,7 @@ class LibraryReaderAdapter implements ReaderAdapter {
     int sectionIndex, {
     String? sectionId,
     String? currentVolumeKey,
+    String? defaultVolumeKey,
     bool isSeries = false,
   }) {
     final sectionCommentsMap = <String, List<UserComment>>{};
@@ -163,10 +164,15 @@ class LibraryReaderAdapter implements ReaderAdapter {
           : c.sectionIndex == sectionIndex;
       if (matchesSection) {
         final (commentVolKey, _, _) = ReaderNodeId.parseLibrary(c.nodeId);
+        final effectiveCommentVolKey =
+            (commentVolKey != null && commentVolKey.isNotEmpty)
+            ? commentVolKey
+            : defaultVolumeKey;
         if (isSeries &&
             currentVolumeKey != null &&
-            commentVolKey != null &&
-            commentVolKey != currentVolumeKey) {
+            effectiveCommentVolKey != null &&
+            effectiveCommentVolKey.isNotEmpty &&
+            effectiveCommentVolKey != currentVolumeKey) {
           continue;
         }
         sectionCommentsMap.putIfAbsent(c.nodeId, () => []).add(c);
@@ -183,6 +189,7 @@ class LibraryReaderAdapter implements ReaderAdapter {
     int sectionIndex, {
     String? sectionId,
     String? currentVolumeKey,
+    String? defaultVolumeKey,
     bool isSeries = false,
   }) {
     final sectionBookmarksMap = <String, List<ReaderBookmark>>{};
@@ -194,10 +201,14 @@ class LibraryReaderAdapter implements ReaderAdapter {
           : b.sectionIndex == sectionIndex;
       if (matchesSection) {
         final (bmVolKey, _, _) = ReaderNodeId.parseLibrary(b.nodeId);
+        final effectiveBmVolKey = (bmVolKey != null && bmVolKey.isNotEmpty)
+            ? bmVolKey
+            : defaultVolumeKey;
         if (isSeries &&
             currentVolumeKey != null &&
-            bmVolKey != null &&
-            bmVolKey != currentVolumeKey) {
+            effectiveBmVolKey != null &&
+            effectiveBmVolKey.isNotEmpty &&
+            effectiveBmVolKey != currentVolumeKey) {
           continue;
         }
         sectionBookmarksMap.putIfAbsent(b.nodeId, () => []).add(b);
@@ -214,6 +225,7 @@ class LibraryReaderAdapter implements ReaderAdapter {
     int sectionIndex, {
     String? sectionId,
     String? currentVolumeKey,
+    String? defaultVolumeKey,
     bool isSeries = false,
   }) {
     return groupBookmarksForSection(
@@ -221,6 +233,7 @@ class LibraryReaderAdapter implements ReaderAdapter {
       sectionIndex,
       sectionId: sectionId,
       currentVolumeKey: currentVolumeKey,
+      defaultVolumeKey: defaultVolumeKey,
       isSeries: isSeries,
     ).keys.toSet();
   }

@@ -409,7 +409,6 @@ GoRouter createAppRouter({
           return RosaryScreen(
             primaryLanguage: settings.primaryLanguage,
             compareLanguage: settings.compareLanguage,
-            fontSize: sanitizeReaderFontSize(settings.fontSize),
           );
         },
       ),

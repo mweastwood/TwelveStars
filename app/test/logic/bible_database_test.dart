@@ -1574,6 +1574,59 @@ void main() {
     );
 
     test(
+      'v20 to v21 migration is idempotent when font_size column already exists',
+      () async {
+        final rawDb = NativeDatabase.memory(
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE user_settings (
+                id INT NOT NULL PRIMARY KEY,
+                primary_language_code TEXT NOT NULL DEFAULT 'english',
+                compare_language_code TEXT NOT NULL DEFAULT 'latin',
+                primary_bible_translation TEXT NOT NULL DEFAULT 'CPDV',
+                compare_bible_translation TEXT NOT NULL DEFAULT 'none',
+                preferred_versions TEXT,
+                haptics_enabled INT NOT NULL DEFAULT 1,
+                app_theme_mode_code TEXT NOT NULL DEFAULT 'marian_blue',
+                sunday_notifications_enabled INT NOT NULL DEFAULT 1,
+                show_bible_translation_selectors INT NOT NULL DEFAULT 0,
+                bible_numbering_system_code TEXT NOT NULL DEFAULT 'vulgate',
+                prayer_catalog_version INT NOT NULL DEFAULT 0,
+                last_bible_book_number INT NOT NULL DEFAULT 1,
+                last_bible_chapter INT NOT NULL DEFAULT 1,
+                missal_readings_only INT NOT NULL DEFAULT 0,
+                missal_hidden_prayers TEXT,
+                angelus_reminder_enabled INT NOT NULL DEFAULT 0,
+                angelus_morning_enabled INT NOT NULL DEFAULT 0,
+                angelus_midday_enabled INT NOT NULL DEFAULT 1,
+                angelus_evening_enabled INT NOT NULL DEFAULT 0,
+                rosary_reminder_enabled INT NOT NULL DEFAULT 0,
+                rosary_reminder_hour INT NOT NULL DEFAULT 20,
+                rosary_reminder_minute INT NOT NULL DEFAULT 0,
+                morning_prayer_reminder_enabled INT NOT NULL DEFAULT 0,
+                morning_prayer_reminder_hour INT NOT NULL DEFAULT 7,
+                morning_prayer_reminder_minute INT NOT NULL DEFAULT 0,
+                night_prayer_reminder_enabled INT NOT NULL DEFAULT 0,
+                night_prayer_reminder_hour INT NOT NULL DEFAULT 21,
+                night_prayer_reminder_minute INT NOT NULL DEFAULT 30,
+                bible_ribbons TEXT,
+                font_size REAL NOT NULL DEFAULT 16.0
+              );
+              INSERT INTO user_settings (id, font_size) VALUES (1, 20.5);
+              PRAGMA user_version = 20;
+            ''');
+          },
+        );
+        final migratedDb = BibleDatabase(rawDb);
+        addTearDown(migratedDb.close);
+
+        final loaded = await migratedDb.getUserSettings();
+        expect(loaded, isNotNull);
+        expect(loaded!.fontSize, equals(20.5));
+      },
+    );
+
+    test(
       'creates composite indexes on fresh database initialization',
       () async {
         final freshDb = BibleDatabase(NativeDatabase.memory());

@@ -11,6 +11,7 @@ class LibraryCommentsView extends StatelessWidget {
   final VoidCallback onRefresh;
   final ScrollController? scrollController;
   final LibraryOpenReaderCallback onOpenReader;
+  final String? emptyTitle;
 
   const LibraryCommentsView({
     super.key,
@@ -20,6 +21,7 @@ class LibraryCommentsView extends StatelessWidget {
     required this.isLoading,
     required this.onRefresh,
     required this.onOpenReader,
+    this.emptyTitle,
   });
 
   @override
@@ -32,7 +34,7 @@ class LibraryCommentsView extends StatelessWidget {
       items: comments,
       isLoading: isLoading,
       emptyIcon: Icons.comment_outlined,
-      emptyTitle: 'No comments on library books yet.',
+      emptyTitle: emptyTitle ?? 'No comments on library books yet.',
       emptySubtitle: 'Long-press on a passage, then tap Comment to add a note.',
       documentIdOf: (comment) => comment.documentId,
       itemBuilder: (context, comment, catalog) {

@@ -5,12 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
+import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
+import 'package:twelve_stars/screens/rosary_screen.dart';
 import 'package:twelve_stars/widgets/library/library_reader_modals.dart';
 import 'package:twelve_stars/widgets/library/library_saved_sheet.dart';
 import 'package:twelve_stars/widgets/library_section_view.dart';
+import 'package:twelve_stars/widgets/prayer_card.dart';
 import 'package:twelve_stars/widgets/reader/reader_annotation_chip.dart';
 import 'package:twelve_stars/widgets/reader/reader_selection_action_bar.dart';
 import 'package:twelve_stars/widgets/reader/reader_text_options_sheet.dart';
@@ -670,6 +673,194 @@ void main() {
               .fontSize,
           equals(24.0),
         );
+      },
+    );
+
+    testWidgets(
+      '9. Legacy volume-less series bookmarks appear on default volume (Baltimore No. 1) and do not leak onto other volumes sharing section IDs (No. 2)',
+      (tester) async {
+        final baltimoreBook = LibraryHelper.getCatalog().firstWhere(
+          (b) => b.id == 'baltimore_catechism',
+        );
+        final vol1 = baltimoreBook.volumes![0];
+        final vol2 = baltimoreBook.volumes![1];
+        late int vol1Idx;
+        late int vol2Idx;
+
+        await tester.runAsync(() async {
+          final v1Data = await LibraryHelper.loadBookData(vol1.assetPath);
+          final v2Data = await LibraryHelper.loadBookData(vol2.assetPath);
+          final v2Ids = {
+            for (var i = 0; i < v2Data.sections.length; i++)
+              v2Data.sections[i].id: i,
+          };
+          String? sharedSecId;
+          for (var i = 0; i < v1Data.sections.length; i++) {
+            final secId = v1Data.sections[i].id;
+            if (v2Ids.containsKey(secId) &&
+                v1Data.sections[i].content.isNotEmpty) {
+              sharedSecId = secId;
+              vol1Idx = i;
+              vol2Idx = v2Ids[secId]!;
+              break;
+            }
+          }
+          expect(sharedSecId, isNotNull);
+
+          // Save legacy volume-less bookmark (no volumeKey prefix)
+          await testDb.saveLibraryBookmark(
+            LibraryBookmarksCompanion.insert(
+              documentId: baltimoreBook.id,
+              sectionIndex: vol1Idx,
+              nodeId: '${sharedSecId}_0',
+              textPreview: 'Legacy Baltimore No. 1 favorite',
+              createdAt: DateTime(2026, 1, 1),
+            ),
+          );
+        });
+
+        // Open Volume 2 on the shared section -> legacy bookmark must NOT leak here
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.light(useMaterial3: true),
+            home: LibraryReaderScreen(
+              key: ValueKey(vol2.volumeKey),
+              bookItem: baltimoreBook,
+              initialAssetPath: vol2.assetPath,
+              initialVolumeKey: vol2.volumeKey,
+              initialSectionIndex: vol2Idx,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(ReaderAnnotationChip), findsNothing);
+
+        // Open Volume 1 (default volume) on the same section -> legacy bookmark MUST appear
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.light(useMaterial3: true),
+            home: LibraryReaderScreen(
+              key: ValueKey(vol1.volumeKey),
+              bookItem: baltimoreBook,
+              initialAssetPath: vol1.assetPath,
+              initialVolumeKey: vol1.volumeKey,
+              initialSectionIndex: vol1Idx,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(ReaderAnnotationChip), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '10. RosaryScreen deep link (null fontSize) loads persisted fontSize asynchronously and syncs live updates',
+      (tester) async {
+        // Persist fontSize = 23.0 in DB while UserSettingsController is uninitialized (defaults to 16.0)
+        await tester.runAsync(() async {
+          await testDb.saveUserSettings(UserSettings(fontSize: 23.0));
+        });
+        UserSettingsController.instance.resetForTesting();
+
+        final testPrayers = [
+          Prayer.mock(
+            id: 'sign_of_the_cross',
+            defaultTitle: 'Sign of the Cross',
+            translations: {
+              PrayerLanguage.english: [
+                PrayerTranslation(
+                  title: 'Sign of the Cross',
+                  subtitle: 'Standard',
+                  text: 'In the name of the Father...',
+                  sourceName: 'Test',
+                  sourceUrl: 'https://example.com',
+                ),
+              ],
+            },
+          ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.light(useMaterial3: true),
+            home: RosaryScreen(
+              prayers: testPrayers,
+              primaryLanguage: PrayerLanguage.english,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<PrayerCard>(find.byType(PrayerCard)).fontSize,
+          equals(23.0),
+        );
+
+        // Live update via UserSettingsController propagates to mounted RosaryScreen
+        await tester.runAsync(() async {
+          await UserSettingsController.instance.mutate((s) {
+            s.fontSize = 26.0;
+          });
+        });
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<PrayerCard>(find.byType(PrayerCard)).fontSize,
+          equals(26.0),
+        );
+      },
+    );
+
+    testWidgets(
+      '11. Book-scoped LibrarySavedSheet shows book-specific empty state when only other books have annotations',
+      (tester) async {
+        await tester.runAsync(() async {
+          await LibraryHelper.loadBookData(clementBook.defaultAssetPath!);
+          await testDb.saveLibraryBookmark(
+            LibraryBookmarksCompanion.insert(
+              documentId: confessionsBook.id,
+              sectionIndex: 0,
+              nodeId: 'book8:sec_conf_8_1_0',
+              textPreview: 'Confessions only favorite',
+              createdAt: DateTime(2026, 1, 1),
+            ),
+          );
+          await testDb.saveComment(
+            UserCommentsCompanion.insert(
+              documentId: confessionsBook.id,
+              sectionIndex: 0,
+              nodeId: 'book8:sec_conf_8_1_0',
+              commentText: 'Confessions only comment',
+              createdAt: DateTime(2026, 1, 1),
+            ),
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.light(useMaterial3: true),
+            home: LibraryReaderScreen(
+              bookItem: clementBook,
+              initialSectionIndex: 0,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        await tester.tap(find.byKey(const Key('library_notes_fab')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('No favorite passages saved in this book yet.'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Comments'));
+        await tester.pumpAndSettle();
+        expect(find.text('No comments in this book yet.'), findsOneWidget);
       },
     );
   });

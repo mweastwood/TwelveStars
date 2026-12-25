@@ -231,6 +231,9 @@ class _LibrarySavedSheetState extends State<LibrarySavedSheet>
                     ? widget.scrollController
                     : null,
                 onOpenReader: widget.onOpenReader,
+                emptyTitle: widget.filterBookId != null
+                    ? 'No favorite passages saved in this book yet.'
+                    : null,
               ),
               LibraryCommentsView(
                 catalog: widget.catalog,
@@ -241,6 +244,9 @@ class _LibrarySavedSheetState extends State<LibrarySavedSheet>
                     ? widget.scrollController
                     : null,
                 onOpenReader: widget.onOpenReader,
+                emptyTitle: widget.filterBookId != null
+                    ? 'No comments in this book yet.'
+                    : null,
               ),
             ],
           ),

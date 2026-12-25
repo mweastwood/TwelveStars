@@ -27,36 +27,38 @@ class ReaderSectionNavigationBar extends StatelessWidget {
     final hasTitle = sectionTitle != null && sectionTitle!.trim().isNotEmpty;
     final sectionCounterText = 'Section ${currentIndex + 1} of $totalSections';
 
+    final Widget counterRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: Text(
+            sectionCounterText,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (onTapCenter != null) ...[
+          const SizedBox(width: 4),
+          Icon(
+            Icons.keyboard_arrow_up_rounded,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ],
+      ],
+    );
+
     final Widget labelContent = hasTitle
         ? Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      sectionCounterText,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (onTapCenter != null) ...[
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.keyboard_arrow_up_rounded,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ],
-                ],
-              ),
+              counterRow,
               Text(
                 sectionTitle!,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -68,32 +70,7 @@ class ReaderSectionNavigationBar extends StatelessWidget {
               ),
             ],
           )
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  sectionCounterText,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (onTapCenter != null) ...[
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_up_rounded,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ],
-            ],
-          );
+        : counterRow;
 
     final semanticsLabel = hasTitle
         ? 'Open Table of Contents, $sectionCounterText, ${sectionTitle!.trim()}'
@@ -102,21 +79,31 @@ class ReaderSectionNavigationBar extends StatelessWidget {
     final Widget centerWidget = onTapCenter != null
         ? Center(
             child: Semantics(
+              container: true,
               button: true,
               label: semanticsLabel,
-              excludeSemantics: true,
               child: Material(
                 type: MaterialType.transparency,
                 child: InkWell(
                   key: const Key('section_nav_toc_button'),
                   borderRadius: BorderRadius.circular(12),
                   onTap: onTapCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12.0,
-                      vertical: 8.0,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48.0,
+                      minHeight: 48.0,
                     ),
-                    child: labelContent,
+                    child: Center(
+                      widthFactor: 1.0,
+                      heightFactor: 1.0,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12.0,
+                          vertical: 8.0,
+                        ),
+                        child: ExcludeSemantics(child: labelContent),
+                      ),
+                    ),
                   ),
                 ),
               ),

@@ -3,6 +3,7 @@ import 'package:twelve_stars/logic/bible_citation_parser.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/bible_translation_info.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
+import 'package:twelve_stars/logic/user_settings_model.dart';
 import 'package:twelve_stars/widgets/bible_verse_row.dart';
 
 Future<void> showLibraryScriptureModal({
@@ -309,6 +310,9 @@ Future<void> showLibraryScriptureModal({
                               alternateVerseNumber:
                                   verseDisplay.alternateVerseNumber,
                               verseText: verse.verseText,
+                              fontSize: sanitizeReaderFontSize(
+                                settings.fontSize,
+                              ),
                               isSelected: isTarget,
                               padding: const EdgeInsets.symmetric(
                                 vertical: 6,

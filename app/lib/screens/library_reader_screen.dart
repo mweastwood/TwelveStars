@@ -1019,6 +1019,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       _currentSectionIndex,
       sectionId: currentSectionId,
       currentVolumeKey: _currentVolumeKey,
+      defaultVolumeKey: _defaultVolumeKey,
       isSeries: widget.bookItem.isSeries,
     );
     final sectionBookmarksMap = LibraryReaderAdapter.groupBookmarksForSection(
@@ -1026,6 +1027,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       _currentSectionIndex,
       sectionId: currentSectionId,
       currentVolumeKey: _currentVolumeKey,
+      defaultVolumeKey: _defaultVolumeKey,
       isSeries: widget.bookItem.isSeries,
     );
 

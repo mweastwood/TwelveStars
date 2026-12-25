@@ -115,11 +115,15 @@ class LibrarySectionView extends StatelessWidget {
       return null;
     }
     final parsed = ReaderNodeId.parseLibraryFull(nodeId);
+    final effectiveNodeVolKey =
+        (parsed.volumeKey != null && parsed.volumeKey!.isNotEmpty)
+        ? parsed.volumeKey
+        : (isSeries ? defaultVolumeKey : null);
     if (volumeKey != null &&
         volumeKey!.isNotEmpty &&
-        parsed.volumeKey != null &&
-        parsed.volumeKey!.isNotEmpty &&
-        parsed.volumeKey != volumeKey) {
+        effectiveNodeVolKey != null &&
+        effectiveNodeVolKey.isNotEmpty &&
+        effectiveNodeVolKey != volumeKey) {
       return null;
     }
     return segmented.displayIndexFor(

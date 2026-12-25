@@ -10,6 +10,7 @@ class LibraryFavoritesView extends StatelessWidget {
   final VoidCallback onRefresh;
   final ScrollController? scrollController;
   final LibraryOpenReaderCallback onOpenReader;
+  final String? emptyTitle;
 
   const LibraryFavoritesView({
     super.key,
@@ -19,6 +20,7 @@ class LibraryFavoritesView extends StatelessWidget {
     required this.isLoading,
     required this.onRefresh,
     required this.onOpenReader,
+    this.emptyTitle,
   });
 
   @override
@@ -31,7 +33,7 @@ class LibraryFavoritesView extends StatelessWidget {
       items: favorites,
       isLoading: isLoading,
       emptyIcon: Icons.bookmark_outline,
-      emptyTitle: 'No favorite passages saved in Library yet.',
+      emptyTitle: emptyTitle ?? 'No favorite passages saved in Library yet.',
       emptySubtitle: 'Long-press on any passage in a book to select and save.',
       documentIdOf: (fav) => fav.documentId,
       itemBuilder: (context, fav, catalog) {
