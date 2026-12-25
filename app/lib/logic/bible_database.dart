@@ -105,7 +105,7 @@ class BibleDatabase extends _$BibleDatabase {
     : super(executor ?? openConnection());
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -314,6 +314,9 @@ class BibleDatabase extends _$BibleDatabase {
           userSettingsTable,
           userSettingsTable.fontSize,
         );
+      }
+      if (from < 22) {
+        await createTableIfNotExists(libraryDeskBooks);
       }
     },
     beforeOpen: (details) async {
@@ -828,6 +831,13 @@ class BibleDatabase extends _$BibleDatabase {
         .getSingleOrNull();
   }
 
+  Future<List<BookReadingPosition>> getAllBookReadingPositions() {
+    return (select(bookReadingPositions)..orderBy([
+          (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+        ]))
+        .get();
+  }
+
   Future<void> saveBookReadingPosition({
     required String bookId,
     String? volumeKey,
@@ -843,6 +853,29 @@ class BibleDatabase extends _$BibleDatabase {
         updatedAt: Value(DateTime.now()),
       ),
     );
+  }
+
+  // Library Reading Desk operations
+  Future<List<LibraryDeskBook>> getLibraryDeskBooks() {
+    return (select(libraryDeskBooks)..orderBy([
+          (t) => OrderingTerm(expression: t.addedAt, mode: OrderingMode.desc),
+        ]))
+        .get();
+  }
+
+  Future<void> addBookToDesk(String bookId, {DateTime? addedAt}) {
+    return into(libraryDeskBooks).insertOnConflictUpdate(
+      LibraryDeskBooksCompanion(
+        bookId: Value(bookId),
+        addedAt: Value(addedAt ?? DateTime.now()),
+      ),
+    );
+  }
+
+  Future<int> removeBookFromDesk(String bookId) {
+    return (delete(
+      libraryDeskBooks,
+    )..where((t) => t.bookId.equals(bookId))).go();
   }
 
   // Library Ribbon Bookmark operations

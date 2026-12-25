@@ -1,20 +1,29 @@
-import 'package:go_router/go_router.dart';
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
-import 'package:twelve_stars/routing/app_router.dart';
-import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
-import 'package:twelve_stars/widgets/library/library_book_card.dart';
-import 'package:twelve_stars/widgets/library/library_continue_reading_hero.dart';
+import 'package:twelve_stars/widgets/library/library_book_cover.dart';
+import 'package:twelve_stars/widgets/library/library_book_detail_sheet.dart';
+import 'package:twelve_stars/widgets/library/library_book_spine.dart';
+import 'package:twelve_stars/widgets/library/library_bookshelf_row.dart';
 import 'package:twelve_stars/widgets/library/library_search_results_view.dart';
-import 'package:twelve_stars/widgets/library/library_volume_picker_sheet.dart';
+import 'package:twelve_stars/widgets/library/library_shelf_model.dart';
+
+/// Top-level browsing mode within [LibraryCatalogView].
+enum LibraryBrowseMode { shelves, topics }
 
 class LibraryCatalogView extends StatefulWidget {
   final List<LibraryBookItem>? catalog;
   final BookReadingPosition? latestReadingPosition;
+  final List<LibraryDeskBook> deskBooks;
+  final Map<String, BookReadingPosition> readingPositionsByBook;
+  final Map<String, List<LibraryRibbon>> ribbonsByBook;
+  final FutureOr<void> Function(LibraryBookItem book, bool addToDesk)?
+  onToggleDesk;
   final String? searchHintText;
   final Widget? searchTrailing;
   final Widget? header;
+  final Widget? topicsContent;
   final void Function(
     LibraryBookItem book, {
     String? volumeKey,
@@ -31,9 +40,14 @@ class LibraryCatalogView extends StatefulWidget {
     super.key,
     this.catalog,
     this.latestReadingPosition,
+    this.deskBooks = const [],
+    this.readingPositionsByBook = const {},
+    this.ribbonsByBook = const {},
+    this.onToggleDesk,
     this.searchHintText,
     this.searchTrailing,
     this.header,
+    this.topicsContent,
     required this.onOpenReader,
   });
 
@@ -47,15 +61,13 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
   bool _isSearchingGlobal = false;
   List<BookSearchResult> _globalSearchResults = [];
   int _searchSessionId = 0;
-  String _selectedCategory = 'All';
+  LibraryBrowseMode _browseMode = LibraryBrowseMode.shelves;
+  bool _isOpeningBookSheet = false;
 
   List<LibraryBookItem> get _catalog =>
       widget.catalog ?? LibraryHelper.getCatalog();
 
-  List<String> get _categories => [
-    'All',
-    ...{for (final b in _catalog) b.category},
-  ];
+  Widget? get _effectiveTopicsContent => widget.topicsContent ?? widget.header;
 
   @override
   void dispose() {
@@ -91,32 +103,74 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
     }
   }
 
-  void _showVolumePickerModal(BuildContext context, LibraryBookItem bookItem) {
-    LibraryVolumePickerSheet.show(
-      context,
-      bookItem: bookItem,
-      onSelectVolume: (vol) => widget.onOpenReader(
-        bookItem,
-        volumeKey: vol.volumeKey,
-        assetPath: vol.assetPath,
-      ),
-    );
+  BookReadingPosition? _readingPositionFor(String bookId) {
+    final fromMap = widget.readingPositionsByBook[bookId];
+    if (fromMap != null) return fromMap;
+    if (widget.latestReadingPosition?.bookId == bookId) {
+      return widget.latestReadingPosition;
+    }
+    return null;
+  }
+
+  Future<void> _openBookSheet(
+    BuildContext context,
+    LibraryBookItem bookItem,
+  ) async {
+    if (_isOpeningBookSheet) return;
+    _isOpeningBookSheet = true;
+    final isOnDesk = widget.deskBooks.any((d) => d.bookId == bookItem.id);
+    try {
+      await LibraryBookDetailSheet.show(
+        context,
+        bookItem: bookItem,
+        isOnDesk: isOnDesk,
+        readingPosition: _readingPositionFor(bookItem.id),
+        ribbons: widget.ribbonsByBook[bookItem.id] ?? const [],
+        onToggleDesk: widget.onToggleDesk != null
+            ? (addToDesk) => widget.onToggleDesk!(bookItem, addToDesk)
+            : null,
+        onOpenReader: (book, {volumeKey, assetPath, sectionId, sectionIndex}) =>
+            widget.onOpenReader(
+              book,
+              volumeKey: volumeKey,
+              assetPath: assetPath,
+              sectionId: sectionId,
+              sectionIndex: sectionIndex,
+            ),
+      );
+    } finally {
+      _isOpeningBookSheet = false;
+    }
+  }
+
+  List<LibraryBookItem> _resolveDeskBookItems(List<LibraryBookItem> catalog) {
+    if (widget.deskBooks.isEmpty) return const [];
+    final byId = {for (final b in catalog) b.id: b};
+    final items = <LibraryBookItem>[];
+    final seen = <String>{};
+    for (final deskEntry in widget.deskBooks) {
+      final book = byId[deskEntry.bookId];
+      if (book != null && seen.add(book.id)) {
+        items.add(book);
+      }
+    }
+    return items;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final catalog = _catalog;
-    final displayedBooks = _selectedCategory == 'All'
-        ? catalog
-        : catalog.where((b) => b.category == _selectedCategory).toList();
+    final topicsWidget = _effectiveTopicsContent;
+    final deskItems = _resolveDeskBookItems(catalog);
+    final groupedShelves = LibraryShelf.groupCatalog(catalog);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Global Library Search Bar
+          // Global Library Search Bar + Saved Button
           Row(
             children: [
               Expanded(
@@ -149,7 +203,7 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
                             decoration: InputDecoration(
                               hintText:
                                   widget.searchHintText ??
-                                  'Search catechisms & library...',
+                                  'Search books, saints & topics...',
                               hintStyle: TextStyle(
                                 color: theme.colorScheme.onSurfaceVariant
                                     .withValues(alpha: 0.7),
@@ -167,10 +221,13 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
                         if (_searchQuery.isNotEmpty)
                           IconButton(
                             icon: const Icon(Icons.clear, size: 20),
+                            tooltip: 'Clear search',
                             onPressed: () {
+                              ++_searchSessionId;
                               setState(() {
                                 _searchController.clear();
                                 _searchQuery = '';
+                                _isSearchingGlobal = false;
                                 _globalSearchResults = [];
                               });
                             },
@@ -186,7 +243,7 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
               ],
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
           // Search Results View if Searching
           if (_searchQuery.trim().isNotEmpty) ...[
@@ -199,174 +256,90 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
             ),
             const SizedBox(height: 80),
           ] else ...[
-            if (widget.header != null) ...[
-              widget.header!,
-              const SizedBox(height: 20),
-            ],
-            // Continue Reading Hero Card if available
-            if (widget.latestReadingPosition != null) ...[
-              LibraryContinueReadingHero(
-                readingPosition: widget.latestReadingPosition!,
-                catalog: catalog,
-                onResume:
-                    (book, {volumeKey, assetPath, sectionIndex, sectionId}) =>
-                        widget.onOpenReader(
-                          book,
-                          volumeKey: volumeKey,
-                          assetPath: assetPath,
-                          sectionIndex: sectionIndex,
-                          sectionId: sectionId,
-                        ),
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            // Thematic Quote Browser Banner
-            if (widget.header == null) ...[
-              Card(
-                elevation: 0,
-                color: theme.colorScheme.tertiaryContainer.withValues(
-                  alpha: 0.35,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: theme.colorScheme.tertiary.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () {
-                    final router = GoRouter.maybeOf(context);
-                    if (router != null) {
-                      router.push(
-                        AppRoutes.libraryThemePath('sacraments.eucharist'),
-                      );
-                    } else {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              const ThematicQuoteBrowserScreen(),
-                        ),
-                      );
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(14.0),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.tertiaryContainer,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.format_quote_rounded,
-                            size: 20,
-                            color: theme.colorScheme.onTertiaryContainer,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'EXPLORE BY THEME',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.tertiary,
-                                  letterSpacing: 1.1,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Swipe through quotations by sacrament & virtue',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: theme.colorScheme.tertiary,
-                        ),
-                      ],
+            // Bookshelves | Topics segmented toggle
+            if (topicsWidget != null) ...[
+              SegmentedButton<LibraryBrowseMode>(
+                key: const Key('library_mode_toggle'),
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment<LibraryBrowseMode>(
+                    value: LibraryBrowseMode.shelves,
+                    icon: Icon(Icons.shelves, size: 18),
+                    label: Text(
+                      'Bookshelves',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                ),
+                  ButtonSegment<LibraryBrowseMode>(
+                    value: LibraryBrowseMode.topics,
+                    icon: Icon(Icons.explore_outlined, size: 18),
+                    label: Text(
+                      'Topics',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                selected: {_browseMode},
+                onSelectionChanged: (selection) {
+                  if (selection.isEmpty) return;
+                  setState(() {
+                    _browseMode = selection.first;
+                  });
+                },
               ),
               const SizedBox(height: 16),
             ],
 
-            // Category Filter Chips
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _categories.map((cat) {
-                  final isSelected = _selectedCategory == cat;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      selected: isSelected,
-                      label: Text(cat),
-                      onSelected: (selected) {
-                        setState(() {
-                          _selectedCategory = cat;
-                        });
-                      },
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Category Section Header
-            Row(
-              children: [
-                Icon(
-                  Icons.auto_stories,
-                  size: 20,
-                  color: theme.colorScheme.primary,
+            if (_browseMode == LibraryBrowseMode.topics &&
+                topicsWidget != null) ...[
+              topicsWidget,
+              const SizedBox(height: 80),
+            ] else ...[
+              // "On Your Desk" face-out cover shelf (explicitly controlled, hidden when empty)
+              if (deskItems.isNotEmpty) ...[
+                LibraryBookshelfRow(
+                  key: const Key('library_reading_desk_shelf'),
+                  title: 'On Your Desk',
+                  icon: Icons.auto_stories_rounded,
+                  emphasizeHeader: true,
+                  countLabel:
+                      '${deskItems.length} ${deskItems.length == 1 ? 'BOOK' : 'BOOKS'}',
+                  itemSpacing: 12.0,
+                  children: deskItems.map((book) {
+                    return LibraryBookCover(
+                      bookItem: book,
+                      readingPosition: _readingPositionFor(book.id),
+                      ribbons: widget.ribbonsByBook[book.id] ?? const [],
+                      onTap: () => _openBookSheet(context, book),
+                    );
+                  }).toList(),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  _selectedCategory == 'All'
-                      ? 'CATECHISMS & DOCTRINE'
-                      : _selectedCategory.toUpperCase(),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.primary,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '${displayedBooks.length} ${displayedBooks.length == 1 ? 'WORK' : 'WORKS'}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                const SizedBox(height: 22),
               ],
-            ),
-            const SizedBox(height: 12),
 
-            // Catalog Book Cards
-            ...displayedBooks.map(
-              (bookItem) => LibraryBookCard(
-                bookItem: bookItem,
-                onOpenReader: widget.onOpenReader,
-                onBrowseVolumes: () =>
-                    _showVolumePickerModal(context, bookItem),
-              ),
-            ),
-            const SizedBox(height: 80),
+              // 4 Consolidated Horizontal Wooden Bookshelves
+              for (final entry in groupedShelves.entries) ...[
+                LibraryBookshelfRow(
+                  key: ValueKey('library_shelf_${entry.key.name}'),
+                  title: entry.key.title,
+                  icon: entry.key.icon,
+                  countLabel:
+                      '${entry.value.length} ${entry.value.length == 1 ? 'WORK' : 'WORKS'}',
+                  itemSpacing: 4.0,
+                  children: entry.value.map((book) {
+                    return LibraryBookSpine(
+                      bookItem: book,
+                      ribbons: widget.ribbonsByBook[book.id] ?? const [],
+                      onTap: () => _openBookSheet(context, book),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 22),
+              ],
+              const SizedBox(height: 58),
+            ],
           ],
         ],
       ),
