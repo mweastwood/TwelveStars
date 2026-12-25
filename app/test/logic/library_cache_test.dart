@@ -123,7 +123,11 @@ void main() {
         expect(content, isNot(contains('assets/catechism/trent/')));
         expect(content, isNot(contains('assets/catechism/aquinas/')));
         expect(content, contains('assets/catechism/json/'));
-        expect(content, contains('assets/catechism/thematic_index.json'));
+        expect(content, contains('assets/search_index.db.gz'));
+        expect(
+          content,
+          isNot(contains('assets/catechism/thematic_index.json')),
+        );
       },
     );
   });
