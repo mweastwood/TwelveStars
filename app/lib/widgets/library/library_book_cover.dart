@@ -142,17 +142,19 @@ class LibraryBookCover extends StatelessWidget {
                           ),
                           Expanded(
                             child: Center(
-                              child: Text(
-                                style.shortTitle,
-                                textAlign: TextAlign.center,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'CinzelDecorative',
-                                  fontSize: isCompact ? 8.5 : 10.0,
-                                  height: 1.22,
-                                  fontWeight: FontWeight.w700,
-                                  color: style.inkColor,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  style.shortTitle,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 3,
+                                  style: TextStyle(
+                                    fontFamily: 'CinzelDecorative',
+                                    fontSize: isCompact ? 8.5 : 10.5,
+                                    height: 1.24,
+                                    fontWeight: FontWeight.w700,
+                                    color: style.inkColor,
+                                  ),
                                 ),
                               ),
                             ),

@@ -320,7 +320,7 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.text('Remove from Desk'), findsOneWidget);
           expect(find.text('VOLUMES'), findsOneWidget);
-          expect(find.text('Browse All ▾'), findsOneWidget);
+          expect(find.text('Browse All'), findsOneWidget);
           expect(find.text('BOOKMARK RIBBONS'), findsOneWidget);
         } finally {
           semanticsHandle.dispose();

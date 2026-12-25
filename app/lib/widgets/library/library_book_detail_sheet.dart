@@ -325,7 +325,7 @@ class LibraryBookDetailSheet {
                             btnCtx,
                           ).scale(1.0);
                           final stackButtons =
-                              constraints.maxWidth < 340 || textScale > 1.25;
+                              constraints.maxWidth < 420 || textScale > 1.25;
 
                           final readButton = FilledButton.icon(
                             key: const Key('book_sheet_read_button'),
@@ -599,7 +599,16 @@ class LibraryBookDetailSheet {
                                     },
                                   );
                                 },
-                                child: const Text('Browse All ▾'),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text('Browse All'),
+                                    Icon(
+                                      Icons.arrow_drop_down_rounded,
+                                      size: 18,
+                                    ),
+                                  ],
+                                ),
                               ),
                           ],
                         ),
