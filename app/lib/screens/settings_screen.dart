@@ -190,6 +190,23 @@ class _SettingsScreenState extends State<SettingsScreen>
     );
   }
 
+  Future<void> _updateNovenaEnabled(bool value) async {
+    if (_settings == null) return;
+    final updated = await UserSettingsController.instance.mutate((s) {
+      s.novenaReminderEnabled = value;
+    });
+    await _safeSync(() => NotificationService.syncNovenaNotification(updated));
+  }
+
+  Future<void> _updateNovenaTime(TimeOfDay time) async {
+    if (_settings == null) return;
+    final updated = await UserSettingsController.instance.mutate((s) {
+      s.novenaReminderHour = time.hour;
+      s.novenaReminderMinute = time.minute;
+    });
+    await _safeSync(() => NotificationService.syncNovenaNotification(updated));
+  }
+
   Future<void> _updateBibleNumberingSystem(BibleNumberingSystem system) async {
     if (_settings == null) return;
     await UserSettingsController.instance.mutate((s) {
@@ -379,6 +396,22 @@ class _SettingsScreenState extends State<SettingsScreen>
                       'Night prayer & examination of conscience reminder',
                   onEnabledChanged: _updateNightPrayerEnabled,
                   onTimeChanged: _updateNightPrayerTime,
+                ),
+                const Divider(),
+                _TimedReminderTile(
+                  tileKey: const Key('settings_novena_reminder_tile'),
+                  timeButtonKey: const Key('settings_novena_time_button'),
+                  switchKey: const Key('settings_novena_reminder_switch'),
+                  icon: Icons.auto_awesome_outlined,
+                  title: 'Novena Reminder',
+                  enabledSubtitleBuilder: (time) =>
+                      'Daily reminder at $time while a novena is active',
+                  disabledSubtitle: 'Daily reminder for active novenas',
+                  enabled: _settings!.novenaReminderEnabled,
+                  hour: _settings!.novenaReminderHour,
+                  minute: _settings!.novenaReminderMinute,
+                  onEnabledChanged: _updateNovenaEnabled,
+                  onTimeChanged: _updateNovenaTime,
                 ),
               ],
             ),

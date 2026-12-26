@@ -11,7 +11,10 @@ import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/widgets/home_language_selector_card.dart';
 import 'package:twelve_stars/widgets/collapsible_selector_bar.dart';
 import 'package:twelve_stars/widgets/reader/reader_text_options_sheet.dart';
+import 'package:twelve_stars/logic/novenas/novena_database.dart';
+import 'package:twelve_stars/screens/novenas_screen.dart';
 import 'package:twelve_stars/screens/rosary_screen.dart';
+import 'package:twelve_stars/widgets/prayers/devotions_speed_dial_fab.dart';
 import 'package:twelve_stars/screens/bible_tab.dart';
 import 'package:twelve_stars/screens/missal_tab.dart';
 import 'package:twelve_stars/screens/prayers_tab.dart';
@@ -256,6 +259,8 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final prayers = await PrayerDatabase.loadPrayers();
       final settings = await ensureUserSettingsLoaded();
+      // Best-effort warm of active novena trackers for the Devotions FAB badge.
+      NovenaTrackerController.instance.load().ignore();
       if (mounted) {
         setState(() {
           _prayers = prayers;
@@ -641,9 +646,8 @@ class _HomeScreenState extends State<HomeScreen>
             : content,
       ),
       floatingActionButton: _currentTab == 1
-          ? FloatingActionButton.extended(
-              heroTag: 'start_rosary_fab',
-              onPressed: () {
+          ? DevotionsSpeedDialFab(
+              onOpenRosary: () {
                 final router = GoRouter.maybeOf(context);
                 if (router != null) {
                   router.push(
@@ -671,8 +675,20 @@ class _HomeScreenState extends State<HomeScreen>
                   );
                 }
               },
-              icon: const Icon(Icons.grain),
-              label: const Text('Start Rosary'),
+              onOpenNovenas: () {
+                final router = GoRouter.maybeOf(context);
+                if (router != null) {
+                  router.push(AppRoutes.novenas);
+                } else {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          NovenasScreen(referenceDate: widget.initialDate),
+                    ),
+                  );
+                }
+              },
             )
           : null,
       bottomNavigationBar: isWide

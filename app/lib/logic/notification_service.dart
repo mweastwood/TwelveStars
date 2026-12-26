@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/liturgical_calendar.dart';
+import 'package:twelve_stars/logic/novenas/novena_database.dart';
+import 'package:twelve_stars/logic/novenas/novena_models.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/rosary_helper.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
@@ -28,6 +31,7 @@ class NotificationService {
 
   static const int kMorningPrayerNotificationId = 2005;
   static const int kNightPrayerNotificationId = 2006;
+  static const int kNovenaNotificationId = 2007;
 
   static FlutterLocalNotificationsPlugin? mockPlugin;
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
@@ -643,6 +647,98 @@ class NotificationService {
     }
   }
 
+  /// Builds the daily notification title and body for active novena(s).
+  static (String title, String body) computeNovenaContent(
+    List<NovenaProgress> activeTrackers,
+    List<Novena> catalog,
+  ) {
+    if (activeTrackers.isEmpty) {
+      return ('Novena Reminder', 'Continue your daily novena prayers.');
+    }
+    if (activeTrackers.length == 1) {
+      final tracker = activeTrackers.first;
+      final novena = catalog.cast<Novena?>().firstWhere(
+        (n) => n?.id == tracker.novenaId,
+        orElse: () => null,
+      );
+      final day = tracker.nextIncompleteDay;
+      final name = novena?.title ?? 'your novena';
+      return ('Novena Reminder', 'Day $day of $name');
+    }
+    final count = activeTrackers.length;
+    return (
+      'Novena Reminder',
+      '$count active novenas — continue today\'s prayers.',
+    );
+  }
+
+  /// Updates or cancels the daily Novena reminder based on [UserSettings] and
+  /// currently active novenas. Automatically cancels when no novenas are active.
+  static Future<void> syncNovenaNotification([
+    UserSettings? settings,
+    DateTime? fromDate,
+  ]) async {
+    if (kIsWeb) return;
+
+    try {
+      final userSettings =
+          settings ?? await UserSettingsController.instance.load();
+      await initialize();
+
+      if (!userSettings.novenaReminderEnabled) {
+        await plugin.cancel(id: kNovenaNotificationId);
+        return;
+      }
+
+      final rows = await BibleDatabaseHelper.db.getAllNovenaTrackers();
+      final active = rows
+          .map(
+            (r) => NovenaProgress(
+              novenaId: r.novenaId,
+              intention: r.intention,
+              completedDays: NovenaProgress.parseCompletedDays(r.completedDays),
+              currentDay: r.currentDay.clamp(1, Novena.kTotalDays),
+              startedAt: r.startedAt,
+              updatedAt: r.updatedAt,
+              completedAt: r.completedAt,
+            ),
+          )
+          .where((p) => p.isActive)
+          .toList();
+
+      if (active.isEmpty) {
+        await plugin.cancel(id: kNovenaNotificationId);
+        return;
+      }
+
+      List<Novena> catalog = NovenaDatabase.cachedNovenas ?? const [];
+      if (catalog.isEmpty) {
+        try {
+          catalog = await NovenaDatabase.loadNovenas();
+        } catch (_) {
+          catalog = const [];
+        }
+      }
+
+      final hour = userSettings.novenaReminderHour.clamp(0, 23);
+      final minute = userSettings.novenaReminderMinute.clamp(0, 59);
+      final scheduled = nextDailyTime(hour, minute, fromDate);
+      final (title, body) = computeNovenaContent(active, catalog);
+      await scheduleDailyNotification(
+        id: kNovenaNotificationId,
+        title: title,
+        body: body,
+        hour: hour,
+        minute: minute,
+        scheduledDate: scheduled,
+      );
+    } catch (e, stack) {
+      debugPrint(
+        'NotificationService syncNovenaNotification error: $e\n$stack',
+      );
+    }
+  }
+
   /// Master sync method to synchronize all notifications based on current UserSettings.
   static Future<void> syncAllNotifications([
     UserSettings? settings,
@@ -660,6 +756,7 @@ class NotificationService {
       await syncRosaryNotification(userSettings, fromDate);
       await syncMorningPrayerNotification(userSettings, fromDate);
       await syncNightPrayerNotification(userSettings, fromDate);
+      await syncNovenaNotification(userSettings, fromDate);
     } catch (e, stack) {
       debugPrint('NotificationService syncAllNotifications error: $e\n$stack');
     }

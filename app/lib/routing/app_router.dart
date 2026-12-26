@@ -9,10 +9,13 @@ import 'package:twelve_stars/logic/reader/reader_node_id.dart';
 import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/thematic_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
+import 'package:twelve_stars/logic/novenas/novena_models.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
 import 'package:twelve_stars/screens/home_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
+import 'package:twelve_stars/screens/novena_detail_screen.dart';
+import 'package:twelve_stars/screens/novenas_screen.dart';
 import 'package:twelve_stars/screens/rosary_screen.dart';
 import 'package:twelve_stars/screens/saints_screen.dart';
 import 'package:twelve_stars/screens/search_screen.dart';
@@ -26,6 +29,7 @@ class AppRoutes {
   static const String missal = '/missal';
   static const String prayers = '/prayers';
   static const String rosary = '/prayers/rosary';
+  static const String novenas = '/prayers/novenas';
   static const String bible = '/bible';
   static const String notes = '/notes';
   static const String bibleNotes = '/bible/notes';
@@ -37,6 +41,9 @@ class AppRoutes {
   static const String saints = '/saints';
   static const String discernment = '/discernment';
   static const String settings = '/settings';
+
+  static String novenaDetailPath(String novenaId) =>
+      '$novenas/${Uri.encodeComponent(novenaId)}';
 
   static String tabPath(int index) {
     switch (index) {
@@ -465,6 +472,24 @@ GoRouter createAppRouter({
             compareLanguage: settings.compareLanguage,
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.novenas,
+        builder: (context, state) => const NovenasScreen(),
+        routes: [
+          GoRoute(
+            path: ':novenaId',
+            builder: (context, state) {
+              final extra = state.extra;
+              final novenaId = state.pathParameters['novenaId'];
+              return NovenaDetailScreen(
+                key: novenaId != null ? ValueKey(novenaId) : null,
+                novena: extra is Novena ? extra : null,
+                novenaId: novenaId,
+              );
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.search,

@@ -132,6 +132,9 @@ class UserSettings {
   bool nightPrayerReminderEnabled;
   int nightPrayerReminderHour;
   int nightPrayerReminderMinute;
+  bool novenaReminderEnabled;
+  int novenaReminderHour;
+  int novenaReminderMinute;
   List<BibleRibbonBookmark>? bibleRibbons;
   double fontSize;
 
@@ -165,6 +168,9 @@ class UserSettings {
     this.nightPrayerReminderEnabled = false,
     this.nightPrayerReminderHour = 21,
     this.nightPrayerReminderMinute = 30,
+    this.novenaReminderEnabled = false,
+    this.novenaReminderHour = 20,
+    this.novenaReminderMinute = 0,
     this.bibleRibbons,
     this.fontSize = kDefaultReaderFontSize,
   });
@@ -255,6 +261,9 @@ class UserSettings {
     bool? nightPrayerReminderEnabled,
     int? nightPrayerReminderHour,
     int? nightPrayerReminderMinute,
+    bool? novenaReminderEnabled,
+    int? novenaReminderHour,
+    int? novenaReminderMinute,
     List<BibleRibbonBookmark>? bibleRibbons,
     double? fontSize,
   }) {
@@ -309,6 +318,10 @@ class UserSettings {
           nightPrayerReminderHour ?? this.nightPrayerReminderHour,
       nightPrayerReminderMinute:
           nightPrayerReminderMinute ?? this.nightPrayerReminderMinute,
+      novenaReminderEnabled:
+          novenaReminderEnabled ?? this.novenaReminderEnabled,
+      novenaReminderHour: novenaReminderHour ?? this.novenaReminderHour,
+      novenaReminderMinute: novenaReminderMinute ?? this.novenaReminderMinute,
       bibleRibbons:
           bibleRibbons ??
           (this.bibleRibbons != null

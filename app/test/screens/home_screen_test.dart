@@ -512,10 +512,16 @@ void main() {
         expect(find.text('Our Father'), findsOneWidget);
         expect(find.text('Hail Mary', skipOffstage: false), findsOneWidget);
 
-        // Verify FAB to start Rosary is present
+        // Verify Devotions speed-dial FAB is present on Prayers tab
+        expect(find.text('Devotions'), findsOneWidget);
+
+        // Expand Devotions FAB to reveal Novenas and Start Rosary
+        await tester.tap(find.text('Devotions'));
+        await tester.pumpAndSettle();
+        expect(find.text('Novenas'), findsOneWidget);
         expect(find.text('Start Rosary'), findsOneWidget);
 
-        // Tap FAB to start the Rosary
+        // Tap Start Rosary from the speed-dial menu
         await tester.tap(find.text('Start Rosary'));
         await tester.pumpAndSettle();
 
@@ -528,7 +534,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // We should be back on the Home/Prayers screen
-        expect(find.text('Start Rosary'), findsOneWidget);
+        expect(find.text('Devotions'), findsOneWidget);
         expect(find.text('Our Father'), findsOneWidget);
 
         // Switch to the Missal tab

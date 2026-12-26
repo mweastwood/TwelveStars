@@ -1018,6 +1018,16 @@ void main() {
       );
 
       test(
+        'syncNovenaNotification catches loadSettings error and completes normally',
+        () async {
+          await expectLater(
+            NotificationService.syncNovenaNotification(),
+            completes,
+          );
+        },
+      );
+
+      test(
         'syncAllNotifications catches loadSettings error and completes normally',
         () async {
           await expectLater(
@@ -1026,6 +1036,108 @@ void main() {
           );
         },
       );
+    });
+
+    group('syncNovenaNotification', () {
+      late BibleDatabase novenaDb;
+
+      setUp(() {
+        novenaDb = BibleDatabase(NativeDatabase.memory());
+        BibleDatabaseHelper.db = novenaDb;
+      });
+
+      tearDown(() async {
+        await novenaDb.close();
+        BibleDatabaseHelper.db = null;
+      });
+
+      test('cancels when novena reminder is disabled', () async {
+        final settings = UserSettings(novenaReminderEnabled: false);
+        await NotificationService.syncNovenaNotification(
+          settings,
+          DateTime(2026, 3, 10, 8, 0),
+        );
+
+        expect(
+          mockPlugin.cancelledIds,
+          contains(NotificationService.kNovenaNotificationId),
+        );
+        expect(mockPlugin.scheduledList, isEmpty);
+      });
+
+      test('cancels when enabled but no active novenas exist', () async {
+        final settings = UserSettings(
+          novenaReminderEnabled: true,
+          novenaReminderHour: 9,
+          novenaReminderMinute: 0,
+        );
+        await NotificationService.syncNovenaNotification(
+          settings,
+          DateTime(2026, 3, 10, 8, 0),
+        );
+
+        expect(
+          mockPlugin.cancelledIds,
+          contains(NotificationService.kNovenaNotificationId),
+        );
+        expect(mockPlugin.scheduledList, isEmpty);
+      });
+
+      test(
+        'schedules daily reminder when enabled and active novena exists',
+        () async {
+          final now = DateTime(2026, 3, 10, 8, 0);
+          await novenaDb.upsertNovenaTracker(
+            novenaId: 'novena-of-grace',
+            intention: 'For peace',
+            completedDays: '1,2',
+            currentDay: 3,
+            startedAt: now,
+            updatedAt: now,
+          );
+
+          final settings = UserSettings(
+            novenaReminderEnabled: true,
+            novenaReminderHour: 9,
+            novenaReminderMinute: 15,
+          );
+          await NotificationService.syncNovenaNotification(settings, now);
+
+          expect(mockPlugin.scheduledList.length, equals(1));
+          final rec = mockPlugin.scheduledList.first;
+          expect(rec.id, equals(NotificationService.kNovenaNotificationId));
+          expect(rec.title, equals('Novena Reminder'));
+          expect(rec.body, contains('Day 3'));
+          expect(rec.scheduledDate.hour, equals(9));
+          expect(rec.scheduledDate.minute, equals(15));
+        },
+      );
+
+      test('cancels automatically once all novenas are completed', () async {
+        final now = DateTime(2026, 3, 10, 8, 0);
+        await novenaDb.upsertNovenaTracker(
+          novenaId: 'novena-of-grace',
+          intention: '',
+          completedDays: '1,2,3,4,5,6,7,8,9',
+          currentDay: 9,
+          startedAt: now,
+          updatedAt: now,
+          completedAt: now,
+        );
+
+        final settings = UserSettings(
+          novenaReminderEnabled: true,
+          novenaReminderHour: 9,
+          novenaReminderMinute: 0,
+        );
+        await NotificationService.syncNovenaNotification(settings, now);
+
+        expect(
+          mockPlugin.cancelledIds,
+          contains(NotificationService.kNovenaNotificationId),
+        );
+        expect(mockPlugin.scheduledList, isEmpty);
+      });
     });
   });
 }

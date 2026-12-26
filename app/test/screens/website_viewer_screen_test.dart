@@ -703,5 +703,83 @@ void main() {
         }
       },
     );
+
+    test(
+      'buildScrollToFragmentJs percent-decodes safely and isSamePageTarget ignores fragments',
+      () {
+        expect(WebsiteViewerScreen.buildScrollToFragmentJs(''), isNull);
+        expect(WebsiteViewerScreen.buildScrollToFragmentJs('   '), isNull);
+
+        final js = WebsiteViewerScreen.buildScrollToFragmentJs(
+          'divine-mercy%20day%22-1',
+        );
+        expect(js, isNotNull);
+        expect(js, contains(r'var id = "divine-mercy day\"-1";'));
+        expect(js, contains('document.getElementById(id)'));
+
+        expect(
+          WebsiteViewerScreen.isSamePageTarget(
+            'https://www.praymorenovenas.com/divine-mercy-novena/',
+            'https://www.praymorenovenas.com/divine-mercy-novena#divine-mercy-novena-day-1',
+          ),
+          isTrue,
+        );
+        expect(
+          WebsiteViewerScreen.isSamePageTarget(
+            'https://www.praymorenovenas.com/about',
+            'https://www.praymorenovenas.com/divine-mercy-novena#divine-mercy-novena-day-1',
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'scrolls to URL #fragment on matching page, skips unrelated pages, and renders bottomBar & backTooltip',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        try {
+          const pmnUrl =
+              'https://www.praymorenovenas.com/divine-mercy-novena#divine-mercy-novena-day-3';
+          await tester.pumpWidget(
+            buildTestableWidget(
+              child: const WebsiteViewerScreen(
+                title: 'Divine Mercy · Day 3',
+                url: pmnUrl,
+                backTooltip: 'Back to novena',
+                bottomBar: SizedBox(
+                  key: Key('custom_bottom_bar'),
+                  height: 48,
+                  child: Text('Mark Day 3 Done'),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.byKey(const Key('custom_bottom_bar')), findsOneWidget);
+          expect(find.byTooltip('Back to novena'), findsOneWidget);
+
+          final delegate = fakePlatform.lastCreatedNavigationDelegate!;
+          final controller = fakePlatform.lastCreatedController!;
+
+          // Navigating to an unrelated page must NOT run the initial fragment scroll.
+          delegate.onPageFinished!('https://www.praymorenovenas.com/other');
+          await tester.pump();
+          expect(controller.executedScripts, isEmpty);
+
+          // Loading the matching page runs the fragment scroll script once.
+          delegate.onPageFinished!(pmnUrl);
+          await tester.pump();
+          expect(controller.executedScripts, hasLength(1));
+          expect(
+            controller.executedScripts.first,
+            contains('"divine-mercy-novena-day-3"'),
+          );
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
   });
 }

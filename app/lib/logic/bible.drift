@@ -72,6 +72,16 @@ CREATE TABLE library_desk_books (
     added_at DATETIME NOT NULL
 );
 
+CREATE TABLE novena_trackers (
+    novena_id TEXT NOT NULL PRIMARY KEY,
+    intention TEXT NOT NULL DEFAULT '',
+    completed_days TEXT NOT NULL DEFAULT '',
+    current_day INT NOT NULL DEFAULT 1,
+    started_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    completed_at DATETIME
+);
+
 CREATE INDEX idx_bible_verses_lookup ON bible_verses(translation_code, book_number, chapter);
 CREATE INDEX idx_lectionary_key ON lectionary_readings(reading_key);
 CREATE INDEX idx_user_comments_doc_node ON user_comments(document_id, node_id);
