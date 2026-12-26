@@ -6,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
+import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/library_tab.dart';
 import 'package:twelve_stars/widgets/library/library_book_cover.dart';
 import 'package:twelve_stars/widgets/library/library_book_detail_sheet.dart';
 import 'package:twelve_stars/widgets/library/library_book_spine.dart';
+import 'package:twelve_stars/widgets/library/library_daily_folio_banner.dart';
 import 'package:twelve_stars/widgets/library/library_shelf_model.dart';
 import '../../test_helper.dart';
 
@@ -443,7 +445,7 @@ void main() {
     );
 
     testWidgets(
-      'LibraryTab omits search bar and renders Bookshelves | Topics + Saved button cleanly at 320px with 2.0x text scale',
+      'LibraryTab omits search bar and segmented button and renders Daily Folio Banner cleanly at 320px with 2.0x text scale',
       (tester) async {
         tester.view.physicalSize = const Size(320, 640);
         tester.view.devicePixelRatio = 1.0;
@@ -467,21 +469,118 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byType(TextField), findsNothing);
-        expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
-        expect(find.byKey(const Key('library_saved_button')), findsNothing);
+        expect(find.byType(SegmentedButton), findsNothing);
+        expect(find.byKey(const Key('library_mode_toggle')), findsNothing);
+        expect(
+          find.byKey(const Key('library_daily_folio_banner')),
+          findsOneWidget,
+        );
 
-        // Verify Topics toggle works cleanly at standard mobile width too
+        // Verify tapping the Daily Folio Banner launches the Illuminated Folio reader cleanly
         tester.view.physicalSize = const Size(412, 844);
         await tester.pumpWidget(
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Topics'));
+        await tester.tap(find.byKey(const Key('library_daily_folio_banner')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.byType(TextField), findsNothing);
-        expect(find.text('EXPLORE BY THEME'), findsOneWidget);
+        expect(find.text('All Passages'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'LibraryDailyFolioBanner renders 1,600-char untruncated quote without overflow at 320px/2.0x and preserves SemanticsAction.tap',
+      (tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          tester.view.physicalSize = const Size(320, 640);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+
+          final longExcerpt = List.filled(
+            32,
+            'You have made us for yourself, O Lord, and our heart is restless until it rests in you.',
+          ).join(' ');
+          expect(longExcerpt.length, greaterThan(1600));
+
+          final passage = ThematicPassage(
+            bookId: 'augustine_confessions',
+            bookTitle: 'Confessions',
+            author: 'St. Augustine of Hippo',
+            sectionId: 'book_1',
+            sectionTitle: 'Book I',
+            itemIndex: 0,
+            primaryTheme: 'prayer.contemplation',
+            keyExcerpt: longExcerpt,
+            oneSentenceSummary: 'Human longing for God.',
+            fullText: longExcerpt,
+          );
+
+          var tapped = false;
+          await tester.pumpWidget(
+            buildTestableWidget(
+              child: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 640),
+                  textScaler: TextScaler.linear(2.0),
+                ),
+                child: Scaffold(
+                  body: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: LibraryDailyFolioBanner(
+                      passage: passage,
+                      onOpenPassages: () => tapped = true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Swipe Passages'), findsNothing);
+
+          final quoteWidget = tester.widget<Text>(
+            find.byKey(const Key('library_daily_folio_banner_quote')),
+          );
+          expect(quoteWidget.maxLines, isNull);
+          expect(quoteWidget.overflow, isNull);
+          expect(quoteWidget.data, contains(longExcerpt));
+
+          final bannerSemantics = tester.getSemantics(
+            find.byType(LibraryDailyFolioBanner),
+          );
+          expect(bannerSemantics.label, contains(longExcerpt));
+          expect(
+            bannerSemantics.getSemanticsData().flagsCollection.isButton,
+            isTrue,
+          );
+          expect(
+            bannerSemantics.getSemanticsData().hasAction(SemanticsAction.tap),
+            isTrue,
+          );
+
+          // Tap the visible top area of the tall expanded card
+          final topLeft = tester.getTopLeft(
+            find.byKey(const Key('library_daily_folio_banner')),
+          );
+          await tester.tapAt(topLeft + const Offset(24, 24));
+          await tester.pump();
+          expect(tapped, isTrue);
+
+          // Also verify invoking SemanticsAction.tap directly activates the banner
+          tapped = false;
+          tester.semantics.tap(
+            find.semantics.byLabel(RegExp("^Today's Passage:")),
+          );
+          await tester.pump();
+          expect(tapped, isTrue);
+        } finally {
+          semanticsHandle.dispose();
+        }
       },
     );
   });

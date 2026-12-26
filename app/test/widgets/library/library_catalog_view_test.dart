@@ -23,13 +23,13 @@ void main() {
   });
 
   testWidgets(
-    'renders 4 consolidated bookshelves with spines, no search bar, and optional trailingAction',
+    'renders 4 consolidated bookshelves with spines, header banner, zero segmented button, and optional trailingAction',
     (tester) async {
       await tester.pumpWidget(
         buildTestableWidget(
           child: Scaffold(
             body: LibraryCatalogView(
-              topicsContent: const Text('Mock Topics'),
+              header: const Text('Mock Daily Folio Banner'),
               trailingAction: const IconButton(
                 key: Key('custom_trailing_action'),
                 icon: Icon(Icons.bookmarks_outlined),
@@ -53,7 +53,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(TextField), findsNothing);
-      expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
+      expect(find.byType(SegmentedButton), findsNothing);
+      expect(find.byKey(const Key('library_mode_toggle')), findsNothing);
+      expect(find.text('Mock Daily Folio Banner'), findsOneWidget);
       expect(find.byKey(const Key('custom_trailing_action')), findsOneWidget);
       expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
       expect(find.text('CATECHISMS'), findsOneWidget);
@@ -65,47 +67,47 @@ void main() {
     },
   );
 
-  testWidgets('switches cleanly between Bookshelves and Topics modes', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      buildTestableWidget(
-        child: Scaffold(
-          body: LibraryCatalogView(
-            topicsContent: const Text('Mock Topics Content'),
-            onOpenReader:
-                (
-                  book, {
-                  volumeKey,
-                  assetPath,
-                  sectionId,
-                  sectionIndex,
-                  questionNumber,
-                  itemIndex,
-                  subIndex,
-                }) {},
+  testWidgets(
+    'Book Detail Sheet shows Swipe Passages action when onSwipeBookPassages is provided',
+    (tester) async {
+      LibraryBookItem? swipedBook;
+
+      await tester.pumpWidget(
+        buildTestableWidget(
+          child: Scaffold(
+            body: LibraryCatalogView(
+              hasPassagesForBook: (_) async => true,
+              onSwipeBookPassages: (book) => swipedBook = book,
+              onOpenReader:
+                  (
+                    book, {
+                    volumeKey,
+                    assetPath,
+                    sectionId,
+                    sectionIndex,
+                    questionNumber,
+                    itemIndex,
+                    subIndex,
+                  }) {},
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Bookshelves active by default; Topics hidden
-    expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
-    expect(find.text('Mock Topics Content'), findsNothing);
+      final spine = find.byKey(const ValueKey('book_spine_didache_lightfoot'));
+      await tester.ensureVisible(spine);
+      await tester.tap(spine);
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Topics'));
-    await tester.pumpAndSettle();
+      final swipeBtn = find.byKey(const Key('book_sheet_swipe_passages'));
+      expect(swipeBtn, findsOneWidget);
+      await tester.tap(swipeBtn);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Mock Topics Content'), findsOneWidget);
-    expect(find.text('SPIRITUAL CLASSICS'), findsNothing);
-
-    await tester.tap(find.text('Bookshelves'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
-    expect(find.text('Mock Topics Content'), findsNothing);
-  });
+      expect(swipedBook?.id, equals('didache_lightfoot'));
+    },
+  );
 
   testWidgets(
     'tapping a spine always opens Book Detail Sheet first and Read Book calls onOpenReader',

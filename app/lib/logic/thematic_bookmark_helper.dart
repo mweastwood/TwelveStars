@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:drift/drift.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
@@ -70,7 +71,7 @@ class ThematicBookmarkHelper {
           LibraryHelper.getCachedBookData(assetPath) ??
           await LibraryHelper.loadBookData(
             assetPath,
-          ).timeout(const Duration(milliseconds: 100));
+          ).timeout(const Duration(milliseconds: 1000));
       final idx = cachedBook.sections.indexWhere(
         (s) => s.id == passage.sectionId,
       );
@@ -81,10 +82,8 @@ class ThematicBookmarkHelper {
 
   /// Toggles the bookmark state for [passage] in [BibleDatabaseHelper.db].
   ///
-  /// If any bookmark in [currentBookmarks] matches [passage]'s legacy or
-  /// canonical keys, all matching bookmarks are deleted; otherwise a new
-  /// canonical bookmark is inserted. Returns the new bookmarked status and
-  /// refreshed list of bookmarks.
+  /// Checks the latest bookmarks in [BibleDatabaseHelper.db] (merging with
+  /// [currentBookmarks]) so concurrent toggles cannot insert duplicate rows.
   static Future<
     ({bool isNowBookmarked, List<LibraryBookmark> updatedBookmarks})
   >
@@ -98,7 +97,12 @@ class ThematicBookmarkHelper {
       catalog: catalog,
     );
     final keys = bookmarkKeysForPassage(passage, catalog: catalog);
-    final matching = currentBookmarks
+    final liveBookmarks = await BibleDatabaseHelper.db.getLibraryBookmarks();
+    final combinedById = <int, LibraryBookmark>{
+      for (final b in currentBookmarks) b.id: b,
+      for (final b in liveBookmarks) b.id: b,
+    };
+    final matching = combinedById.values
         .where(
           (b) =>
               keys.any((k) => k.docId == b.documentId && k.nodeId == b.nodeId),
@@ -122,6 +126,14 @@ class ThematicBookmarkHelper {
         itemIndex: passage.itemIndex,
         volumeKey: target?.volumeKey,
       );
+      // Re-check after async section lookup so racing taps never double-insert.
+      final freshBookmarks = await BibleDatabaseHelper.db.getLibraryBookmarks();
+      final alreadySaved = freshBookmarks.any(
+        (b) => keys.any((k) => k.docId == b.documentId && k.nodeId == b.nodeId),
+      );
+      if (alreadySaved) {
+        return (isNowBookmarked: true, updatedBookmarks: freshBookmarks);
+      }
       final citation = passage.sectionTitle.isNotEmpty
           ? '${passage.bookTitle} — ${passage.sectionTitle}'
           : passage.bookTitle;
@@ -175,5 +187,94 @@ class ThematicBookmarkHelper {
       initialSectionId: passage.sectionId,
       initialQuestionNumber: passage.questionNumber,
     );
+  }
+
+  /// Returns all [UserComment] entries matching [passage] across legacy and
+  /// canonical `(docId, nodeId)` keys.
+  static List<UserComment> commentsForPassage(
+    ThematicPassage passage,
+    Iterable<UserComment> comments, {
+    List<LibraryBookItem>? catalog,
+  }) {
+    final keys = bookmarkKeysForPassage(passage, catalog: catalog);
+    return comments
+        .where(
+          (c) =>
+              keys.any((k) => k.docId == c.documentId && k.nodeId == c.nodeId),
+        )
+        .toList();
+  }
+
+  /// Saves a new [UserComment] for [passage] using canonical Library reader
+  /// keys so the note appears seamlessly in `LibraryReaderScreen` and
+  /// `BibleNotesScreen`.
+  static Future<List<UserComment>> savePassageComment({
+    required ThematicPassage passage,
+    required String commentText,
+    List<LibraryBookItem>? catalog,
+  }) async {
+    final trimmed = commentText.trim();
+    if (trimmed.isEmpty) {
+      return BibleDatabaseHelper.db.getLibraryComments();
+    }
+    final target = LibraryCatalog.resolveTarget(
+      bookId: passage.bookId,
+      catalog: catalog,
+    );
+    final resolvedSectionIndex = await resolveSectionIndex(
+      passage,
+      target?.assetPath,
+    );
+    final effectiveDocumentId = target?.book.id ?? passage.bookId;
+    final canonicalNodeId = ReaderNodeId.libraryItem(
+      sectionId: passage.sectionId,
+      itemIndex: passage.itemIndex,
+      volumeKey: target?.volumeKey,
+    );
+    final citation = passage.sectionTitle.isNotEmpty
+        ? '${passage.bookTitle} — ${passage.sectionTitle}'
+        : passage.bookTitle;
+    final excerpt = passage.keyExcerpt.isNotEmpty
+        ? passage.keyExcerpt
+        : passage.oneSentenceSummary;
+    await BibleDatabaseHelper.db.saveComment(
+      UserCommentsCompanion.insert(
+        documentId: effectiveDocumentId,
+        sectionIndex: resolvedSectionIndex,
+        nodeId: canonicalNodeId,
+        commentText: trimmed,
+        textPreview: Value('$citation\n$excerpt'),
+        createdAt: DateTime.now(),
+      ),
+    );
+    return BibleDatabaseHelper.db.getLibraryComments();
+  }
+
+  /// Strips verbose translator/editor parentheticals (e.g.
+  /// `(Trans. E. Allison Peers)`) for clean compact attribution while falling
+  /// back to the raw string if stripping would leave it empty.
+  static String formatDisplayAuthor(String rawAuthor) {
+    final cleaned = rawAuthor
+        .replaceAll(
+          RegExp(
+            r'\s*\((?:trans\.|translated|ed\.)(?:[^()]*|\([^()]*\))*\)',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .trim();
+    return cleaned.isNotEmpty ? cleaned : rawAuthor.trim();
+  }
+
+  /// Formats [passage] as a clean quote + citation ready for sharing/copying.
+  static String formatShareText(ThematicPassage passage) {
+    final quote = passage.keyExcerpt.isNotEmpty
+        ? passage.keyExcerpt.trim()
+        : passage.fullText.trim();
+    final author = formatDisplayAuthor(passage.author);
+    final loc = passage.sectionTitle.isNotEmpty
+        ? '${passage.bookTitle} (${passage.sectionTitle})'
+        : passage.bookTitle;
+    return '"$quote"\n— $author, $loc';
   }
 }

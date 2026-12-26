@@ -71,6 +71,10 @@ void main() {
 
   late BibleDatabase testDb;
 
+  setUpAll(() async {
+    await loadAppFonts();
+  });
+
   setUp(() {
     testDb = BibleDatabase(NativeDatabase.memory());
     BibleDatabaseHelper.db = testDb;
@@ -226,7 +230,7 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      final favoriteBtn = find.byIcon(Icons.favorite_border_rounded).first;
+      final favoriteBtn = find.byIcon(Icons.star_border_rounded).first;
       await tester.tap(favoriteBtn);
       await tester.pump();
       await tester.pumpAndSettle();

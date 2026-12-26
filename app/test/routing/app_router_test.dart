@@ -434,20 +434,64 @@ void main() {
       },
     );
 
-    testWidgets('/library/themes/:themeId opens ThematicQuoteBrowserScreen', (
-      tester,
-    ) async {
-      final router = createAppRouter(
-        initialLocation: '/library/themes/sacraments.eucharist',
-      );
-      addTearDown(router.dispose);
+    testWidgets(
+      '/library/themes redirects to all and handles encoded book:, pillar:, and %25 safely',
+      (tester) async {
+        final router = createAppRouter(
+          initialLocation: AppRoutes.libraryThemes,
+        );
+        addTearDown(router.dispose);
 
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
-    });
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          '/library/themes/all',
+        );
+        expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
+
+        router.go(AppRoutes.libraryThemePath('book:didache_lightfoot'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(
+          tester
+              .widget<ThematicQuoteBrowserScreen>(
+                find.byType(ThematicQuoteBrowserScreen),
+              )
+              .initialThemeId,
+          equals('book:didache_lightfoot'),
+        );
+
+        router.go(AppRoutes.libraryThemePath('pillar:sacraments'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(
+          tester
+              .widget<ThematicQuoteBrowserScreen>(
+                find.byType(ThematicQuoteBrowserScreen),
+              )
+              .initialThemeId,
+          equals('pillar:sacraments'),
+        );
+
+        // Literal % encoded as %25 must NOT crash from double Uri.decodeComponent
+        router.go('/library/themes/100%25');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tester.takeException(), isNull);
+        expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
+        expect(
+          tester
+              .widget<ThematicQuoteBrowserScreen>(
+                find.byType(ThematicQuoteBrowserScreen),
+              )
+              .initialThemeId,
+          equals('100%'),
+        );
+      },
+    );
 
     testWidgets(
       '/library/web renders WebsiteViewerScreen with valid url and redirects to /library when missing',

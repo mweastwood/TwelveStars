@@ -25,6 +25,7 @@ class LibraryBookDetailSheet {
     BookReadingPosition? readingPosition,
     List<LibraryRibbon> ribbons = const [],
     FutureOr<void> Function(bool addToDesk)? onToggleDesk,
+    VoidCallback? onSwipePassages,
     required void Function(
       LibraryBookItem book, {
       String? volumeKey,
@@ -471,6 +472,28 @@ class LibraryBookDetailSheet {
                               ),
                             ),
                           ],
+                        ),
+                      ],
+
+                      if (onSwipePassages != null && !bookItem.isWeb) ...[
+                        const SizedBox(height: 8),
+                        FilledButton.tonalIcon(
+                          key: const Key('book_sheet_swipe_passages'),
+                          onPressed: () {
+                            if (hasNavigated ||
+                                !(ModalRoute.of(modalCtx)?.isCurrent ??
+                                    false)) {
+                              return;
+                            }
+                            hasNavigated = true;
+                            Navigator.of(modalCtx).pop();
+                            onSwipePassages();
+                          },
+                          icon: const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 18,
+                          ),
+                          label: const Text('Swipe Passages from this Book'),
                         ),
                       ],
 

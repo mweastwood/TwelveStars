@@ -322,4 +322,77 @@ void main() {
       },
     );
   });
+
+  group('ThematicBookmarkHelper Comments & Formatting', () {
+    test(
+      'savePassageComment persists canonical comment and matches via commentsForPassage',
+      () async {
+        await LibraryHelper.loadBookData(
+          'assets/catechism/json/baltimore_1.json',
+        );
+        final updated = await ThematicBookmarkHelper.savePassageComment(
+          passage: multiVolumePassage,
+          commentText: '  Meditate on divine perfection.  ',
+        );
+        expect(updated.length, equals(1));
+        expect(updated.first.documentId, equals('baltimore_catechism'));
+        expect(updated.first.sectionIndex, equals(2));
+        expect(
+          updated.first.commentText,
+          equals('Meditate on divine perfection.'),
+        );
+
+        final matched = ThematicBookmarkHelper.commentsForPassage(
+          multiVolumePassage,
+          updated,
+        );
+        expect(matched.length, equals(1));
+
+        // Whitespace-only note is ignored
+        final afterBlank = await ThematicBookmarkHelper.savePassageComment(
+          passage: multiVolumePassage,
+          commentText: '   ',
+        );
+        expect(afterBlank.length, equals(1));
+      },
+    );
+
+    test(
+      'formatDisplayAuthor strips case-insensitive and nested translator parens cleanly',
+      () {
+        expect(
+          ThematicBookmarkHelper.formatDisplayAuthor(
+            'St. John of the Cross (Trans. E. Allison Peers)',
+          ),
+          equals('St. John of the Cross'),
+        );
+        expect(
+          ThematicBookmarkHelper.formatDisplayAuthor(
+            'St. Augustine (trans. Pusey (1838))',
+          ),
+          equals('St. Augustine'),
+        );
+        expect(
+          ThematicBookmarkHelper.formatDisplayAuthor(
+            'St. Thomas Aquinas (Ed. Joseph B. Collins)',
+          ),
+          equals('St. Thomas Aquinas'),
+        );
+        expect(
+          ThematicBookmarkHelper.formatDisplayAuthor('(Trans. Anonymous)'),
+          equals('(Trans. Anonymous)'),
+        );
+      },
+    );
+
+    test('formatShareText formats quote with cleaned author and section', () {
+      final share = ThematicBookmarkHelper.formatShareText(multiVolumePassage);
+      expect(
+        share,
+        equals(
+          '"God is a spirit infinitely perfect."\n— Third Plenary Council of Baltimore, Baltimore Catechism No. 1 (Lesson 2)',
+        ),
+      );
+    });
+  });
 }

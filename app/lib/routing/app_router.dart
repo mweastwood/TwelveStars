@@ -7,6 +7,7 @@ import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
 import 'package:twelve_stars/logic/search/search_models.dart';
+import 'package:twelve_stars/logic/thematic_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
@@ -262,6 +263,12 @@ class RosaryRouteExtra {
   });
 }
 
+class ThematicBrowserRouteExtra {
+  final ThematicPassage? initialPassage;
+
+  const ThematicBrowserRouteExtra({this.initialPassage});
+}
+
 class LibraryReaderRouteExtra {
   final LibraryBookItem bookItem;
   final String? initialAssetPath;
@@ -482,10 +489,21 @@ GoRouter createAppRouter({
         ],
       ),
       GoRoute(
+        path: AppRoutes.libraryThemes,
+        redirect: (context, state) => AppRoutes.libraryThemePath('all'),
+      ),
+      GoRoute(
         path: '${AppRoutes.libraryThemes}/:themeId',
         builder: (context, state) {
           final themeId = state.pathParameters['themeId'];
-          return ThematicQuoteBrowserScreen(initialThemeId: themeId);
+          final extra = state.extra;
+          return ThematicQuoteBrowserScreen(
+            key: ValueKey(themeId),
+            initialThemeId: themeId,
+            initialPassage: extra is ThematicBrowserRouteExtra
+                ? extra.initialPassage
+                : null,
+          );
         },
       ),
       GoRoute(
