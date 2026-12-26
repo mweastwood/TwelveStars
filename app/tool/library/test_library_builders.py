@@ -419,6 +419,83 @@ class TestLibraryBuilders(unittest.TestCase):
             "Reply to Objections 2 and 3: These reasons refer to grace.",
         )
 
+    def test_all_15_pd_classics_assets_valid(self) -> None:
+        import build_pd_classics as classics_bld
+
+        json_dir = os.path.join(APP_DIR, "assets", "catechism", "json")
+        expected_specs = [
+            ("therese_story_of_a_soul_autobiography.json", "St. Thérèse of Lisieux", 13),
+            ("therese_story_of_a_soul_writings.json", "St. Thérèse of Lisieux", 9),
+            ("catherine_dialogue_providence.json", "St. Catherine of Siena", 8),
+            ("catherine_dialogue_discretion.json", "St. Catherine of Siena", 42),
+            ("catherine_dialogue_prayer.json", "St. Catherine of Siena", 32),
+            ("catherine_dialogue_obedience.json", "St. Catherine of Siena", 12),
+            ("ignatius_spiritual_exercises.json", "St. Ignatius of Loyola", 31),
+            ("summa_contra_gentiles_1.json.gz", "St. Thomas Aquinas", 97),
+            ("summa_contra_gentiles_2.json.gz", "St. Thomas Aquinas", 76),
+            ("summa_contra_gentiles_3.json.gz", "St. Thomas Aquinas", 134),
+            ("summa_contra_gentiles_4.json.gz", "St. Thomas Aquinas", 72),
+            ("scupoli_spiritual_combat.json", "Dom Lorenzo Scupoli", 66),
+            ("scupoli_interior_peace.json", "Dom Lorenzo Scupoli", 15),
+            ("chesterton_orthodoxy.json", "G. K. Chesterton", 9),
+            ("chesterton_everlasting_man.json", "G. K. Chesterton", 19),
+        ]
+
+        loaded = {}
+        for fname, expected_author, expected_secs in expected_specs:
+            fpath = os.path.join(json_dir, fname)
+            self.assertTrue(os.path.isfile(fpath), f"Missing Milestone 3 asset: {fname}")
+            if fname.endswith(".gz"):
+                with gzip.open(fpath, "rt", encoding="utf-8") as gz:
+                    data = json.load(gz)
+            else:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            loaded[fname] = data
+
+            self.assertEqual(data.get("author"), expected_author, f"Wrong author in {fname}")
+            self.assertEqual(len(data["sections"]), expected_secs, f"Section count mismatch in {fname}")
+            self.assertEqual(len(data["toc"]), len(data["sections"]), f"TOC mismatch in {fname}")
+            for sec in data["sections"]:
+                self.assertTrue(sec.get("content"), f"Empty section {sec.get('id')} in {fname}")
+                letters = [c for c in sec["title"] if c.isalpha()]
+                if letters:
+                    self.assertLess(
+                        sum(1 for c in letters if c.isupper()) / len(letters),
+                        0.72,
+                        f"ALL-CAPS title in {fname}: {sec['title']}",
+                    )
+                for item in sec["content"]:
+                    txt = item.get("text", "")
+                    low = txt.lower()
+                    for bad in ("project gutenberg", "gutenberg.org", "wikisource", "muir and paterson", "<p>", "\u200b"):
+                        self.assertNotIn(bad, low, f"Leaked {bad!r} in {fname} {sec['id']}")
+                    self.assertIsNone(
+                        re.search(r"\[\d+\]", txt),
+                        f"Leaked footnote marker in {fname} {sec['id']}: {txt[:80]}",
+                    )
+
+        # Spot-check iconic content and Part II / Appendix II ordering
+        em_titles = [s["title"] for s in loaded["chesterton_everlasting_man.json"]["sections"]]
+        self.assertIn("Part II, Chapter I — The God in the Cave", em_titles)
+        self.assertIn("Appendix II — On Authority and Accuracy", em_titles)
+
+        orth_text = " ".join(
+            it["text"]
+            for s in loaded["chesterton_orthodoxy.json"]["sections"]
+            for it in s["content"]
+        )
+        self.assertIn("gigantic secret of the Christian", orth_text)
+
+        scupoli_start = loaded["scupoli_spiritual_combat.json"]["sections"][0]["content"][0]["text"]
+        self.assertTrue(scupoli_start.startswith("If you wish, beloved in Christ"))
+
+        # Verify helper functions directly
+        self.assertEqual(
+            classics_bld.clean_prose("LO, these things [1] --- test", fix_drop_cap=True),
+            "Lo, these things—test",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

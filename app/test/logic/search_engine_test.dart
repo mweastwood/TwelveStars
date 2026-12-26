@@ -409,5 +409,38 @@ void main() {
         );
       },
     );
+
+    test(
+      'indexes Milestone 3 PD classics for FTS5 search and Book OneBox jumps',
+      () async {
+        final elfland = await SearchEngine.search(
+          query: '"Ethics of Elfland"',
+          includePersonalNotes: false,
+        );
+        expect(
+          elfland.results.any((r) => r.bookId == 'chesterton_orthodoxy'),
+          isTrue,
+        );
+
+        final scg = await SearchEngine.search(
+          query: '"Function of the Wise Man"',
+          bookIdFilter: 'summa_contra_gentiles',
+          includePersonalNotes: false,
+        );
+        expect(scg.results, isNotEmpty);
+        expect(scg.results.first.bookId, equals('summa_contra_gentiles'));
+
+        final storyBox = await SearchEngine.search(
+          query: 'Story of a Soul',
+          includePersonalNotes: false,
+        );
+        expect(
+          storyBox.entityJumps.any(
+            (j) => j.entityType == 'book' && j.id == 'therese_story_of_a_soul',
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

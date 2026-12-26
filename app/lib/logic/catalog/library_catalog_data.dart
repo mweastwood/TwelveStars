@@ -764,6 +764,115 @@ const List<BaltimoreVolume> kSummaTheologiaeVolumes = [
   ),
 ];
 
+const List<BaltimoreVolume> kSummaContraGentilesVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'book_1',
+    name: 'Book I — Of God as He Is in Himself',
+    shortName: 'Book I (God)',
+    description:
+        'Chapters 1–102 (97 translated chapters): Natural reason and faith, the existence of God, divine simplicity, eternity, intellect, will, and beatitude.',
+    assetPath: 'assets/catechism/json/summa_contra_gentiles_1.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book_2',
+    name: 'Book II — God the Origin of Creatures',
+    shortName: 'Book II (Creation)',
+    description:
+        'Chapters 1–101 (76 translated chapters): Creation ex nihilo, divine omnipotence, distinction of things, angels, and the spiritual nature of the human soul.',
+    assetPath: 'assets/catechism/json/summa_contra_gentiles_2.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book_3',
+    name: 'Book III — God the End of Creatures',
+    shortName: 'Book III (Providence)',
+    description:
+        'Chapters 1–164 (134 translated chapters): Teleology, the problem of evil, happiness in the Beatific Vision, Divine Providence, natural law, and grace.',
+    assetPath: 'assets/catechism/json/summa_contra_gentiles_3.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book_4',
+    name: 'Book IV — Of God in His Revelation',
+    shortName: 'Book IV (Salvation)',
+    description:
+        'Chapters 1–97 (72 translated chapters): The Most Holy Trinity, the Incarnation, original sin, the Seven Sacraments, resurrection of the body, and last judgment.',
+    assetPath: 'assets/catechism/json/summa_contra_gentiles_4.json.gz',
+  ),
+];
+
+const List<BaltimoreVolume> kStoryOfASoulVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'autobiography',
+    name: 'Part I — The Autobiography (L\'Histoire d\'une Âme)',
+    shortName: 'Autobiography',
+    description:
+        'Prologue, Chapters I–XI, and Epilogue: St. Thérèse\'s childhood in Alençon and Lisieux, entrance into Carmel, the Little Way of spiritual childhood, and her Canticle of Love.',
+    assetPath:
+        'assets/catechism/json/therese_story_of_a_soul_autobiography.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'writings',
+    name: 'Part II — Counsels, Letters, Prayers & Poems',
+    shortName: 'Letters & Prayers',
+    description:
+        'Counsels and Reminiscences, Letters to Céline, Mother Agnes, and Brother Missionaries, her Act of Oblation to Merciful Love, and Selected Poems.',
+    assetPath: 'assets/catechism/json/therese_story_of_a_soul_writings.json',
+  ),
+];
+
+const List<BaltimoreVolume> kCatherineDialogueVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'providence',
+    name: 'Treatise I — Of Divine Providence',
+    shortName: 'Providence',
+    description:
+        'Chapters 1–8: The soul\'s four petitions to the Eternal Father, infinite mercy, and the redemptive Blood of Christ.',
+    assetPath: 'assets/catechism/json/catherine_dialogue_providence.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'discretion',
+    name: 'Treatise II — Of Discretion & the Bridge',
+    shortName: 'Discretion',
+    description:
+        'Chapters 1–42: Discretion rooted in humility, Christ the Bridge between heaven and earth, the three stages of the soul, and the five kinds of tears.',
+    assetPath: 'assets/catechism/json/catherine_dialogue_discretion.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'prayer',
+    name: 'Treatise III — Of Prayer & the Mystical Body',
+    shortName: 'Prayer',
+    description:
+        'Chapters 1–32: Vocal and mental prayer, the dignity of the priesthood, the reform of the Church, and pure generous love.',
+    assetPath: 'assets/catechism/json/catherine_dialogue_prayer.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'obedience',
+    name: 'Treatise IV — Of Obedience & Her Passing',
+    shortName: 'Obedience',
+    description:
+        'Chapters 1–12: The key of holy obedience, the peace of the obedient soul, and Barduccio Canigiani\'s eyewitness account of St. Catherine\'s death.',
+    assetPath: 'assets/catechism/json/catherine_dialogue_obedience.json',
+  ),
+];
+
+const List<BaltimoreVolume> kSpiritualCombatVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'spiritual_combat',
+    name: 'Part I — The Spiritual Combat',
+    shortName: 'Spiritual Combat',
+    description:
+        'Chapters I–LXVI: The four pillars of spiritual warfare—distrust of self, trust in God, right exercise of faculties, and prayer—through temptation to victory.',
+    assetPath: 'assets/catechism/json/scupoli_spiritual_combat.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'interior_peace',
+    name: 'Part II — The Path of Paradise (On Interior Peace)',
+    shortName: 'Interior Peace',
+    description:
+        'Chapters I–XV: Scupoli\'s companion treatise on guarding tranquility of heart, detachment, inward solitude, and rising calmly after faults.',
+    assetPath: 'assets/catechism/json/scupoli_interior_peace.json',
+  ),
+];
+
 const List<BaltimoreVolume> kAquinasCompendiumVolumes = [
   BaltimoreVolume(
     volumeKey: 'part1',
@@ -1826,6 +1935,19 @@ const List<LibraryBookItem> kLibraryCatalog = [
     volumes: kSummaTheologiaeVolumes,
   ),
   LibraryBookItem(
+    id: 'summa_contra_gentiles',
+    title: 'Summa Contra Gentiles',
+    subtitle:
+        'Of God and His Creatures — Books I–IV (Trans. Fr. Joseph Rickaby, S.J., 1905)',
+    category: 'Doctors of the Church',
+    author: 'St. Thomas Aquinas (Trans. Fr. Joseph Rickaby, S.J.)',
+    authorSaintId: 'thomas-aquinas',
+    era: '1259–1265 AD',
+    description:
+        'Written 1259–1265 as a philosophical and theological defense of the Catholic faith. Books I–III establish the truths of God, Creation, and Providence by natural reason, culminating in Book IV on the revealed mysteries of the Trinity, Incarnation, and Sacraments.',
+    volumes: kSummaContraGentilesVolumes,
+  ),
+  LibraryBookItem(
     id: 'aquinas_compendium_of_theology',
     title: 'Compendium of Theology',
     subtitle: 'Compendium Theologiae (Trans. Cyril Vollert, S.J., 1947)',
@@ -1939,6 +2061,77 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written c. 1418–1427. The most widely read devotional classic in Christian history after Sacred Scripture, providing profound guidance on spiritual interiority, peace in trials, humility, the Royal Road of the Cross, and devout preparation for the Holy Eucharist.',
     defaultAssetPath: 'assets/catechism/json/kempis_imitation_of_christ.json',
     verseSystem: 'modern',
+  ),
+  LibraryBookItem(
+    id: 'therese_story_of_a_soul',
+    title: 'The Story of a Soul',
+    subtitle: 'L\'Histoire d\'une Âme (Trans. Fr. Thomas N. Taylor, 1912)',
+    category: 'Doctors of the Church / Spiritual Classics',
+    author: 'St. Thérèse of Lisieux (Trans. Fr. Thomas N. Taylor)',
+    authorSaintId: 'therese-of-lisieux',
+    era: '1898 AD',
+    description:
+        'The beloved spiritual autobiography of the Little Flower and Doctor of the Church, presenting her "Little Way" of childlike confidence, abandonment to Merciful Love, and holiness in ordinary hidden deeds, accompanied by her counsels, letters, and prayers.',
+    volumes: kStoryOfASoulVolumes,
+  ),
+  LibraryBookItem(
+    id: 'catherine_dialogue',
+    title: 'The Dialogue of St. Catherine of Siena',
+    subtitle:
+        'Il Dialogo della Divina Provvidenza (Trans. Algar Thorold, 1896)',
+    category: 'Doctors of the Church / Spiritual Classics',
+    author: 'St. Catherine of Siena (Trans. Algar Thorold)',
+    authorSaintId: 'catherine-of-siena',
+    era: '1378 AD',
+    description:
+        'Dictated in ecstasy in 1378 by the Seraphic Virgin and Doctor of the Church. Four sublime treatises—Divine Providence, Discretion, Prayer, and Obedience—unfolding a conversation between the soul and the Eternal Father on Christ the Bridge and the mystical life.',
+    volumes: kCatherineDialogueVolumes,
+  ),
+  LibraryBookItem(
+    id: 'ignatius_spiritual_exercises',
+    title: 'The Spiritual Exercises',
+    subtitle: 'Ejercicios Espirituales (Trans. Fr. Elder Mullan, S.J., 1914)',
+    category: 'Spiritual Classics',
+    author: 'St. Ignatius of Loyola (Trans. Fr. Elder Mullan, S.J.)',
+    authorSaintId: 'ignatius-of-loyola',
+    era: '1548 AD',
+    description:
+        'Approved by Pope Paul III in 1548. The classic four-week Ignatian retreat manual guiding the soul from the Principle and Foundation through the life, Passion, and Resurrection of Christ, complete with the Contemplation to Gain Love and the Rules for the Discernment of Spirits.',
+    defaultAssetPath: 'assets/catechism/json/ignatius_spiritual_exercises.json',
+  ),
+  LibraryBookItem(
+    id: 'scupoli_spiritual_combat',
+    title: 'The Spiritual Combat',
+    subtitle:
+        'Il Combattimento Spirituale & Interior Peace (Trans. Rivingtons, 1875)',
+    category: 'Spiritual Classics',
+    author: 'Dom Lorenzo Scupoli',
+    era: '1589 AD',
+    description:
+        'Published in 1589 and carried daily by St. Francis de Sales for eighteen years. A practical, battle-tested handbook of spiritual warfare grounded in distrust of self, unbounded trust in God, disciplined combat, and prayer, paired with Scupoli\'s treatise On Interior Peace.',
+    volumes: kSpiritualCombatVolumes,
+  ),
+  LibraryBookItem(
+    id: 'chesterton_orthodoxy',
+    title: 'Orthodoxy',
+    subtitle: 'The Romance of Christian Faith (1908)',
+    category: 'Catholic Apologetics',
+    author: 'G. K. Chesterton',
+    era: '1908 AD',
+    description:
+        'Published in 1908. Chesterton\'s dazzling intellectual autobiography tracing how modern philosophies collapse into self-contradiction while historic Christian orthodoxy proves the thrilling key to sanity, wonder, liberty, and joy.',
+    defaultAssetPath: 'assets/catechism/json/chesterton_orthodoxy.json',
+  ),
+  LibraryBookItem(
+    id: 'chesterton_everlasting_man',
+    title: 'The Everlasting Man',
+    subtitle: 'History of Humanity and the Incarnation (1925)',
+    category: 'Catholic Apologetics',
+    author: 'G. K. Chesterton',
+    era: '1925 AD',
+    description:
+        'Published in 1925 and instrumental in the conversion of C. S. Lewis. A sweeping philosophical defense of the uniqueness of humanity ("The Creature Called Man") and the unrepeatable mystery of Jesus Christ ("The Man Called Christ") and His enduring Church.',
+    defaultAssetPath: 'assets/catechism/json/chesterton_everlasting_man.json',
   ),
   LibraryBookItem(
     id: 'bonaventure_minds_road_to_god',

@@ -688,5 +688,59 @@ void main() {
         );
       },
     );
+
+    test(
+      'resolves and loads all 7 Milestone 3 PD classics including gzipped Summa Contra Gentiles',
+      () async {
+        final expectedIds = {
+          'therese_story_of_a_soul': 'therese-of-lisieux',
+          'catherine_dialogue': 'catherine-of-siena',
+          'ignatius_spiritual_exercises': 'ignatius-of-loyola',
+          'summa_contra_gentiles': 'thomas-aquinas',
+          'scupoli_spiritual_combat': null,
+          'chesterton_orthodoxy': null,
+          'chesterton_everlasting_man': null,
+        };
+
+        for (final entry in expectedIds.entries) {
+          final book = LibraryCatalog.findBookById(entry.key);
+          expect(book, isNotNull, reason: 'Missing catalog book ${entry.key}');
+          expect(book!.authorSaintId, equals(entry.value));
+          expect(book.isWeb, isFalse);
+          expect(book.allAssetPaths, isNotEmpty);
+        }
+
+        // Load gzipped Summa Contra Gentiles Book I
+        final scgTarget = LibraryCatalog.resolveTarget(
+          bookId: 'summa_contra_gentiles',
+          volumeKey: 'book_1',
+        );
+        expect(scgTarget, isNotNull);
+        expect(
+          scgTarget!.assetPath,
+          equals('assets/catechism/json/summa_contra_gentiles_1.json.gz'),
+        );
+        final scgBook = await LibraryHelper.loadBookData(scgTarget.assetPath!);
+        expect(scgBook.author, equals('St. Thomas Aquinas'));
+        expect(scgBook.sections.length, equals(97));
+        expect(
+          scgBook.sections.first.title,
+          contains('Function of the Wise Man'),
+        );
+
+        // Load Orthodoxy and Story of a Soul Autobiography
+        final orthodoxy = await LibraryHelper.loadBookData(
+          'assets/catechism/json/chesterton_orthodoxy.json',
+        );
+        expect(orthodoxy.sections.length, equals(9));
+        expect(orthodoxy.author, equals('G. K. Chesterton'));
+
+        final story = await LibraryHelper.loadBookData(
+          'assets/catechism/json/therese_story_of_a_soul_autobiography.json',
+        );
+        expect(story.sections.length, equals(13));
+        expect(story.author, equals('St. Thérèse of Lisieux'));
+      },
+    );
   });
 }

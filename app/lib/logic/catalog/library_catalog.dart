@@ -24,6 +24,13 @@ class LibraryCatalog {
   static const List<BaltimoreVolume> cyprianVolumes = kCyprianVolumes;
   static const List<BaltimoreVolume> summaTheologiaeVolumes =
       kSummaTheologiaeVolumes;
+  static const List<BaltimoreVolume> summaContraGentilesVolumes =
+      kSummaContraGentilesVolumes;
+  static const List<BaltimoreVolume> storyOfASoulVolumes = kStoryOfASoulVolumes;
+  static const List<BaltimoreVolume> catherineDialogueVolumes =
+      kCatherineDialogueVolumes;
+  static const List<BaltimoreVolume> spiritualCombatVolumes =
+      kSpiritualCombatVolumes;
   static const List<BaltimoreVolume> aquinasCompendiumVolumes =
       kAquinasCompendiumVolumes;
   static const List<BaltimoreVolume> aquinasCatecheticalVolumes =

@@ -39,11 +39,11 @@ void main() {
   });
 
   group('LibraryShelf & LibraryBookStyles', () {
-    test('maps all 48 catalog books cleanly onto 5 consolidated shelves', () {
+    test('maps all 55 catalog books cleanly onto 5 consolidated shelves', () {
       final catalog = LibraryHelper.getCatalog();
       final grouped = LibraryShelf.groupCatalog(catalog);
 
-      expect(catalog.length, equals(48));
+      expect(catalog.length, equals(55));
       expect(grouped.keys, containsAll(LibraryShelf.values));
       final totalMapped = grouped.values.fold<int>(
         0,
@@ -75,6 +75,12 @@ void main() {
           'montfort_true_devotion',
           'benedict_rule',
           'john_cross_dark_night_soul',
+          'therese_story_of_a_soul',
+          'catherine_dialogue',
+          'ignatius_spiritual_exercises',
+          'scupoli_spiritual_combat',
+          'chesterton_orthodoxy',
+          'chesterton_everlasting_man',
         ]),
       );
       expect(
@@ -91,6 +97,7 @@ void main() {
         grouped[LibraryShelf.doctorsOfTheChurch]!.map((b) => b.id),
         containsAll([
           'summa_theologiae',
+          'summa_contra_gentiles',
           'aquinas_compendium_of_theology',
           'anselm_proslogion',
           'bonaventure_minds_road_to_god',
