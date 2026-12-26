@@ -1,5 +1,10 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:twelve_stars/logic/novenas/novena_database.dart';
+import 'package:twelve_stars/logic/novenas/novena_models.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
+import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/screens/novena_detail_screen.dart';
 import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,6 +34,28 @@ class SaintDetailsSheet extends StatefulWidget {
 
 class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
   int _selectedSpriteIndex = 0;
+  Novena? _linkedNovena;
+
+  @override
+  void initState() {
+    super.initState();
+    _linkedNovena = NovenaDatabase.findForSaintSync(widget.saint.id);
+    if (_linkedNovena == null) {
+      _loadLinkedNovena(widget.saint.id);
+    }
+  }
+
+  Future<void> _loadLinkedNovena(String saintId) async {
+    try {
+      final novena = await NovenaDatabase.findForSaint(saintId);
+      if (!mounted || widget.saint.id != saintId) return;
+      if (novena != _linkedNovena) {
+        setState(() => _linkedNovena = novena);
+      }
+    } catch (_) {
+      // Gracefully omit novena card if catalog is unavailable in isolated tests.
+    }
+  }
 
   Future<void> _openWikipedia(String url) async {
     final uri = Uri.tryParse(url);
@@ -36,11 +63,28 @@ class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  void _openNovena(BuildContext context, Novena novena) {
+    final router = GoRouter.maybeOf(context);
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    if (router != null) {
+      router.push(AppRoutes.novenaDetailPath(novena.id), extra: novena);
+    } else {
+      navigator.push(
+        MaterialPageRoute(builder: (_) => NovenaDetailScreen(novena: novena)),
+      );
+    }
+  }
+
   @override
   void didUpdateWidget(covariant SaintDetailsSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.saint.id != widget.saint.id) {
       _selectedSpriteIndex = 0;
+      _linkedNovena = NovenaDatabase.findForSaintSync(widget.saint.id);
+      if (_linkedNovena == null) {
+        _loadLinkedNovena(widget.saint.id);
+      }
     }
   }
 
@@ -213,6 +257,10 @@ class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
               if (saint.hasMultipleSprites) ...[
                 const SizedBox(height: 16),
                 _buildSpriteGallery(context, saint, variants),
+              ],
+              if (_linkedNovena != null) ...[
+                const SizedBox(height: 16),
+                _buildLinkedNovenaCard(context, _linkedNovena!),
               ],
               const SizedBox(height: 16),
               const Divider(),
@@ -407,6 +455,92 @@ class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildLinkedNovenaCard(BuildContext context, Novena novena) {
+    final theme = Theme.of(context);
+    final goldColor = theme.brightness == Brightness.dark
+        ? const Color(0xFFDFB55B)
+        : const Color(0xFFA87412);
+
+    return Material(
+      key: const Key('saint_novena_action_card'),
+      color: goldColor.withValues(alpha: 0.12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: goldColor, width: 1.2),
+      ),
+      child: InkWell(
+        key: const Key('saint_novena_action_button'),
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _openNovena(context, novena),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: novena.isWeb
+                    ? Icon(Icons.public_rounded, size: 18, color: goldColor)
+                    : Text(
+                        '9d',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: goldColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pray ${novena.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      novena.sourceLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Start',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: goldColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.arrow_forward, size: 14, color: goldColor),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

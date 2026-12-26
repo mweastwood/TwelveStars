@@ -277,7 +277,7 @@ void main() {
 
   group('Book Reading Position Operations', () {
     test('save and get book reading positions', () async {
-      expect(testDb.schemaVersion, equals(22));
+      expect(testDb.schemaVersion, equals(23));
 
       await testDb.saveBookReadingPosition(
         bookId: 'baltimore_catechism',
@@ -312,7 +312,7 @@ void main() {
 
   group('Library Bookmarks Operations', () {
     test('save, get, and delete library bookmarks in BibleDatabase', () async {
-      expect(testDb.schemaVersion, equals(22));
+      expect(testDb.schemaVersion, equals(23));
 
       final now = DateTime.now();
       await testDb.saveLibraryBookmark(
@@ -610,7 +610,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -702,7 +702,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -804,7 +804,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -906,7 +906,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         final initialSettings = UserSettings(
           angelusReminderEnabled: true,
@@ -1042,7 +1042,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         final settings = UserSettings(
           bibleRibbons: [
@@ -1177,7 +1177,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         // Verses should be cleared by the v17 migration to force reseed
         final verses = await migratedDb.select(migratedDb.bibleVerses).get();
@@ -1240,7 +1240,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         final indexResult = await migratedDb
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -1291,7 +1291,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         // Verses should be cleared by the v19 migration to force reseed
         final verses = await migratedDb.select(migratedDb.bibleVerses).get();
@@ -1326,7 +1326,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         // Existing reading position is preserved
         final pos = await migratedDb.getBookReadingPosition(
@@ -1506,7 +1506,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
         final ribbons = await migratedDb.getLibraryRibbons('didache');
         expect(ribbons.length, equals(1));
         expect(ribbons.first.sectionIndex, equals(2));
@@ -1560,7 +1560,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         final loaded = await migratedDb.getUserSettings();
         expect(loaded, isNotNull);
@@ -1648,7 +1648,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
 
         // Desk starts empty even when reading positions exist (explicit-only desk)
         expect(await migratedDb.getLibraryDeskBooks(), isEmpty);
@@ -1698,7 +1698,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(22));
+        expect(migratedDb.schemaVersion, equals(23));
         final desk = await migratedDb.getLibraryDeskBooks();
         expect(
           desk.map((d) => d.bookId).toList(),
@@ -1708,12 +1708,188 @@ void main() {
     );
 
     test(
+      'migrates from schema version 22 to 23 and creates novena_trackers table and novena reminder settings',
+      () async {
+        final rawDb = NativeDatabase.memory(
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE user_settings (
+                id INT NOT NULL PRIMARY KEY,
+                primary_language_code TEXT NOT NULL DEFAULT 'english',
+                compare_language_code TEXT NOT NULL DEFAULT 'latin',
+                primary_bible_translation TEXT NOT NULL DEFAULT 'CPDV',
+                compare_bible_translation TEXT NOT NULL DEFAULT 'none',
+                preferred_versions TEXT,
+                haptics_enabled INT NOT NULL DEFAULT 1,
+                app_theme_mode_code TEXT NOT NULL DEFAULT 'marian_blue',
+                sunday_notifications_enabled INT NOT NULL DEFAULT 1,
+                show_bible_translation_selectors INT NOT NULL DEFAULT 0,
+                bible_numbering_system_code TEXT NOT NULL DEFAULT 'vulgate',
+                prayer_catalog_version INT NOT NULL DEFAULT 0,
+                last_bible_book_number INT NOT NULL DEFAULT 1,
+                last_bible_chapter INT NOT NULL DEFAULT 1,
+                missal_readings_only INT NOT NULL DEFAULT 0,
+                missal_hidden_prayers TEXT,
+                angelus_reminder_enabled INT NOT NULL DEFAULT 0,
+                angelus_morning_enabled INT NOT NULL DEFAULT 0,
+                angelus_midday_enabled INT NOT NULL DEFAULT 1,
+                angelus_evening_enabled INT NOT NULL DEFAULT 0,
+                rosary_reminder_enabled INT NOT NULL DEFAULT 0,
+                rosary_reminder_hour INT NOT NULL DEFAULT 20,
+                rosary_reminder_minute INT NOT NULL DEFAULT 0,
+                morning_prayer_reminder_enabled INT NOT NULL DEFAULT 0,
+                morning_prayer_reminder_hour INT NOT NULL DEFAULT 7,
+                morning_prayer_reminder_minute INT NOT NULL DEFAULT 0,
+                night_prayer_reminder_enabled INT NOT NULL DEFAULT 0,
+                night_prayer_reminder_hour INT NOT NULL DEFAULT 21,
+                night_prayer_reminder_minute INT NOT NULL DEFAULT 30,
+                bible_ribbons TEXT,
+                font_size REAL NOT NULL DEFAULT 16.0
+              );
+              INSERT INTO user_settings (id, primary_bible_translation, font_size)
+              VALUES (1, 'DRC', 18.0);
+              CREATE TABLE library_desk_books (
+                book_id TEXT NOT NULL PRIMARY KEY,
+                added_at DATETIME NOT NULL
+              );
+              INSERT INTO library_desk_books (book_id, added_at)
+              VALUES ('didache_lightfoot', 1700000000);
+              PRAGMA user_version = 22;
+            ''');
+          },
+        );
+        final migratedDb = BibleDatabase(rawDb);
+        addTearDown(migratedDb.close);
+
+        expect(migratedDb.schemaVersion, equals(23));
+
+        // Existing user_settings preserved with sensible novena reminder defaults.
+        final loaded = await migratedDb.getUserSettings();
+        expect(loaded, isNotNull);
+        expect(loaded!.primaryBibleTranslation, equals('DRC'));
+        expect(loaded.fontSize, equals(18.0));
+        expect(loaded.novenaReminderEnabled, isFalse);
+        expect(loaded.novenaReminderHour, equals(20));
+        expect(loaded.novenaReminderMinute, equals(0));
+
+        await migratedDb.saveUserSettings(
+          loaded.copyWith(
+            novenaReminderEnabled: true,
+            novenaReminderHour: 8,
+            novenaReminderMinute: 30,
+          ),
+        );
+        final updatedSettings = await migratedDb.getUserSettings();
+        expect(updatedSettings!.novenaReminderEnabled, isTrue);
+        expect(updatedSettings.novenaReminderHour, equals(8));
+        expect(updatedSettings.novenaReminderMinute, equals(30));
+
+        // novena_trackers table works end-to-end.
+        expect(await migratedDb.getAllNovenaTrackers(), isEmpty);
+        final now = DateTime(2026, 3, 10, 9, 0);
+        await migratedDb.upsertNovenaTracker(
+          novenaId: 'novena-of-grace',
+          intention: 'For peace',
+          completedDays: '1,2',
+          currentDay: 3,
+          startedAt: now,
+          updatedAt: now,
+        );
+        final tracker = await migratedDb.getNovenaTracker('novena-of-grace');
+        expect(tracker, isNotNull);
+        expect(tracker!.intention, equals('For peace'));
+        expect(tracker.currentDay, equals(3));
+
+        await migratedDb.deleteNovenaTracker('novena-of-grace');
+        expect(await migratedDb.getAllNovenaTrackers(), isEmpty);
+
+        // Existing library_desk_books rows preserved.
+        final desk = await migratedDb.getLibraryDeskBooks();
+        expect(desk.map((d) => d.bookId), contains('didache_lightfoot'));
+      },
+    );
+
+    test(
+      'v22 to v23 migration is idempotent when novena_trackers and novena reminder columns already exist',
+      () async {
+        final rawDb = NativeDatabase.memory(
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE user_settings (
+                id INT NOT NULL PRIMARY KEY,
+                primary_language_code TEXT NOT NULL DEFAULT 'english',
+                compare_language_code TEXT NOT NULL DEFAULT 'latin',
+                primary_bible_translation TEXT NOT NULL DEFAULT 'CPDV',
+                compare_bible_translation TEXT NOT NULL DEFAULT 'none',
+                preferred_versions TEXT,
+                haptics_enabled INT NOT NULL DEFAULT 1,
+                app_theme_mode_code TEXT NOT NULL DEFAULT 'marian_blue',
+                sunday_notifications_enabled INT NOT NULL DEFAULT 1,
+                show_bible_translation_selectors INT NOT NULL DEFAULT 0,
+                bible_numbering_system_code TEXT NOT NULL DEFAULT 'vulgate',
+                prayer_catalog_version INT NOT NULL DEFAULT 0,
+                last_bible_book_number INT NOT NULL DEFAULT 1,
+                last_bible_chapter INT NOT NULL DEFAULT 1,
+                missal_readings_only INT NOT NULL DEFAULT 0,
+                missal_hidden_prayers TEXT,
+                angelus_reminder_enabled INT NOT NULL DEFAULT 0,
+                angelus_morning_enabled INT NOT NULL DEFAULT 0,
+                angelus_midday_enabled INT NOT NULL DEFAULT 1,
+                angelus_evening_enabled INT NOT NULL DEFAULT 0,
+                rosary_reminder_enabled INT NOT NULL DEFAULT 0,
+                rosary_reminder_hour INT NOT NULL DEFAULT 20,
+                rosary_reminder_minute INT NOT NULL DEFAULT 0,
+                morning_prayer_reminder_enabled INT NOT NULL DEFAULT 0,
+                morning_prayer_reminder_hour INT NOT NULL DEFAULT 7,
+                morning_prayer_reminder_minute INT NOT NULL DEFAULT 0,
+                night_prayer_reminder_enabled INT NOT NULL DEFAULT 0,
+                night_prayer_reminder_hour INT NOT NULL DEFAULT 21,
+                night_prayer_reminder_minute INT NOT NULL DEFAULT 30,
+                bible_ribbons TEXT,
+                font_size REAL NOT NULL DEFAULT 16.0,
+                novena_reminder_enabled INT NOT NULL DEFAULT 0,
+                novena_reminder_hour INT NOT NULL DEFAULT 9,
+                novena_reminder_minute INT NOT NULL DEFAULT 0
+              );
+              INSERT INTO user_settings (id, novena_reminder_enabled, novena_reminder_hour, novena_reminder_minute)
+              VALUES (1, 1, 19, 15);
+              CREATE TABLE novena_trackers (
+                novena_id TEXT NOT NULL PRIMARY KEY,
+                intention TEXT NOT NULL DEFAULT '',
+                completed_days TEXT NOT NULL DEFAULT '',
+                current_day INT NOT NULL DEFAULT 1,
+                started_at DATETIME NOT NULL,
+                updated_at DATETIME NOT NULL,
+                completed_at DATETIME
+              );
+              INSERT INTO novena_trackers (novena_id, intention, completed_days, current_day, started_at, updated_at)
+              VALUES ('st-joseph', 'For work', '1', 2, 1700000000, 1700000000);
+              PRAGMA user_version = 22;
+            ''');
+          },
+        );
+        final migratedDb = BibleDatabase(rawDb);
+        addTearDown(migratedDb.close);
+
+        expect(migratedDb.schemaVersion, equals(23));
+        final loaded = await migratedDb.getUserSettings();
+        expect(loaded!.novenaReminderEnabled, isTrue);
+        expect(loaded.novenaReminderHour, equals(19));
+        expect(loaded.novenaReminderMinute, equals(15));
+
+        final trackers = await migratedDb.getAllNovenaTrackers();
+        expect(trackers.length, equals(1));
+        expect(trackers.first.novenaId, equals('st-joseph'));
+      },
+    );
+
+    test(
       'creates composite indexes on fresh database initialization',
       () async {
         final freshDb = BibleDatabase(NativeDatabase.memory());
         addTearDown(freshDb.close);
 
-        expect(freshDb.schemaVersion, equals(22));
+        expect(freshDb.schemaVersion, equals(23));
 
         final indexResult = await freshDb
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")

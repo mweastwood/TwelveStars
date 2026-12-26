@@ -12,6 +12,8 @@ class WebsiteViewerScreen extends StatefulWidget {
   final String url;
   final String? scrollToParagraph;
   final WebViewController? controller;
+  final Widget? bottomBar;
+  final String? backTooltip;
 
   const WebsiteViewerScreen({
     super.key,
@@ -19,6 +21,8 @@ class WebsiteViewerScreen extends StatefulWidget {
     required this.url,
     this.scrollToParagraph,
     this.controller,
+    this.bottomBar,
+    this.backTooltip,
   });
 
   /// Normalizes a paragraph identifier by stripping whitespace and any leading
@@ -137,16 +141,37 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
   }
 
   Future<void> _maybeScrollToParagraph() async {
+    if (_hasError || _didScrollToParagraph || _controller == null) {
+      return;
+    }
     final para = WebsiteViewerScreen.normalizeParagraphTarget(
       widget.scrollToParagraph,
     );
-    if (_hasError ||
-        _didScrollToParagraph ||
-        para.isEmpty ||
-        _controller == null) {
-      return;
+    String? js;
+    if (para.isNotEmpty) {
+      js = WebsiteViewerScreen.buildScrollToParagraphJs(para);
+    } else {
+      final fragment = Uri.tryParse(widget.url)?.fragment.trim() ?? '';
+      if (fragment.isNotEmpty) {
+        final encoded = jsonEncode(fragment);
+        js =
+            '''
+(function() {
+  try {
+    var id = $encoded;
+    var el = document.getElementById(id) || document.getElementsByName(id)[0];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return true;
     }
-    final js = WebsiteViewerScreen.buildScrollToParagraphJs(para);
+  } catch (e) {}
+  return false;
+})();
+''';
+      }
+    }
+    if (js == null) return;
+
     try {
       final result = await _controller!.runJavaScriptReturningResult(js);
       if (result == true || result == 'true' || result == 1) {
@@ -320,7 +345,7 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
-            tooltip: 'Back to library',
+            tooltip: widget.backTooltip ?? 'Back to library',
             onPressed: () {
               if (Navigator.of(context).canPop()) {
                 Navigator.of(context).pop();
@@ -437,6 +462,7 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
           ),
         ),
         body: _buildBody(context),
+        bottomNavigationBar: widget.bottomBar,
       ),
     );
   }

@@ -276,6 +276,36 @@ void main() {
       PrayerDatabase.mockSettings = null;
     });
 
+    testWidgets('renders Novena reminder switch and toggles state', (
+      tester,
+    ) async {
+      PrayerDatabase.mockSettings = UserSettings(
+        novenaReminderEnabled: false,
+        novenaReminderHour: 9,
+        novenaReminderMinute: 0,
+      );
+
+      await tester.pumpWidget(
+        buildTestableWidget(child: const SettingsScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      final novenaSwitch = find.byKey(
+        const Key('settings_novena_reminder_switch'),
+      );
+      await tester.scrollUntilVisible(novenaSwitch, 500);
+      expect(novenaSwitch, findsOneWidget);
+      expect(tester.widget<Switch>(novenaSwitch).value, isFalse);
+
+      await tester.tap(novenaSwitch);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Switch>(novenaSwitch).value, isTrue);
+      expect(PrayerDatabase.mockSettings!.novenaReminderEnabled, isTrue);
+
+      PrayerDatabase.mockSettings = null;
+    });
+
     testWidgets(
       'safely guards time picker callback when SettingsScreen is unmounted before picker resolves',
       (tester) async {

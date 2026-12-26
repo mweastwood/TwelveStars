@@ -87,6 +87,12 @@ class UserSettingsTable extends Table {
       integer().withDefault(const Constant(21))();
   IntColumn get nightPrayerReminderMinute =>
       integer().withDefault(const Constant(30))();
+  BoolColumn get novenaReminderEnabled =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get novenaReminderHour =>
+      integer().withDefault(const Constant(20))();
+  IntColumn get novenaReminderMinute =>
+      integer().withDefault(const Constant(0))();
   TextColumn get bibleRibbons => text()
       .map(NullAwareTypeConverter.wrap(const BibleRibbonsConverter()))
       .nullable()();
@@ -105,7 +111,7 @@ class BibleDatabase extends _$BibleDatabase {
     : super(executor ?? openConnection());
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -317,6 +323,21 @@ class BibleDatabase extends _$BibleDatabase {
       }
       if (from < 22) {
         await createTableIfNotExists(libraryDeskBooks);
+      }
+      if (from < 23) {
+        await createTableIfNotExists(novenaTrackers);
+        await addColumnIfNotExists(
+          userSettingsTable,
+          userSettingsTable.novenaReminderEnabled,
+        );
+        await addColumnIfNotExists(
+          userSettingsTable,
+          userSettingsTable.novenaReminderHour,
+        );
+        await addColumnIfNotExists(
+          userSettingsTable,
+          userSettingsTable.novenaReminderMinute,
+        );
       }
     },
     beforeOpen: (details) async {
@@ -807,6 +828,9 @@ class BibleDatabase extends _$BibleDatabase {
         nightPrayerReminderEnabled: Value(settings.nightPrayerReminderEnabled),
         nightPrayerReminderHour: Value(settings.nightPrayerReminderHour),
         nightPrayerReminderMinute: Value(settings.nightPrayerReminderMinute),
+        novenaReminderEnabled: Value(settings.novenaReminderEnabled),
+        novenaReminderHour: Value(settings.novenaReminderHour),
+        novenaReminderMinute: Value(settings.novenaReminderMinute),
         bibleRibbons: Value(settings.bibleRibbons),
         fontSize: Value(settings.fontSize),
       ),
@@ -1063,6 +1087,56 @@ class BibleDatabase extends _$BibleDatabase {
           (t) => t.bookId.equals(bookId) & t.ribbonIndex.equals(ribbonIndex),
         ))
         .go();
+  }
+
+  // Novena Tracker operations
+  Stream<List<NovenaTracker>> watchAllNovenaTrackers() {
+    return (select(novenaTrackers)..orderBy([
+          (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+        ]))
+        .watch();
+  }
+
+  Future<List<NovenaTracker>> getAllNovenaTrackers() {
+    return (select(novenaTrackers)..orderBy([
+          (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+        ]))
+        .get();
+  }
+
+  Future<NovenaTracker?> getNovenaTracker(String novenaId) {
+    return (select(novenaTrackers)
+          ..where((t) => t.novenaId.equals(novenaId))
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<void> upsertNovenaTracker({
+    required String novenaId,
+    required String intention,
+    required String completedDays,
+    required int currentDay,
+    required DateTime startedAt,
+    DateTime? updatedAt,
+    DateTime? completedAt,
+  }) {
+    return into(novenaTrackers).insertOnConflictUpdate(
+      NovenaTrackersCompanion(
+        novenaId: Value(novenaId),
+        intention: Value(intention),
+        completedDays: Value(completedDays),
+        currentDay: Value(currentDay),
+        startedAt: Value(startedAt),
+        updatedAt: Value(updatedAt ?? DateTime.now()),
+        completedAt: Value(completedAt),
+      ),
+    );
+  }
+
+  Future<int> deleteNovenaTracker(String novenaId) {
+    return (delete(
+      novenaTrackers,
+    )..where((t) => t.novenaId.equals(novenaId))).go();
   }
 }
 

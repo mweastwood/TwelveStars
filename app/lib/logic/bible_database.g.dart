@@ -3411,6 +3411,485 @@ class LibraryDeskBooksCompanion extends UpdateCompanion<LibraryDeskBook> {
   }
 }
 
+class NovenaTrackers extends Table
+    with TableInfo<NovenaTrackers, NovenaTracker> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  NovenaTrackers(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _novenaIdMeta = const VerificationMeta(
+    'novenaId',
+  );
+  late final GeneratedColumn<String> novenaId = GeneratedColumn<String>(
+    'novena_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _intentionMeta = const VerificationMeta(
+    'intention',
+  );
+  late final GeneratedColumn<String> intention = GeneratedColumn<String>(
+    'intention',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
+  static const VerificationMeta _completedDaysMeta = const VerificationMeta(
+    'completedDays',
+  );
+  late final GeneratedColumn<String> completedDays = GeneratedColumn<String>(
+    'completed_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
+  static const VerificationMeta _currentDayMeta = const VerificationMeta(
+    'currentDay',
+  );
+  late final GeneratedColumn<int> currentDay = GeneratedColumn<int>(
+    'current_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 1',
+    defaultValue: const CustomExpression('1'),
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    novenaId,
+    intention,
+    completedDays,
+    currentDay,
+    startedAt,
+    updatedAt,
+    completedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'novena_trackers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NovenaTracker> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('novena_id')) {
+      context.handle(
+        _novenaIdMeta,
+        novenaId.isAcceptableOrUnknown(data['novena_id']!, _novenaIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_novenaIdMeta);
+    }
+    if (data.containsKey('intention')) {
+      context.handle(
+        _intentionMeta,
+        intention.isAcceptableOrUnknown(data['intention']!, _intentionMeta),
+      );
+    }
+    if (data.containsKey('completed_days')) {
+      context.handle(
+        _completedDaysMeta,
+        completedDays.isAcceptableOrUnknown(
+          data['completed_days']!,
+          _completedDaysMeta,
+        ),
+      );
+    }
+    if (data.containsKey('current_day')) {
+      context.handle(
+        _currentDayMeta,
+        currentDay.isAcceptableOrUnknown(data['current_day']!, _currentDayMeta),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {novenaId};
+  @override
+  NovenaTracker map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NovenaTracker(
+      novenaId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}novena_id'],
+      )!,
+      intention: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}intention'],
+      )!,
+      completedDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}completed_days'],
+      )!,
+      currentDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}current_day'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+    );
+  }
+
+  @override
+  NovenaTrackers createAlias(String alias) {
+    return NovenaTrackers(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class NovenaTracker extends DataClass implements Insertable<NovenaTracker> {
+  final String novenaId;
+  final String intention;
+  final String completedDays;
+  final int currentDay;
+  final DateTime startedAt;
+  final DateTime updatedAt;
+  final DateTime? completedAt;
+  const NovenaTracker({
+    required this.novenaId,
+    required this.intention,
+    required this.completedDays,
+    required this.currentDay,
+    required this.startedAt,
+    required this.updatedAt,
+    this.completedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['novena_id'] = Variable<String>(novenaId);
+    map['intention'] = Variable<String>(intention);
+    map['completed_days'] = Variable<String>(completedDays);
+    map['current_day'] = Variable<int>(currentDay);
+    map['started_at'] = Variable<DateTime>(startedAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    return map;
+  }
+
+  NovenaTrackersCompanion toCompanion(bool nullToAbsent) {
+    return NovenaTrackersCompanion(
+      novenaId: Value(novenaId),
+      intention: Value(intention),
+      completedDays: Value(completedDays),
+      currentDay: Value(currentDay),
+      startedAt: Value(startedAt),
+      updatedAt: Value(updatedAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+    );
+  }
+
+  factory NovenaTracker.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NovenaTracker(
+      novenaId: serializer.fromJson<String>(json['novena_id']),
+      intention: serializer.fromJson<String>(json['intention']),
+      completedDays: serializer.fromJson<String>(json['completed_days']),
+      currentDay: serializer.fromJson<int>(json['current_day']),
+      startedAt: serializer.fromJson<DateTime>(json['started_at']),
+      updatedAt: serializer.fromJson<DateTime>(json['updated_at']),
+      completedAt: serializer.fromJson<DateTime?>(json['completed_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'novena_id': serializer.toJson<String>(novenaId),
+      'intention': serializer.toJson<String>(intention),
+      'completed_days': serializer.toJson<String>(completedDays),
+      'current_day': serializer.toJson<int>(currentDay),
+      'started_at': serializer.toJson<DateTime>(startedAt),
+      'updated_at': serializer.toJson<DateTime>(updatedAt),
+      'completed_at': serializer.toJson<DateTime?>(completedAt),
+    };
+  }
+
+  NovenaTracker copyWith({
+    String? novenaId,
+    String? intention,
+    String? completedDays,
+    int? currentDay,
+    DateTime? startedAt,
+    DateTime? updatedAt,
+    Value<DateTime?> completedAt = const Value.absent(),
+  }) => NovenaTracker(
+    novenaId: novenaId ?? this.novenaId,
+    intention: intention ?? this.intention,
+    completedDays: completedDays ?? this.completedDays,
+    currentDay: currentDay ?? this.currentDay,
+    startedAt: startedAt ?? this.startedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+  );
+  NovenaTracker copyWithCompanion(NovenaTrackersCompanion data) {
+    return NovenaTracker(
+      novenaId: data.novenaId.present ? data.novenaId.value : this.novenaId,
+      intention: data.intention.present ? data.intention.value : this.intention,
+      completedDays: data.completedDays.present
+          ? data.completedDays.value
+          : this.completedDays,
+      currentDay: data.currentDay.present
+          ? data.currentDay.value
+          : this.currentDay,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NovenaTracker(')
+          ..write('novenaId: $novenaId, ')
+          ..write('intention: $intention, ')
+          ..write('completedDays: $completedDays, ')
+          ..write('currentDay: $currentDay, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    novenaId,
+    intention,
+    completedDays,
+    currentDay,
+    startedAt,
+    updatedAt,
+    completedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NovenaTracker &&
+          other.novenaId == this.novenaId &&
+          other.intention == this.intention &&
+          other.completedDays == this.completedDays &&
+          other.currentDay == this.currentDay &&
+          other.startedAt == this.startedAt &&
+          other.updatedAt == this.updatedAt &&
+          other.completedAt == this.completedAt);
+}
+
+class NovenaTrackersCompanion extends UpdateCompanion<NovenaTracker> {
+  final Value<String> novenaId;
+  final Value<String> intention;
+  final Value<String> completedDays;
+  final Value<int> currentDay;
+  final Value<DateTime> startedAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> completedAt;
+  final Value<int> rowid;
+  const NovenaTrackersCompanion({
+    this.novenaId = const Value.absent(),
+    this.intention = const Value.absent(),
+    this.completedDays = const Value.absent(),
+    this.currentDay = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NovenaTrackersCompanion.insert({
+    required String novenaId,
+    this.intention = const Value.absent(),
+    this.completedDays = const Value.absent(),
+    this.currentDay = const Value.absent(),
+    required DateTime startedAt,
+    required DateTime updatedAt,
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : novenaId = Value(novenaId),
+       startedAt = Value(startedAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<NovenaTracker> custom({
+    Expression<String>? novenaId,
+    Expression<String>? intention,
+    Expression<String>? completedDays,
+    Expression<int>? currentDay,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? completedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (novenaId != null) 'novena_id': novenaId,
+      if (intention != null) 'intention': intention,
+      if (completedDays != null) 'completed_days': completedDays,
+      if (currentDay != null) 'current_day': currentDay,
+      if (startedAt != null) 'started_at': startedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NovenaTrackersCompanion copyWith({
+    Value<String>? novenaId,
+    Value<String>? intention,
+    Value<String>? completedDays,
+    Value<int>? currentDay,
+    Value<DateTime>? startedAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? completedAt,
+    Value<int>? rowid,
+  }) {
+    return NovenaTrackersCompanion(
+      novenaId: novenaId ?? this.novenaId,
+      intention: intention ?? this.intention,
+      completedDays: completedDays ?? this.completedDays,
+      currentDay: currentDay ?? this.currentDay,
+      startedAt: startedAt ?? this.startedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      completedAt: completedAt ?? this.completedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (novenaId.present) {
+      map['novena_id'] = Variable<String>(novenaId.value);
+    }
+    if (intention.present) {
+      map['intention'] = Variable<String>(intention.value);
+    }
+    if (completedDays.present) {
+      map['completed_days'] = Variable<String>(completedDays.value);
+    }
+    if (currentDay.present) {
+      map['current_day'] = Variable<int>(currentDay.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NovenaTrackersCompanion(')
+          ..write('novenaId: $novenaId, ')
+          ..write('intention: $intention, ')
+          ..write('completedDays: $completedDays, ')
+          ..write('currentDay: $currentDay, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PrayersTable extends Prayers with TableInfo<$PrayersTable, Prayer> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -4161,6 +4640,43 @@ class $UserSettingsTableTable extends UserSettingsTable
         requiredDuringInsert: false,
         defaultValue: const Constant(30),
       );
+  static const VerificationMeta _novenaReminderEnabledMeta =
+      const VerificationMeta('novenaReminderEnabled');
+  @override
+  late final GeneratedColumn<bool> novenaReminderEnabled =
+      GeneratedColumn<bool>(
+        'novena_reminder_enabled',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("novena_reminder_enabled" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
+  static const VerificationMeta _novenaReminderHourMeta =
+      const VerificationMeta('novenaReminderHour');
+  @override
+  late final GeneratedColumn<int> novenaReminderHour = GeneratedColumn<int>(
+    'novena_reminder_hour',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(20),
+  );
+  static const VerificationMeta _novenaReminderMinuteMeta =
+      const VerificationMeta('novenaReminderMinute');
+  @override
+  late final GeneratedColumn<int> novenaReminderMinute = GeneratedColumn<int>(
+    'novena_reminder_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   late final GeneratedColumnWithTypeConverter<
     List<BibleRibbonBookmark>?,
@@ -4219,6 +4735,9 @@ class $UserSettingsTableTable extends UserSettingsTable
     nightPrayerReminderEnabled,
     nightPrayerReminderHour,
     nightPrayerReminderMinute,
+    novenaReminderEnabled,
+    novenaReminderHour,
+    novenaReminderMinute,
     bibleRibbons,
     fontSize,
   ];
@@ -4479,6 +4998,33 @@ class $UserSettingsTableTable extends UserSettingsTable
         ),
       );
     }
+    if (data.containsKey('novena_reminder_enabled')) {
+      context.handle(
+        _novenaReminderEnabledMeta,
+        novenaReminderEnabled.isAcceptableOrUnknown(
+          data['novena_reminder_enabled']!,
+          _novenaReminderEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('novena_reminder_hour')) {
+      context.handle(
+        _novenaReminderHourMeta,
+        novenaReminderHour.isAcceptableOrUnknown(
+          data['novena_reminder_hour']!,
+          _novenaReminderHourMeta,
+        ),
+      );
+    }
+    if (data.containsKey('novena_reminder_minute')) {
+      context.handle(
+        _novenaReminderMinuteMeta,
+        novenaReminderMinute.isAcceptableOrUnknown(
+          data['novena_reminder_minute']!,
+          _novenaReminderMinuteMeta,
+        ),
+      );
+    }
     if (data.containsKey('font_size')) {
       context.handle(
         _fontSizeMeta,
@@ -4616,6 +5162,18 @@ class $UserSettingsTableTable extends UserSettingsTable
         DriftSqlType.int,
         data['${effectivePrefix}night_prayer_reminder_minute'],
       )!,
+      novenaReminderEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}novena_reminder_enabled'],
+      )!,
+      novenaReminderHour: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}novena_reminder_hour'],
+      )!,
+      novenaReminderMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}novena_reminder_minute'],
+      )!,
       bibleRibbons: $UserSettingsTableTable.$converterbibleRibbons.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -4676,6 +5234,9 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
   final Value<bool> nightPrayerReminderEnabled;
   final Value<int> nightPrayerReminderHour;
   final Value<int> nightPrayerReminderMinute;
+  final Value<bool> novenaReminderEnabled;
+  final Value<int> novenaReminderHour;
+  final Value<int> novenaReminderMinute;
   final Value<List<BibleRibbonBookmark>?> bibleRibbons;
   final Value<double> fontSize;
   const UserSettingsTableCompanion({
@@ -4708,6 +5269,9 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
     this.nightPrayerReminderEnabled = const Value.absent(),
     this.nightPrayerReminderHour = const Value.absent(),
     this.nightPrayerReminderMinute = const Value.absent(),
+    this.novenaReminderEnabled = const Value.absent(),
+    this.novenaReminderHour = const Value.absent(),
+    this.novenaReminderMinute = const Value.absent(),
     this.bibleRibbons = const Value.absent(),
     this.fontSize = const Value.absent(),
   });
@@ -4741,6 +5305,9 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
     this.nightPrayerReminderEnabled = const Value.absent(),
     this.nightPrayerReminderHour = const Value.absent(),
     this.nightPrayerReminderMinute = const Value.absent(),
+    this.novenaReminderEnabled = const Value.absent(),
+    this.novenaReminderHour = const Value.absent(),
+    this.novenaReminderMinute = const Value.absent(),
     this.bibleRibbons = const Value.absent(),
     this.fontSize = const Value.absent(),
   }) : primaryLanguageCode = Value(primaryLanguageCode),
@@ -4777,6 +5344,9 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
     Expression<bool>? nightPrayerReminderEnabled,
     Expression<int>? nightPrayerReminderHour,
     Expression<int>? nightPrayerReminderMinute,
+    Expression<bool>? novenaReminderEnabled,
+    Expression<int>? novenaReminderHour,
+    Expression<int>? novenaReminderMinute,
     Expression<String>? bibleRibbons,
     Expression<double>? fontSize,
   }) {
@@ -4834,6 +5404,12 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
         'night_prayer_reminder_hour': nightPrayerReminderHour,
       if (nightPrayerReminderMinute != null)
         'night_prayer_reminder_minute': nightPrayerReminderMinute,
+      if (novenaReminderEnabled != null)
+        'novena_reminder_enabled': novenaReminderEnabled,
+      if (novenaReminderHour != null)
+        'novena_reminder_hour': novenaReminderHour,
+      if (novenaReminderMinute != null)
+        'novena_reminder_minute': novenaReminderMinute,
       if (bibleRibbons != null) 'bible_ribbons': bibleRibbons,
       if (fontSize != null) 'font_size': fontSize,
     });
@@ -4869,6 +5445,9 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
     Value<bool>? nightPrayerReminderEnabled,
     Value<int>? nightPrayerReminderHour,
     Value<int>? nightPrayerReminderMinute,
+    Value<bool>? novenaReminderEnabled,
+    Value<int>? novenaReminderHour,
+    Value<int>? novenaReminderMinute,
     Value<List<BibleRibbonBookmark>?>? bibleRibbons,
     Value<double>? fontSize,
   }) {
@@ -4917,6 +5496,10 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
           nightPrayerReminderHour ?? this.nightPrayerReminderHour,
       nightPrayerReminderMinute:
           nightPrayerReminderMinute ?? this.nightPrayerReminderMinute,
+      novenaReminderEnabled:
+          novenaReminderEnabled ?? this.novenaReminderEnabled,
+      novenaReminderHour: novenaReminderHour ?? this.novenaReminderHour,
+      novenaReminderMinute: novenaReminderMinute ?? this.novenaReminderMinute,
       bibleRibbons: bibleRibbons ?? this.bibleRibbons,
       fontSize: fontSize ?? this.fontSize,
     );
@@ -5056,6 +5639,17 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
         nightPrayerReminderMinute.value,
       );
     }
+    if (novenaReminderEnabled.present) {
+      map['novena_reminder_enabled'] = Variable<bool>(
+        novenaReminderEnabled.value,
+      );
+    }
+    if (novenaReminderHour.present) {
+      map['novena_reminder_hour'] = Variable<int>(novenaReminderHour.value);
+    }
+    if (novenaReminderMinute.present) {
+      map['novena_reminder_minute'] = Variable<int>(novenaReminderMinute.value);
+    }
     if (bibleRibbons.present) {
       map['bible_ribbons'] = Variable<String>(
         $UserSettingsTableTable.$converterbibleRibbons.toSql(
@@ -5105,6 +5699,9 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettings> {
           ..write('nightPrayerReminderEnabled: $nightPrayerReminderEnabled, ')
           ..write('nightPrayerReminderHour: $nightPrayerReminderHour, ')
           ..write('nightPrayerReminderMinute: $nightPrayerReminderMinute, ')
+          ..write('novenaReminderEnabled: $novenaReminderEnabled, ')
+          ..write('novenaReminderHour: $novenaReminderHour, ')
+          ..write('novenaReminderMinute: $novenaReminderMinute, ')
           ..write('bibleRibbons: $bibleRibbons, ')
           ..write('fontSize: $fontSize')
           ..write(')'))
@@ -5125,6 +5722,7 @@ abstract class _$BibleDatabase extends GeneratedDatabase {
   );
   late final LibraryRibbons libraryRibbons = LibraryRibbons(this);
   late final LibraryDeskBooks libraryDeskBooks = LibraryDeskBooks(this);
+  late final NovenaTrackers novenaTrackers = NovenaTrackers(this);
   late final Index idxBibleVersesLookup = Index(
     'idx_bible_verses_lookup',
     'CREATE INDEX idx_bible_verses_lookup ON bible_verses (translation_code, book_number, chapter)',
@@ -5157,6 +5755,7 @@ abstract class _$BibleDatabase extends GeneratedDatabase {
     bookReadingPositions,
     libraryRibbons,
     libraryDeskBooks,
+    novenaTrackers,
     idxBibleVersesLookup,
     idxLectionaryKey,
     idxUserCommentsDocNode,
@@ -7029,6 +7628,259 @@ typedef $LibraryDeskBooksProcessedTableManager =
       LibraryDeskBook,
       PrefetchHooks Function()
     >;
+typedef $NovenaTrackersCreateCompanionBuilder =
+    NovenaTrackersCompanion Function({
+      required String novenaId,
+      Value<String> intention,
+      Value<String> completedDays,
+      Value<int> currentDay,
+      required DateTime startedAt,
+      required DateTime updatedAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+typedef $NovenaTrackersUpdateCompanionBuilder =
+    NovenaTrackersCompanion Function({
+      Value<String> novenaId,
+      Value<String> intention,
+      Value<String> completedDays,
+      Value<int> currentDay,
+      Value<DateTime> startedAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+
+class $NovenaTrackersFilterComposer
+    extends Composer<_$BibleDatabase, NovenaTrackers> {
+  $NovenaTrackersFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get novenaId => $composableBuilder(
+    column: $table.novenaId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get intention => $composableBuilder(
+    column: $table.intention,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get completedDays => $composableBuilder(
+    column: $table.completedDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get currentDay => $composableBuilder(
+    column: $table.currentDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $NovenaTrackersOrderingComposer
+    extends Composer<_$BibleDatabase, NovenaTrackers> {
+  $NovenaTrackersOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get novenaId => $composableBuilder(
+    column: $table.novenaId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get intention => $composableBuilder(
+    column: $table.intention,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get completedDays => $composableBuilder(
+    column: $table.completedDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get currentDay => $composableBuilder(
+    column: $table.currentDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $NovenaTrackersAnnotationComposer
+    extends Composer<_$BibleDatabase, NovenaTrackers> {
+  $NovenaTrackersAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get novenaId =>
+      $composableBuilder(column: $table.novenaId, builder: (column) => column);
+
+  GeneratedColumn<String> get intention =>
+      $composableBuilder(column: $table.intention, builder: (column) => column);
+
+  GeneratedColumn<String> get completedDays => $composableBuilder(
+    column: $table.completedDays,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get currentDay => $composableBuilder(
+    column: $table.currentDay,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+}
+
+class $NovenaTrackersTableManager
+    extends
+        RootTableManager<
+          _$BibleDatabase,
+          NovenaTrackers,
+          NovenaTracker,
+          $NovenaTrackersFilterComposer,
+          $NovenaTrackersOrderingComposer,
+          $NovenaTrackersAnnotationComposer,
+          $NovenaTrackersCreateCompanionBuilder,
+          $NovenaTrackersUpdateCompanionBuilder,
+          (
+            NovenaTracker,
+            BaseReferences<_$BibleDatabase, NovenaTrackers, NovenaTracker>,
+          ),
+          NovenaTracker,
+          PrefetchHooks Function()
+        > {
+  $NovenaTrackersTableManager(_$BibleDatabase db, NovenaTrackers table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $NovenaTrackersFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $NovenaTrackersOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $NovenaTrackersAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> novenaId = const Value.absent(),
+                Value<String> intention = const Value.absent(),
+                Value<String> completedDays = const Value.absent(),
+                Value<int> currentDay = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NovenaTrackersCompanion(
+                novenaId: novenaId,
+                intention: intention,
+                completedDays: completedDays,
+                currentDay: currentDay,
+                startedAt: startedAt,
+                updatedAt: updatedAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String novenaId,
+                Value<String> intention = const Value.absent(),
+                Value<String> completedDays = const Value.absent(),
+                Value<int> currentDay = const Value.absent(),
+                required DateTime startedAt,
+                required DateTime updatedAt,
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NovenaTrackersCompanion.insert(
+                novenaId: novenaId,
+                intention: intention,
+                completedDays: completedDays,
+                currentDay: currentDay,
+                startedAt: startedAt,
+                updatedAt: updatedAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<NovenaTrackers, NovenaTracker>(table),
+                  BaseReferences<
+                    _$BibleDatabase,
+                    NovenaTrackers,
+                    NovenaTracker
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $NovenaTrackersProcessedTableManager =
+    ProcessedTableManager<
+      _$BibleDatabase,
+      NovenaTrackers,
+      NovenaTracker,
+      $NovenaTrackersFilterComposer,
+      $NovenaTrackersOrderingComposer,
+      $NovenaTrackersAnnotationComposer,
+      $NovenaTrackersCreateCompanionBuilder,
+      $NovenaTrackersUpdateCompanionBuilder,
+      (
+        NovenaTracker,
+        BaseReferences<_$BibleDatabase, NovenaTrackers, NovenaTracker>,
+      ),
+      NovenaTracker,
+      PrefetchHooks Function()
+    >;
 typedef $$PrayersTableCreateCompanionBuilder =
     PrayersCompanion Function({
       Value<int> isarId,
@@ -7328,6 +8180,9 @@ typedef $$UserSettingsTableTableCreateCompanionBuilder =
       Value<bool> nightPrayerReminderEnabled,
       Value<int> nightPrayerReminderHour,
       Value<int> nightPrayerReminderMinute,
+      Value<bool> novenaReminderEnabled,
+      Value<int> novenaReminderHour,
+      Value<int> novenaReminderMinute,
       Value<List<BibleRibbonBookmark>?> bibleRibbons,
       Value<double> fontSize,
     });
@@ -7362,6 +8217,9 @@ typedef $$UserSettingsTableTableUpdateCompanionBuilder =
       Value<bool> nightPrayerReminderEnabled,
       Value<int> nightPrayerReminderHour,
       Value<int> nightPrayerReminderMinute,
+      Value<bool> novenaReminderEnabled,
+      Value<int> novenaReminderHour,
+      Value<int> novenaReminderMinute,
       Value<List<BibleRibbonBookmark>?> bibleRibbons,
       Value<double> fontSize,
     });
@@ -7523,6 +8381,21 @@ class $$UserSettingsTableTableFilterComposer
 
   ColumnFilters<int> get nightPrayerReminderMinute => $composableBuilder(
     column: $table.nightPrayerReminderMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get novenaReminderEnabled => $composableBuilder(
+    column: $table.novenaReminderEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get novenaReminderHour => $composableBuilder(
+    column: $table.novenaReminderHour,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get novenaReminderMinute => $composableBuilder(
+    column: $table.novenaReminderMinute,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7696,6 +8569,21 @@ class $$UserSettingsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get novenaReminderEnabled => $composableBuilder(
+    column: $table.novenaReminderEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get novenaReminderHour => $composableBuilder(
+    column: $table.novenaReminderHour,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get novenaReminderMinute => $composableBuilder(
+    column: $table.novenaReminderMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get bibleRibbons => $composableBuilder(
     column: $table.bibleRibbons,
     builder: (column) => ColumnOrderings(column),
@@ -7861,6 +8749,21 @@ class $$UserSettingsTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get novenaReminderEnabled => $composableBuilder(
+    column: $table.novenaReminderEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get novenaReminderHour => $composableBuilder(
+    column: $table.novenaReminderHour,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get novenaReminderMinute => $composableBuilder(
+    column: $table.novenaReminderMinute,
+    builder: (column) => column,
+  );
+
   GeneratedColumnWithTypeConverter<List<BibleRibbonBookmark>?, String>
   get bibleRibbons => $composableBuilder(
     column: $table.bibleRibbons,
@@ -7942,6 +8845,9 @@ class $$UserSettingsTableTableTableManager
                 Value<bool> nightPrayerReminderEnabled = const Value.absent(),
                 Value<int> nightPrayerReminderHour = const Value.absent(),
                 Value<int> nightPrayerReminderMinute = const Value.absent(),
+                Value<bool> novenaReminderEnabled = const Value.absent(),
+                Value<int> novenaReminderHour = const Value.absent(),
+                Value<int> novenaReminderMinute = const Value.absent(),
                 Value<List<BibleRibbonBookmark>?> bibleRibbons =
                     const Value.absent(),
                 Value<double> fontSize = const Value.absent(),
@@ -7975,6 +8881,9 @@ class $$UserSettingsTableTableTableManager
                 nightPrayerReminderEnabled: nightPrayerReminderEnabled,
                 nightPrayerReminderHour: nightPrayerReminderHour,
                 nightPrayerReminderMinute: nightPrayerReminderMinute,
+                novenaReminderEnabled: novenaReminderEnabled,
+                novenaReminderHour: novenaReminderHour,
+                novenaReminderMinute: novenaReminderMinute,
                 bibleRibbons: bibleRibbons,
                 fontSize: fontSize,
               ),
@@ -8011,6 +8920,9 @@ class $$UserSettingsTableTableTableManager
                 Value<bool> nightPrayerReminderEnabled = const Value.absent(),
                 Value<int> nightPrayerReminderHour = const Value.absent(),
                 Value<int> nightPrayerReminderMinute = const Value.absent(),
+                Value<bool> novenaReminderEnabled = const Value.absent(),
+                Value<int> novenaReminderHour = const Value.absent(),
+                Value<int> novenaReminderMinute = const Value.absent(),
                 Value<List<BibleRibbonBookmark>?> bibleRibbons =
                     const Value.absent(),
                 Value<double> fontSize = const Value.absent(),
@@ -8044,6 +8956,9 @@ class $$UserSettingsTableTableTableManager
                 nightPrayerReminderEnabled: nightPrayerReminderEnabled,
                 nightPrayerReminderHour: nightPrayerReminderHour,
                 nightPrayerReminderMinute: nightPrayerReminderMinute,
+                novenaReminderEnabled: novenaReminderEnabled,
+                novenaReminderHour: novenaReminderHour,
+                novenaReminderMinute: novenaReminderMinute,
                 bibleRibbons: bibleRibbons,
                 fontSize: fontSize,
               ),
@@ -8101,6 +9016,8 @@ class $BibleDatabaseManager {
       $LibraryRibbonsTableManager(_db, _db.libraryRibbons);
   $LibraryDeskBooksTableManager get libraryDeskBooks =>
       $LibraryDeskBooksTableManager(_db, _db.libraryDeskBooks);
+  $NovenaTrackersTableManager get novenaTrackers =>
+      $NovenaTrackersTableManager(_db, _db.novenaTrackers);
   $$PrayersTableTableManager get prayers =>
       $$PrayersTableTableManager(_db, _db.prayers);
   $$UserSettingsTableTableTableManager get userSettingsTable =>
