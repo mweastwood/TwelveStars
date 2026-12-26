@@ -41,7 +41,7 @@ jobs:
         run: dart run bin/assemble_db.dart
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
 
@@ -96,7 +96,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Gradle Cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - uses: subosito/flutter-action@v2
         with:
