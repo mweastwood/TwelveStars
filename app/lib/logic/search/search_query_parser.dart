@@ -12,6 +12,8 @@ class ParsedSearchQuery {
   final List<String> positiveTokens;
   final List<BibleCitation> bibleCitations;
   final bool isPureBibleRefQuery;
+  final SummaReference? summaReference;
+  final bool isPureSummaRefQuery;
   final SearchCorpus? scopedCorpus;
   final SearchEra? scopedEra;
   final String? scopedAuthor;
@@ -23,6 +25,8 @@ class ParsedSearchQuery {
     required this.positiveTokens,
     required this.bibleCitations,
     required this.isPureBibleRefQuery,
+    this.summaReference,
+    this.isPureSummaRefQuery = false,
     this.scopedCorpus,
     this.scopedEra,
     this.scopedAuthor,
@@ -30,8 +34,9 @@ class ParsedSearchQuery {
 }
 
 /// Parses natural queries, Google operators (`"phrase"`, `-exclude`, `OR`,
-/// `NEAR`, `in:`, `author:`, `era:`), multi-passage Bible citations, KWIC
-/// snippets, and Damerau-Levenshtein edit distances for offline spellcheck.
+/// `NEAR`, `in:`, `author:`, `era:`), multi-passage Bible citations, *Summa
+/// Theologiae* references (`ST I, q. 2, a. 3`), KWIC snippets, and
+/// Damerau-Levenshtein edit distances for offline spellcheck.
 class SearchQueryParser {
   static final RegExp _cjkCharRegex = RegExp(
     r'([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af])',
@@ -43,6 +48,121 @@ class SearchQueryParser {
     r'[^\p{L}\p{N}_]+',
     unicode: true,
   );
+
+  /// Matches standard scholastic *Summa Theologiae* citations such as:
+  /// - `ST I, q. 2, a. 3` / `ST I q2 a3` / `ST I 2.3`
+  /// - `ST I-II, q. 94, a. 2` / `ST Ia-IIae q. 94 a. 2`
+  /// - `ST II-II, q. 23, a. 1` / `Summa II-II 23:1`
+  /// - `ST III, q. 75, a. 1`
+  /// - `ST Suppl., q. 71, a. 2` / `ST Supp q71 a2`
+  /// - Question-only: `ST I, q. 2` / `Summa Theologiae I-II, q. 94`
+  static final RegExp _summaRefRegex = RegExp(
+    r'^\s*(?:S\.?\s*T\.?|Summa(?:\s+Theologi(?:ae|ca))?)\s+'
+    r'(I{1,2}a?\s*[-–—]\s*II(?:ae)?|1\s*[-–—]\s*2|2\s*[-–—]\s*2|'
+    r'Prima\s+Secundae|Secunda\s+Secundae|Prima\s+Pars|Tertia\s+Pars|'
+    r'Suppl(?:ement(?:um)?)?\.?|Supp\.?|XP|FP|FS|SS|TP|IIIa?|Ia?|1|3)'
+    r'[\s,.:]*'
+    r'(?:(?:q(?:uestion)?\.?\s*)(\d{1,3})|(\d{1,3}))'
+    r'(?:[\s,.:]+(?:(?:art(?:icle)?|a)\.?\s*)?(\d{1,2}))?'
+    r'\s*$',
+    caseSensitive: false,
+  );
+
+  /// Parses a *Summa Theologiae* reference string into a validated [SummaReference].
+  static SummaReference? parseSummaReference(String rawInput) {
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return null;
+    final m = _summaRefRegex.firstMatch(trimmed);
+    if (m == null) return null;
+
+    final rawPart = m.group(1)!.trim();
+    final qStr = m.group(2) ?? m.group(3);
+    final aStr = m.group(4);
+    if (qStr == null) return null;
+
+    final qNum = int.tryParse(qStr);
+    if (qNum == null || qNum < 1) return null;
+
+    final int? aNum;
+    if (aStr != null) {
+      aNum = int.tryParse(aStr);
+      if (aNum == null || aNum < 1 || aNum > 30) return null;
+    } else {
+      aNum = null;
+    }
+
+    final normPart = rawPart
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\s.–—]+'), '-')
+        .replaceAll(RegExp(r'-+$'), '');
+
+    late final String partCode;
+    late final String partName;
+    late final String volumeKey;
+    late final String assetPath;
+    late final int maxQ;
+
+    if (normPart == 'i-ii' ||
+        normPart == 'ia-iiae' ||
+        normPart == '1-2' ||
+        normPart == 'fs' ||
+        normPart == 'prima-secundae') {
+      partCode = 'I–II';
+      partName = 'Prima Secundae';
+      volumeKey = 'prima_secundae';
+      assetPath = 'assets/catechism/json/summa_theologiae_i_ii.json.gz';
+      maxQ = 114;
+    } else if (normPart == 'ii-ii' ||
+        normPart == 'iia-iiae' ||
+        normPart == '2-2' ||
+        normPart == 'ss' ||
+        normPart == 'secunda-secundae') {
+      partCode = 'II–II';
+      partName = 'Secunda Secundae';
+      volumeKey = 'secunda_secundae';
+      assetPath = 'assets/catechism/json/summa_theologiae_ii_ii.json.gz';
+      maxQ = 189;
+    } else if (normPart == 'i' ||
+        normPart == 'ia' ||
+        normPart == '1' ||
+        normPart == 'fp' ||
+        normPart == 'prima-pars') {
+      partCode = 'I';
+      partName = 'Prima Pars';
+      volumeKey = 'prima_pars';
+      assetPath = 'assets/catechism/json/summa_theologiae_i.json.gz';
+      maxQ = 119;
+    } else if (normPart == 'iii' ||
+        normPart == 'iiia' ||
+        normPart == '3' ||
+        normPart == 'tp' ||
+        normPart == 'tertia-pars') {
+      partCode = 'III';
+      partName = 'Tertia Pars';
+      volumeKey = 'tertia_pars';
+      assetPath = 'assets/catechism/json/summa_theologiae_iii.json.gz';
+      maxQ = 90;
+    } else if (normPart.startsWith('supp') || normPart == 'xp') {
+      partCode = 'Suppl.';
+      partName = 'Supplementum';
+      volumeKey = 'supplementum';
+      assetPath = 'assets/catechism/json/summa_theologiae_suppl.json.gz';
+      maxQ = 99;
+    } else {
+      return null;
+    }
+
+    if (qNum > maxQ) return null;
+
+    return SummaReference(
+      partCode: partCode,
+      partName: partName,
+      volumeKey: volumeKey,
+      assetPath: assetPath,
+      questionNumber: qNum,
+      articleNumber: aNum,
+    );
+  }
 
   /// Inserts spaces around CJK ideographs/kana/hangul to match offline FTS5 indexing.
   static String spaceCjk(String text) {
@@ -137,7 +257,10 @@ class SearchQueryParser {
       );
     }
 
-    final refParse = parseBibleReferences(trimmed, verseSystem: verseSystem);
+    final summaRef = parseSummaReference(trimmed);
+    final refParse = summaRef != null
+        ? (citations: const <BibleCitation>[], isPure: false)
+        : parseBibleReferences(trimmed, verseSystem: verseSystem);
 
     SearchCorpus? scopedCorpus;
     SearchEra? scopedEra;
@@ -245,6 +368,8 @@ class SearchQueryParser {
       positiveTokens: positiveTokens,
       bibleCitations: refParse.citations,
       isPureBibleRefQuery: refParse.isPure,
+      summaReference: summaRef,
+      isPureSummaRefQuery: summaRef != null,
       scopedCorpus: scopedCorpus,
       scopedEra: scopedEra,
       scopedAuthor: scopedAuthor,

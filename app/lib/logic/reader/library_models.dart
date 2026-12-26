@@ -219,6 +219,9 @@ class LibraryBookItem {
   static String assetStem(String path) {
     final slash = path.lastIndexOf('/');
     final fileName = slash >= 0 ? path.substring(slash + 1) : path;
+    if (fileName.endsWith('.json.gz')) {
+      return fileName.substring(0, fileName.length - 8);
+    }
     return fileName.endsWith('.json')
         ? fileName.substring(0, fileName.length - 5)
         : fileName;
@@ -228,7 +231,8 @@ class LibraryBookItem {
     if (candidatePath.isEmpty || query.isEmpty) return false;
     if (candidatePath == query ||
         candidatePath.endsWith('/$query') ||
-        candidatePath.endsWith('/$query.json')) {
+        candidatePath.endsWith('/$query.json') ||
+        candidatePath.endsWith('/$query.json.gz')) {
       return true;
     }
     return assetStem(candidatePath) == assetStem(query);

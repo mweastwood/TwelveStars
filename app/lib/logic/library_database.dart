@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -42,8 +43,21 @@ ParsedBookData _parseBookDataInBackground(String rawJson) {
   return ParsedBookData.fromJson(map);
 }
 
+ParsedBookData _parseGzippedBookDataInBackground(Uint8List gzippedBytes) {
+  final decoded = const GZipDecoder().decodeBytes(gzippedBytes);
+  final rawJson = utf8.decode(decoded);
+  return _parseBookDataInBackground(rawJson);
+}
+
 List<_SearchableBookItem> _parseSearchableItemsInBackground(String rawJson) {
   final book = _parseBookDataInBackground(rawJson);
+  return LibraryHelper._extractSearchableItems(book);
+}
+
+List<_SearchableBookItem> _parseGzippedSearchableItemsInBackground(
+  Uint8List gzippedBytes,
+) {
+  final book = _parseGzippedBookDataInBackground(gzippedBytes);
   return LibraryHelper._extractSearchableItems(book);
 }
 
@@ -136,6 +150,8 @@ class LibraryHelper {
       LibraryCatalog.leoGreatVolumes;
   static List<BaltimoreVolume> get cyprianVolumes =>
       LibraryCatalog.cyprianVolumes;
+  static List<BaltimoreVolume> get summaTheologiaeVolumes =>
+      LibraryCatalog.summaTheologiaeVolumes;
   static List<BaltimoreVolume> get aquinasCompendiumVolumes =>
       LibraryCatalog.aquinasCompendiumVolumes;
   static List<BaltimoreVolume> get aquinasCatecheticalVolumes =>
@@ -173,10 +189,22 @@ class LibraryHelper {
   }
 
   static Future<ParsedBookData> _loadBookDataInternal(String assetPath) async {
-    final rawString = await rootBundle.loadString(assetPath);
-    final parsed = Zone.current == Zone.root
-        ? await compute(_parseBookDataInBackground, rawString)
-        : _parseBookDataInBackground(rawString);
+    final ParsedBookData parsed;
+    if (assetPath.endsWith('.gz')) {
+      final data = await rootBundle.load(assetPath);
+      final bytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      parsed = Zone.current == Zone.root
+          ? await compute(_parseGzippedBookDataInBackground, bytes)
+          : _parseGzippedBookDataInBackground(bytes);
+    } else {
+      final rawString = await rootBundle.loadString(assetPath);
+      parsed = Zone.current == Zone.root
+          ? await compute(_parseBookDataInBackground, rawString)
+          : _parseBookDataInBackground(rawString);
+    }
     if (_cache.length >= maxCacheSize) {
       _cache.remove(_cache.keys.first);
     }
@@ -265,8 +293,18 @@ class LibraryHelper {
   static Future<List<_SearchableBookItem>> _loadSearchableItemsInternal(
     String assetPath,
   ) async {
-    final rawString = await rootBundle.loadString(assetPath);
-    final items = await compute(_parseSearchableItemsInBackground, rawString);
+    final List<_SearchableBookItem> items;
+    if (assetPath.endsWith('.gz')) {
+      final data = await rootBundle.load(assetPath);
+      final bytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      items = await compute(_parseGzippedSearchableItemsInBackground, bytes);
+    } else {
+      final rawString = await rootBundle.loadString(assetPath);
+      items = await compute(_parseSearchableItemsInBackground, rawString);
+    }
     _putSearchIndex(assetPath, items);
     return items;
   }

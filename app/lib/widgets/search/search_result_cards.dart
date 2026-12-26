@@ -17,6 +17,128 @@ IconData iconForSearchCorpus(SearchCorpus corpus, {bool isFavorite = false}) {
   }
 }
 
+/// Instant OneBox card for a resolved *Summa Theologiae* reference
+/// (`ST I, q. 2, a. 3` or `ST I, q. 2`).
+class SummaOneBoxCard extends StatelessWidget {
+  final SummaOneBoxResult result;
+  final VoidCallback onOpenInSumma;
+
+  const SummaOneBoxCard({
+    super.key,
+    required this.result,
+    required this.onOpenInSumma,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final ref = result.reference;
+
+    return Card(
+      key: Key(
+        'summa_onebox_${ref.volumeKey}_${ref.questionNumber}_${ref.articleNumber ?? 0}',
+      ),
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: scheme.primaryContainer.withValues(alpha: 0.25),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onOpenInSumma,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.account_balance_rounded,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      ref.displayLabel,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      ref.partName,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                result.articleTitle ?? result.questionTitle,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+              if (result.articleTitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  '${result.questionTitle} · St. Thomas Aquinas',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (result.previewText.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  result.previewText,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurface,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: Key(
+                    'onebox_open_summa_${ref.volumeKey}_${ref.questionNumber}_${ref.articleNumber ?? 0}',
+                  ),
+                  onPressed: onOpenInSumma,
+                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: const Text('Open in Summa'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Instant OneBox card for a resolved Bible reference (including semicolon-separated
 /// multi-passage queries) plus a collapsible/preview **"Cited in Library"** section.
 class BibleOneBoxCard extends StatelessWidget {

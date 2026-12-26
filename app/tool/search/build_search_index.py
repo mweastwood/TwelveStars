@@ -539,6 +539,10 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             ON docs(book_id, chapter, verse, translation)
             WHERE corpus = 'bible';
 
+        CREATE INDEX idx_docs_summa_ref
+            ON docs(book_id, volume_key, section_id, question_number, verse)
+            WHERE corpus = 'library' AND book_id = 'summa_theologiae';
+
         CREATE VIRTUAL TABLE docs_fts USING fts5(
             title,
             body,
@@ -634,7 +638,8 @@ def build_search_index(
         if vm.volume_key:
             book_id_to_saint[vm.volume_key] = vm.author_saint_id
         # Also map JSON filename stem (e.g., baltimore_1) -> author_saint_id
-        stem = os.path.splitext(os.path.basename(vm.asset_path))[0]
+        base_name = os.path.basename(vm.asset_path)
+        stem = base_name[:-8] if base_name.endswith(".json.gz") else os.path.splitext(base_name)[0]
         book_id_to_saint.setdefault(stem, vm.author_saint_id)
 
     lectionary_tags = _load_lectionary_tags(
@@ -817,12 +822,26 @@ def build_search_index(
         # ------------------------------------------------------------------
         library_doc_id_by_coords: Dict[Tuple[str, str, int], int] = {}
         catechism_json_dir = os.path.join(app_dir, "assets", "catechism", "json")
-        for json_path in sorted(glob.glob(os.path.join(catechism_json_dir, "*.json"))):
+        library_json_paths = sorted(
+            glob.glob(os.path.join(catechism_json_dir, "*.json"))
+            + glob.glob(os.path.join(catechism_json_dir, "*.json.gz"))
+        )
+        for json_path in library_json_paths:
             rel_asset = os.path.relpath(json_path, app_dir).replace("\\", "/")
-            with open(json_path, "r", encoding="utf-8") as f:
-                book_data = json.load(f)
+            if json_path.endswith(".gz"):
+                with gzip.open(json_path, "rt", encoding="utf-8") as f:
+                    book_data = json.load(f)
+            else:
+                with open(json_path, "r", encoding="utf-8") as f:
+                    book_data = json.load(f)
 
-            raw_book_id = book_data.get("bookId") or os.path.splitext(os.path.basename(json_path))[0]
+            base_name = os.path.basename(json_path)
+            fallback_stem = (
+                base_name[:-8]
+                if base_name.endswith(".json.gz")
+                else os.path.splitext(base_name)[0]
+            )
+            raw_book_id = book_data.get("bookId") or fallback_stem
             meta = asset_to_meta.get(rel_asset)
 
             canonical_book_id = meta.book_id if meta else raw_book_id

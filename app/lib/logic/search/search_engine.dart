@@ -53,6 +53,25 @@ class SearchEngine {
     final effectiveEra = eraFilter ?? parsed.scopedEra;
     final isBookScoped = bookIdFilter != null && bookIdFilter.isNotEmpty;
 
+    // 0. Instant Summa Theologiae OneBox jump (e.g. "ST I, q. 2, a. 3")
+    final summaOneBox = <SummaOneBoxResult>[];
+    if ((!isBookScoped || bookIdFilter == 'summa_theologiae') &&
+        parsed.summaReference != null) {
+      final resolvedSumma = await SearchDatabase.getSummaOneBox(
+        parsed.summaReference!,
+      );
+      if (resolvedSumma != null) {
+        summaOneBox.add(resolvedSumma);
+      }
+    }
+    if (parsed.isPureSummaRefQuery && summaOneBox.isNotEmpty) {
+      return SearchResponse(
+        query: parsed.rawQuery,
+        summaOneBox: summaOneBox,
+        isPureSummaRefQuery: true,
+      );
+    }
+
     // 1. Multi-passage Bible OneBox + "Cited in Library" cross-references
     final bibleOneBox = <BibleOneBoxResult>[];
     if (!isBookScoped && parsed.bibleCitations.isNotEmpty) {
@@ -276,6 +295,7 @@ class SearchEngine {
     if (filtered.length < 5 &&
         entityJumps.isEmpty &&
         bibleOneBox.isEmpty &&
+        summaOneBox.isEmpty &&
         parsed.positiveTokens.isNotEmpty) {
       didYouMean = await _suggestSpellingCorrection(parsed);
     }
@@ -283,6 +303,7 @@ class SearchEngine {
     return SearchResponse(
       query: parsed.rawQuery,
       bibleOneBox: bibleOneBox,
+      summaOneBox: summaOneBox,
       entityJumps: entityJumps,
       results: filtered,
       didYouMean: didYouMean,
@@ -290,6 +311,7 @@ class SearchEngine {
       countsByCorpus: countsByCorpus,
       countsByEra: countsByEra,
       isPureBibleRefQuery: false,
+      isPureSummaRefQuery: false,
     );
   }
 

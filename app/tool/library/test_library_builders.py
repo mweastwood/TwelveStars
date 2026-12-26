@@ -311,6 +311,68 @@ class TestLibraryBuilders(unittest.TestCase):
         tim211 = find_hits(self.alias_to_num["2 tim"], 2, 11)
         self.assertTrue(any(s == "enc_mystici_corporis" for s, _, _ in tim211))
 
+    def test_all_5_summa_theologiae_gzipped_volumes_valid(self) -> None:
+        import build_summa_theologiae as summa_bld
+
+        json_dir = os.path.join(APP_DIR, "assets", "catechism", "json")
+        expected_files = [spec["filename"] for spec in summa_bld.PART_SPECS]
+        total_sections = 0
+        total_articles = 0
+
+        for fname in expected_files:
+            fpath = os.path.join(json_dir, fname)
+            self.assertTrue(os.path.isfile(fpath), f"Missing Summa asset: {fname}")
+            with gzip.open(fpath, "rt", encoding="utf-8") as gz:
+                data = json.load(gz)
+
+            self.assertEqual(data.get("author"), "St. Thomas Aquinas")
+            self.assertEqual(data.get("verseSystem"), "vulgate")
+            self.assertEqual(
+                len(data.get("toc", [])),
+                len(data.get("sections", [])),
+                f"TOC/section count mismatch in {fname}",
+            )
+            total_sections += len(data["sections"])
+            for sec in data["sections"]:
+                self.assertTrue(sec.get("content"), f"Empty section {sec.get('id')} in {fname}")
+                # Ensure no raw ALL-CAPS shouting question titles
+                letters = [c for c in sec["title"] if c.isalpha()]
+                if letters:
+                    self.assertLess(
+                        sum(1 for c in letters if c.isupper()) / len(letters),
+                        0.72,
+                        f"ALL-CAPS title in {fname}: {sec['title']}",
+                    )
+                for item in sec["content"]:
+                    txt = item.get("text", "")
+                    self.assertNotIn("Q[", txt, f"Raw CCEL Q[] token leaked in {fname}")
+                    self.assertNotIn("A[", txt, f"Raw CCEL A[] token leaked in {fname}")
+                    self.assertNotIn("---", txt, f"Raw triple-dash leaked in {fname}")
+                    if item.get("type") == "heading":
+                        total_articles += 1
+
+        self.assertEqual(total_sections, 615)
+        self.assertEqual(total_articles, 3120)
+
+        # Spot-check Prima Pars Q. 2, Art. 3 (The Five Ways)
+        with gzip.open(os.path.join(json_dir, "summa_theologiae_i.json.gz"), "rt", encoding="utf-8") as gz:
+            prima = json.load(gz)
+        q2 = next(s for s in prima["sections"] if s["id"] == "q_2")
+        art3 = next(
+            it for it in q2["content"]
+            if it.get("type") == "heading" and it.get("questionNumber") == 3
+        )
+        self.assertIn("Whether God exists", art3["text"])
+        full_q2 = " ".join(it.get("text", "") for it in q2["content"])
+        self.assertIn("five ways", full_q2.lower())
+        self.assertIn("Ex. 3:14", full_q2)
+
+        # Verify smart_title_case and clean_ccel_text helpers
+        self.assertEqual(
+            summa_bld.clean_ccel_text("See FP, Q[1], A[9] and QQ[2-26] --- cf. FS, Q[94], A[2]."),
+            "See I, Q. 1, Art. 9 and QQ. 2–26—cf. I–II, Q. 94, Art. 2.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

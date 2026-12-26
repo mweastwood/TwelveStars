@@ -39,11 +39,11 @@ void main() {
   });
 
   group('LibraryShelf & LibraryBookStyles', () {
-    test('maps all 47 catalog books cleanly onto 5 consolidated shelves', () {
+    test('maps all 48 catalog books cleanly onto 5 consolidated shelves', () {
       final catalog = LibraryHelper.getCatalog();
       final grouped = LibraryShelf.groupCatalog(catalog);
 
-      expect(catalog.length, equals(47));
+      expect(catalog.length, equals(48));
       expect(grouped.keys, containsAll(LibraryShelf.values));
       final totalMapped = grouped.values.fold<int>(
         0,
@@ -90,6 +90,7 @@ void main() {
       expect(
         grouped[LibraryShelf.doctorsOfTheChurch]!.map((b) => b.id),
         containsAll([
+          'summa_theologiae',
           'aquinas_compendium_of_theology',
           'anselm_proslogion',
           'bonaventure_minds_road_to_god',

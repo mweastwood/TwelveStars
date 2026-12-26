@@ -931,6 +931,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   desc: 'Look up multiple Bible verses & citing Fathers',
                 ),
                 const _TipRow(
+                  syntax: 'ST I, q. 2, a. 3',
+                  desc: 'Jump straight to a Summa Theologiae article',
+                ),
+                const _TipRow(
                   syntax: '"body and blood"',
                   desc: 'Match an exact phrase',
                 ),
@@ -1059,6 +1063,32 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
         ],
+        if (response.summaOneBox.isNotEmpty)
+          ...response.summaOneBox.map((box) {
+            return SummaOneBoxCard(
+              result: box,
+              onOpenInSumma: () => _openLibraryTarget(
+                SearchResultItem(
+                  docId: 0,
+                  corpus: SearchCorpus.library,
+                  groupKey:
+                      'summa:${box.reference.volumeKey}:${box.reference.sectionId}:${box.itemIndex}',
+                  lang: 'en',
+                  translation: 'en',
+                  era: SearchEra.medieval,
+                  eraYear: 1270,
+                  bookId: 'summa_theologiae',
+                  volumeKey: box.reference.volumeKey,
+                  assetPath: box.reference.assetPath,
+                  sectionId: box.reference.sectionId,
+                  verse: box.itemIndex,
+                  title: box.articleTitle ?? box.questionTitle,
+                  subtitle: 'St. Thomas Aquinas',
+                  body: box.previewText,
+                ),
+              ),
+            );
+          }),
         if (response.bibleOneBox.isNotEmpty)
           ...response.bibleOneBox.map((box) {
             final book =
@@ -1088,6 +1118,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         if (resultCards.isEmpty &&
             response.bibleOneBox.isEmpty &&
+            response.summaOneBox.isEmpty &&
             response.entityJumps.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),

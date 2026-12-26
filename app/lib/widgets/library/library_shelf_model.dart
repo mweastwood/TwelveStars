@@ -344,6 +344,11 @@ class LibraryBookStyles {
       color: _burgundy,
       height: 122,
     ),
+    'summa_theologiae': (
+      shortTitle: 'Summa\nTheologiae',
+      color: _espresso,
+      height: 132,
+    ),
     'aquinas_compendium_of_theology': (
       shortTitle: 'Compendium\nof Theology',
       color: _monasticGreen,

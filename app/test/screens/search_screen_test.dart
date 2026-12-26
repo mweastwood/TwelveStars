@@ -454,6 +454,95 @@ void main() {
         expect(find.byKey(const Key('search_book_scope_chip')), findsNothing);
       },
     );
+
+    testWidgets(
+      'renders SummaOneBoxCard and opens exact Question/Article on tap',
+      (tester) async {
+        String? openedSectionId;
+        String? openedVolumeKey;
+        int? openedItemIndex;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SearchScreen(
+              initialQuery: 'ST I, q. 2, a. 3',
+              bookIdFilter: 'summa_theologiae',
+              bookTitleFilter: 'Summa Theologiae',
+              autofocus: false,
+              onSelectLibraryResult:
+                  (
+                    book, {
+                    String? volumeKey,
+                    String? assetPath,
+                    String? sectionId,
+                    int? sectionIndex,
+                    int? itemIndex,
+                    int? questionNumber,
+                  }) {
+                    openedVolumeKey = volumeKey;
+                    openedSectionId = sectionId;
+                    openedItemIndex = itemIndex;
+                  },
+              searchRunnerOverride:
+                  ({
+                    required String query,
+                    SearchCorpus? corpusFilter,
+                    SearchEra? eraFilter,
+                    String? bookIdFilter,
+                    SearchSortMode sortMode = SearchSortMode.relevance,
+                    String activeBibleTranslation = 'cpdv',
+                    String activePrayerLanguage = 'english',
+                    String verseSystem = 'vulgate',
+                    bool includePersonalNotes = true,
+                  }) async => const SearchResponse(
+                    query: 'ST I, q. 2, a. 3',
+                    isPureSummaRefQuery: true,
+                    summaOneBox: [
+                      SummaOneBoxResult(
+                        reference: SummaReference(
+                          partCode: 'I',
+                          partName: 'Prima Pars',
+                          volumeKey: 'prima_pars',
+                          assetPath:
+                              'assets/catechism/json/summa_theologiae_i.json.gz',
+                          questionNumber: 2,
+                          articleNumber: 3,
+                        ),
+                        questionTitle: 'Question 2 — The Existence of God',
+                        articleTitle: 'Article 3 — Whether God exists?',
+                        previewText:
+                            'I answer that, The existence of God can be proved in five ways.',
+                        itemIndex: 25,
+                      ),
+                    ],
+                  ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cardFinder = find.byKey(const Key('summa_onebox_prima_pars_2_3'));
+        expect(cardFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: cardFinder,
+            matching: find.text('ST I, q. 2, a. 3'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Article 3 — Whether God exists?'), findsOneWidget);
+        expect(find.text('Open in Summa'), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const Key('onebox_open_summa_prima_pars_2_3')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(openedVolumeKey, equals('prima_pars'));
+        expect(openedSectionId, equals('q_2'));
+        expect(openedItemIndex, equals(25));
+      },
+    );
   });
 
   group('SearchScreen Golden Tests', () {
@@ -547,6 +636,58 @@ void main() {
         'search_screen_bible_onebox_light_golden',
       );
     });
+
+    testGoldens(
+      'renders Summa OneBox jump card for ST I, q. 2, a. 3 (Light Theme)',
+      (tester) async {
+        await tester.pumpWidgetBuilder(
+          SearchScreen(
+            initialQuery: 'ST I, q. 2, a. 3',
+            autofocus: false,
+            searchRunnerOverride:
+                ({
+                  required String query,
+                  SearchCorpus? corpusFilter,
+                  SearchEra? eraFilter,
+                  String? bookIdFilter,
+                  SearchSortMode sortMode = SearchSortMode.relevance,
+                  String activeBibleTranslation = 'cpdv',
+                  String activePrayerLanguage = 'english',
+                  String verseSystem = 'vulgate',
+                  bool includePersonalNotes = true,
+                }) async => const SearchResponse(
+                  query: 'ST I, q. 2, a. 3',
+                  isPureSummaRefQuery: true,
+                  summaOneBox: [
+                    SummaOneBoxResult(
+                      reference: SummaReference(
+                        partCode: 'I',
+                        partName: 'Prima Pars',
+                        volumeKey: 'prima_pars',
+                        assetPath:
+                            'assets/catechism/json/summa_theologiae_i.json.gz',
+                        questionNumber: 2,
+                        articleNumber: 3,
+                      ),
+                      questionTitle: 'Question 2 — The Existence of God',
+                      articleTitle: 'Article 3 — Whether God exists?',
+                      previewText:
+                          'I answer that, The existence of God can be proved in five ways. The first and more manifest way is the argument from motion. It is certain, and evident to our senses, that in the world some things are in motion.',
+                      itemIndex: 25,
+                    ),
+                  ],
+                ),
+          ),
+          wrapper: materialAppWrapper(theme: lightTheme),
+          surfaceSize: const Size(480, 800),
+        );
+        await tester.pumpAndSettle();
+        await screenMatchesGolden(
+          tester,
+          'search_screen_summa_onebox_light_golden',
+        );
+      },
+    );
 
     testGoldens('renders unified results (Dark Theme)', (tester) async {
       await tester.pumpWidgetBuilder(
