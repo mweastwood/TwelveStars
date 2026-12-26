@@ -152,6 +152,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('DOCUMENTS'), findsOneWidget);
+        expect(find.text('16 Documents'), findsOneWidget);
         expect(find.text('Open Web Edition'), findsOneWidget);
         final lumenChip = find.widgetWithText(ActionChip, 'Lumen Gentium');
         expect(lumenChip, findsOneWidget);
@@ -162,6 +163,69 @@ void main() {
 
         expect(openedBookId, equals('vatican_ii_documents'));
         expect(openedVolKey, equals('lumen_gentium'));
+      },
+    );
+
+    testWidgets(
+      'Book Detail Sheet for multi-document web series with null book.webUrl opens document picker on primary CTA',
+      (tester) async {
+        final modernEnc = LibraryHelper.getCatalog().firstWhere(
+          (b) => b.id == 'modern_papal_encyclicals',
+        );
+        expect(modernEnc.isWeb, isTrue);
+        expect(modernEnc.webUrl, isNull);
+        final fallbackWeb = modernEnc.resolveWebTarget();
+        expect(fallbackWeb, isNotNull);
+        expect(fallbackWeb!.url, startsWith('https://www.vatican.va/'));
+
+        String? openedVolKey;
+        String? openedAsset;
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () => LibraryBookDetailSheet.show(
+                    ctx,
+                    bookItem: modernEnc,
+                    isOnDesk: false,
+                    onOpenReader:
+                        (
+                          book, {
+                          volumeKey,
+                          assetPath,
+                          sectionId,
+                          sectionIndex,
+                        }) {
+                          openedVolKey = volumeKey;
+                          openedAsset = assetPath;
+                        },
+                  ),
+                  child: const Text('Open Modern Encyclicals'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Modern Encyclicals'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('15 Documents'), findsOneWidget);
+        expect(find.text('DOCUMENTS'), findsOneWidget);
+
+        // Tapping Open Web Edition opens the document picker rather than a broken reader
+        await tester.tap(find.byKey(const Key('book_sheet_read_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Select from 15 official documents'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byType(ListTile).first);
+        await tester.pumpAndSettle();
+        expect(openedVolKey, equals(modernEnc.volumes!.first.volumeKey));
+        expect(openedAsset, isNull);
       },
     );
   });

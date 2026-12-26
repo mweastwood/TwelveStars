@@ -268,16 +268,24 @@ class LibraryCatalog {
       matchedAssetPath ??= matchedBook.defaultAssetPath;
     }
 
-    final resolvedWebUrl = (matchedVolume != null && matchedVolume.isWeb)
-        ? matchedVolume.webUrl
-        : matchedBook.webUrl;
+    final webTarget = matchedBook.resolveWebTarget(
+      volumeKey: matchedVolumeKey,
+      assetPath: matchedAssetPath,
+    );
+    if (matchedVolume == null && webTarget?.volumeKey != null) {
+      matchedVolumeKey = webTarget!.volumeKey;
+      matchedVolume = matchedBook.resolveVolume(
+        volumeKey: matchedVolumeKey,
+        fallbackToFirst: false,
+      );
+    }
 
     return ResolvedLibraryTarget(
       book: matchedBook,
       volume: matchedVolume,
       volumeKey: matchedVolumeKey,
       assetPath: matchedAssetPath,
-      webUrl: resolvedWebUrl,
+      webUrl: webTarget?.url,
     );
   }
 

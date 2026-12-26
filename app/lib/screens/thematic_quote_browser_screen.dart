@@ -394,30 +394,23 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     int? itemIndex,
     int? questionNumber,
   }) {
-    final selectedVol = matchedBook.isSeries
-        ? matchedBook.resolveVolume(
-            volumeKey: volumeKey,
-            assetPath: assetPath,
-            fallbackToFirst: false,
-          )
-        : null;
-    final bookUrl = (selectedVol != null && selectedVol.isWeb)
-        ? selectedVol.webUrl
-        : matchedBook.webUrl;
-    if ((selectedVol?.isWeb ?? matchedBook.isWeb) &&
-        bookUrl != null &&
-        bookUrl.isNotEmpty) {
-      final bookTitle = selectedVol?.name ?? matchedBook.title;
+    final webTarget = matchedBook.resolveWebTarget(
+      volumeKey: volumeKey,
+      assetPath: assetPath,
+    );
+    if (webTarget != null) {
       if (!context.mounted) return;
       final router = GoRouter.maybeOf(context);
       if (router != null) {
-        router.push(AppRoutes.libraryWebPath(bookUrl, title: bookTitle));
+        router.push(
+          AppRoutes.libraryWebPath(webTarget.url, title: webTarget.title),
+        );
       } else {
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) =>
-                WebsiteViewerScreen(title: bookTitle, url: bookUrl),
+                WebsiteViewerScreen(title: webTarget.title, url: webTarget.url),
           ),
         );
       }

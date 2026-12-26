@@ -137,11 +137,18 @@ Future<void> showReverseCitationsModal({
                               final qText = item.questionNumber != null
                                   ? 'Q. ${item.questionNumber}. '
                                   : '';
-                              final paraPrefix =
-                                  (item.paragraphLabel != null &&
-                                      item.paragraphLabel!.isNotEmpty)
-                                  ? '${item.paragraphLabel} · '
-                                  : '';
+                              final paraLabel =
+                                  item.paragraphLabel?.trim() ?? '';
+                              final secTitle = item.sectionTitle.trim();
+                              final combinedSubtitle = [
+                                if (qText.isNotEmpty || secTitle.isNotEmpty)
+                                  '$qText$secTitle',
+                              ].join();
+                              final sectionHeaderLine = paraLabel.isNotEmpty
+                                  ? (combinedSubtitle.isNotEmpty
+                                        ? '$paraLabel · $combinedSubtitle'
+                                        : paraLabel)
+                                  : combinedSubtitle;
                               final webHost = item.isWeb
                                   ? (Uri.tryParse(item.webUrl!)?.host ?? '')
                                         .replaceFirst('www.', '')
@@ -162,12 +169,19 @@ Future<void> showReverseCitationsModal({
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         if (item.isWeb) ...[
-                                          Icon(
-                                            Icons.language_rounded,
-                                            size: 14,
-                                            color: theme.colorScheme.primary,
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 2,
+                                            ),
+                                            child: Icon(
+                                              Icons.language_rounded,
+                                              size: 14,
+                                              color: theme.colorScheme.primary,
+                                            ),
                                           ),
                                           const SizedBox(width: 5),
                                         ],
@@ -183,15 +197,19 @@ Future<void> showReverseCitationsModal({
                                           ),
                                         ),
                                         const SizedBox(width: 6),
-                                        Chip(
-                                          label: Text(
-                                            item.citation.displayLabel,
-                                            style: const TextStyle(
-                                              fontSize: 10,
+                                        Flexible(
+                                          child: Chip(
+                                            label: Text(
+                                              item.citation.displayLabel,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                              ),
                                             ),
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
                                           ),
-                                          visualDensity: VisualDensity.compact,
-                                          padding: EdgeInsets.zero,
                                         ),
                                       ],
                                     ),
@@ -210,14 +228,16 @@ Future<void> showReverseCitationsModal({
                                             ),
                                       ),
                                     ],
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '$qText$paraPrefix${item.sectionTitle}',
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                    ),
+                                    if (sectionHeaderLine.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        sectionHeaderLine,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                    ],
                                     if (item.snippet.isNotEmpty) ...[
                                       const SizedBox(height: 6),
                                       Text(

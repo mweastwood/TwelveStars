@@ -165,6 +165,45 @@ class LibraryBookItem {
 
   bool get isSeries => volumes != null && volumes!.isNotEmpty;
 
+  /// Resolves the official web URL and display title for a web-backed book or
+  /// volume.
+  ///
+  /// Resolution priority:
+  /// 1. Explicitly requested volume's [BaltimoreVolume.webUrl] (if web-backed).
+  /// 2. Book-level [webUrl] (if set).
+  /// 3. First web-backed volume's URL when [isWeb] and [isSeries] (e.g. a
+  ///    collection of official documents without a single landing page).
+  ({String url, String title, String? volumeKey})? resolveWebTarget({
+    String? volumeKey,
+    String? assetPath,
+  }) {
+    if (isSeries) {
+      final selectedVol = resolveVolume(
+        volumeKey: volumeKey,
+        assetPath: assetPath,
+        fallbackToFirst: false,
+      );
+      if (selectedVol != null && selectedVol.isWeb) {
+        return (
+          url: selectedVol.webUrl!,
+          title: selectedVol.name,
+          volumeKey: selectedVol.volumeKey,
+        );
+      }
+    }
+    if (webUrl != null && webUrl!.isNotEmpty) {
+      return (url: webUrl!, title: title, volumeKey: null);
+    }
+    if (isSeries && isWeb && volumes != null) {
+      for (final v in volumes!) {
+        if (v.isWeb) {
+          return (url: v.webUrl!, title: v.name, volumeKey: v.volumeKey);
+        }
+      }
+    }
+    return null;
+  }
+
   List<String> get allAssetPaths {
     if (isSeries && volumes != null) {
       return volumes!

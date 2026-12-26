@@ -3,7 +3,7 @@ import 'package:twelve_stars/logic/library_database.dart';
 
 /// Consolidated bookshelf sections displayed on the Library tab.
 ///
-/// Maps all granular catalog categories onto four timeless shelves while
+/// Maps all granular catalog categories onto five timeless shelves while
 /// preserving each book's exact [LibraryBookItem.category] badge inside
 /// the Book Detail Sheet and global search.
 enum LibraryShelf {

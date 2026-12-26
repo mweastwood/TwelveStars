@@ -130,7 +130,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       initialAssetPath: widget.initialAssetPath,
     );
     _currentVolumeKey = resolved.volumeKey;
-    if (resolved.assetPath == null) {
+    if (resolved.assetPath == null || resolved.assetPath!.isEmpty) {
       _currentAssetPath = '';
       _adapter = LibraryReaderAdapter(
         bookItem: widget.bookItem,

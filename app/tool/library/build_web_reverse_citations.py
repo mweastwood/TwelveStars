@@ -436,14 +436,51 @@ def load_bible_metadata(bible_metadata_dart: str) -> Tuple[Dict[int, Dict[str, A
 SINGLE_CHAPTER_ABBREVS: Set[str] = {"OBA", "PHM", "2JN", "3JN", "JUD"}
 
 
-def build_book_pattern(alias_to_num: Dict[str, int]) -> re.Pattern[str]:
-    # Sort longest aliases first so "1 Cor" beats "Cor", "Song" beats "Sg", etc.
-    keys = sorted(alias_to_num.keys(), key=lambda s: (-len(s), s))
-    escaped = [re.escape(k).replace(r"\ ", r"\s+") for k in keys]
-    # Note: require case-sensitive capitalization on first alpha char of book alias
-    # to avoid matching common lowercase words like "is 4", "am 2", "in 3", "so 1", "no 2".
-    pat = r"(?<![A-Za-z0-9])((?:[123]\s*)?[A-Z][A-Za-z\.]{0,16}(?:\s+of\s+[A-Z][a-z]+)?)\s*(\d{1,3})\s*[:,\.]\s*(\d{1,3}(?:\s*[-–—]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)*)"
-    return re.compile(pat)
+def load_chapter_max_verses(usfm_dir: str) -> Dict[Tuple[int, int], int]:
+    """Read actual per-(bookNum, chapter) max verse counts from bundled CPDV USFM files.
+
+    Adds a small versification allowance (+2 verses, plus neighbor-chapter max for
+    Psalms where Masoretic/Vulgate chapter numbers shift by 1) so legitimate modern
+    references pass while impossible Vatican HTML typos (`Dt 6:45`, `Rom 6:34`,
+    `1 Tim 2:45`) are rejected.
+    """
+    raw_counts: Dict[Tuple[int, int], int] = {}
+    if not os.path.isdir(usfm_dir):
+        return raw_counts
+
+    for fname in os.listdir(usfm_dir):
+        if not fname.endswith(".usfm"):
+            continue
+        m_b = re.match(r"^(\d{2})-", fname)
+        if not m_b:
+            continue
+        book_num = int(m_b.group(1))
+        ch = 0
+        with open(os.path.join(usfm_dir, fname), "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("\\c "):
+                    m_c = re.match(r"^\\c\s+(\d+)", line)
+                    if m_c:
+                        ch = int(m_c.group(1))
+                elif ch > 0 and line.startswith("\\v "):
+                    m_v = re.match(r"^\\v\s+(\d+)(?:-(\d+))?", line)
+                    if m_v:
+                        v = int(m_v.group(2) or m_v.group(1))
+                        if v > raw_counts.get((book_num, ch), 0):
+                            raw_counts[(book_num, ch)] = v
+
+    bounds: Dict[Tuple[int, int], int] = {}
+    for (bnum, ch), vmax in raw_counts.items():
+        if bnum == 21:  # Psalms: Masoretic chapter N maps to Vulgate N-1, N, or N+1
+            neighbor_max = max(
+                raw_counts.get((bnum, ch - 1), 0),
+                vmax,
+                raw_counts.get((bnum, ch + 1), 0),
+            )
+            bounds[(bnum, ch)] = neighbor_max + 2
+        else:
+            bounds[(bnum, ch)] = vmax + 2
+    return bounds
 
 
 def normalize_book_token(raw: str) -> str:
@@ -462,13 +499,15 @@ def extract_scripture_citations(
     text: str,
     books_by_num: Dict[int, Dict[str, Any]],
     alias_to_num: Dict[str, int],
+    chapter_max_verses: Optional[Dict[Tuple[int, int], int]] = None,
 ) -> List[Tuple[int, int, Optional[int], Optional[int], str]]:
     """Extract validated (bookNum, chapter, verse, endVerse, displayLabel) tuples from a citation string.
 
-    Supports chained refs like:
+    Supports chained refs and cross-chapter spans like:
       - `Lk 24:26-27, 44-45`
       - `Mk 8:31; Mt 20:19`
       - `Mt 16:18-19; 18:18`
+      - `Is 52:13-53:12`
       - `1 Cor 11:23-26`
     """
     if not text or not text.strip():
@@ -485,48 +524,82 @@ def extract_scripture_citations(
     results: List[Tuple[int, int, Optional[int], Optional[int], str]] = []
     seen: Set[Tuple[int, int, Optional[int], Optional[int]]] = set()
 
+    # Verse spec supports single verses, same-chapter ranges, comma lists, AND cross-chapter `13-53:12`
+    v_list_pat = (
+        r"(\d{1,3}(?:\s*[-–—]\s*\d{1,3}(?:\s*:\s*\d{1,3})?)?"
+        r"(?:\s*,\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3}(?:\s*:\s*\d{1,3})?)?)*)"
+    )
     # Regex matching `<Book> <ch>:<v-list>` (also `<Book> <ch>,<v-list>` common in Vatican Latin-style notes)
     full_ref_re = re.compile(
         r"(?<![A-Za-z0-9])((?:[123]\s*)?[A-Z][a-zA-Z]{0,14}\.?(?:\s+of\s+[A-Z][a-z]+)?)\s+"
         r"(\d{1,3})\s*([:,])\s*"
-        r"(\d{1,3}(?:\s*[-–—]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)*)"
+        + v_list_pat
     )
     # Chained ref without book name at start of semicolon segment, e.g. `18:18` or `18:18-20`
     chained_ref_re = re.compile(
         r"^(?:cf\.?\s+|cfr\.?\s+|see\s+|and\s+)?(\d{1,3})\s*[:]\s*"
-        r"(\d{1,3}(?:\s*[-–—]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)*)"
+        + v_list_pat
     )
 
     last_book_num: Optional[int] = None
 
+    def max_v_for(book_num: int, ch: int) -> int:
+        if chapter_max_verses:
+            return chapter_max_verses.get((book_num, ch), 176)
+        return 176
+
+    def emit_range(book_num: int, ch: int, v1: int, v2: Optional[int]) -> None:
+        meta = books_by_num.get(book_num)
+        if not meta or ch < 1 or ch > meta["chaptersCount"]:
+            return
+        upper = max_v_for(book_num, ch)
+        if v1 < 1 or v1 > upper:
+            return
+        if v2 is not None:
+            if v2 < v1 or v2 > upper or (v2 - v1) > 40:
+                return
+            if v2 == v1:
+                v2 = None
+        key = (book_num, ch, v1, v2)
+        if key in seen:
+            return
+        seen.add(key)
+        label = (
+            f"{meta['bookName']} {ch}:{v1}-{v2}"
+            if v2 is not None
+            else f"{meta['bookName']} {ch}:{v1}"
+        )
+        results.append((book_num, ch, v1, v2, label))
+
     def add_parsed(book_num: int, ch: int, v_spec: str) -> None:
         meta = books_by_num.get(book_num)
-        if not meta:
+        if not meta or ch < 1 or ch > meta["chaptersCount"]:
             return
-        if ch < 1 or ch > meta["chaptersCount"]:
-            return
-        # Split comma-separated verses/ranges: `26-27, 44-45`
         for part in re.split(r"\s*,\s*", v_spec.strip()):
-            m_v = re.match(r"^(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?$", part.strip())
+            part = part.strip()
+            # Handle cross-chapter span `v1-ch2:v2` (e.g. `Is 52:13-53:12`)
+            m_cross = re.match(
+                r"^(\d{1,3})\s*[-–—]\s*(\d{1,3})\s*:\s*(\d{1,3})$", part
+            )
+            if m_cross:
+                v1 = int(m_cross.group(1))
+                ch2 = int(m_cross.group(2))
+                v2 = int(m_cross.group(3))
+                if ch < ch2 <= meta["chaptersCount"]:
+                    if chapter_max_verses and (book_num, ch) in chapter_max_verses:
+                        ch1_end = max(v1, chapter_max_verses[(book_num, ch)] - 2)
+                    else:
+                        ch1_end = v1
+                    emit_range(book_num, ch, v1, ch1_end if ch1_end > v1 else None)
+                    emit_range(book_num, ch2, 1, v2)
+                continue
+
+            m_v = re.match(r"^(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?$", part)
             if not m_v:
                 continue
             v1 = int(m_v.group(1))
             v2 = int(m_v.group(2)) if m_v.group(2) else None
-            if v1 < 1 or v1 > 176:
-                continue
-            if v2 is not None and (v2 < v1 or v2 > 176 or (v2 - v1) > 40):
-                # Guard against weird page-number ranges like `23-189`
-                v2 = None
-            key = (book_num, ch, v1, v2)
-            if key in seen:
-                continue
-            seen.add(key)
-            label = (
-                f"{meta['bookName']} {ch}:{v1}-{v2}"
-                if v2 is not None and v2 != v1
-                else f"{meta['bookName']} {ch}:{v1}"
-            )
-            results.append((book_num, ch, v1, v2, label))
+            emit_range(book_num, ch, v1, v2)
 
     for seg in segments:
         # Skip segments that look purely like Patrologia / Denzinger / AAS / Vatican II refs
@@ -610,6 +683,7 @@ def index_ccc(
     cache_dir: str,
     books_by_num: Dict[int, Dict[str, Any]],
     alias_to_num: Dict[str, int],
+    chapter_max_verses: Optional[Dict[Tuple[int, int], int]] = None,
 ) -> List[Dict[str, Any]]:
     ccc_cache = os.path.join(cache_dir, "ccc")
     index_html = fetch_text(
@@ -680,7 +754,7 @@ def index_ccc(
 
             for ctext in cite_sources:
                 for bnum, ch, v1, v2, label in extract_scripture_citations(
-                    ctext, books_by_num, alias_to_num
+                    ctext, books_by_num, alias_to_num, chapter_max_verses
                 ):
                     key = (current_para, bnum, ch, v1, v2)
                     if key in page_seen:
@@ -721,6 +795,7 @@ def index_single_page_vatican_doc(
     cache_dir: str,
     books_by_num: Dict[int, Dict[str, Any]],
     alias_to_num: Dict[str, int],
+    chapter_max_verses: Optional[Dict[Tuple[int, int], int]] = None,
 ) -> List[Dict[str, Any]]:
     raw = fetch_text(
         doc["url"],
@@ -853,7 +928,7 @@ def index_single_page_vatican_doc(
 
             for ctext in cite_texts:
                 for bnum, ch, v1, v2, label in extract_scripture_citations(
-                    ctext, books_by_num, alias_to_num
+                    ctext, books_by_num, alias_to_num, chapter_max_verses
                 ):
                     key = (para_num, bnum, ch, v1, v2)
                     if key in seen:
@@ -878,9 +953,60 @@ def index_single_page_vatican_doc(
     return hits
 
 
+def _dedupe_overlapping_hits(
+    raw_hits: List[Dict[str, Any]],
+    books_by_num: Optional[Dict[int, Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """Merge overlapping verse ranges for the same (sourceId, scrollTarget, book, chapter).
+
+    Prevents duplicate cards on the same Bible verse when a paragraph cites both
+    `Gen 2:18` and `Gen 2:18-25` in the same section.
+    """
+    grouped: Dict[Tuple[str, str, int, int], List[Dict[str, Any]]] = {}
+    passthrough: List[Dict[str, Any]] = []
+    for h in raw_hits:
+        if h["verse"] is None:
+            passthrough.append(h)
+            continue
+        gk = (h["sourceId"], h["scrollTarget"], h["bookNumber"], h["chapter"])
+        grouped.setdefault(gk, []).append(h)
+
+    merged_all: List[Dict[str, Any]] = list(passthrough)
+    for (source_id, scroll_target, bnum, ch), items in grouped.items():
+        items.sort(key=lambda h: (h["verse"], -(h["endVerse"] or h["verse"])))
+        cur = dict(items[0])
+        cur_end = cur["endVerse"] or cur["verse"]
+        for nxt in items[1:]:
+            nv1 = nxt["verse"]
+            nv2 = nxt["endVerse"] or nv1
+            if nv1 <= cur_end:
+                # Overlapping or contained range: extend cur_end if wider
+                if nv2 > cur_end:
+                    cur_end = nv2
+                    cur["endVerse"] = cur_end if cur_end > cur["verse"] else None
+                    bname = (
+                        books_by_num[bnum]["bookName"]
+                        if books_by_num and bnum in books_by_num
+                        else cur["displayLabel"].rsplit(" ", 1)[0]
+                    )
+                    cur["displayLabel"] = (
+                        f"{bname} {ch}:{cur['verse']}-{cur_end}"
+                        if cur["endVerse"] is not None
+                        else f"{bname} {ch}:{cur['verse']}"
+                    )
+            else:
+                merged_all.append(cur)
+                cur = dict(nxt)
+                cur_end = nv2
+        merged_all.append(cur)
+
+    return merged_all
+
+
 def build_compact_index(
     sources_meta: Dict[str, Dict[str, str]],
     raw_hits: List[Dict[str, Any]],
+    books_by_num: Optional[Dict[int, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Pack factual citations into a compact, zero-prose indexed JSON payload."""
     source_ids = sorted(sources_meta.keys())
@@ -892,9 +1018,11 @@ def build_compact_index(
     headings: List[str] = []
     heading_idx_map: Dict[str, int] = {}
 
+    deduped_hits = _dedupe_overlapping_hits(raw_hits, books_by_num)
+
     packed: List[List[Any]] = []
     # Sort deterministically for clean reproducible diffs
-    raw_hits.sort(
+    deduped_hits.sort(
         key=lambda h: (
             h["bookNumber"],
             h["chapter"],
@@ -904,7 +1032,7 @@ def build_compact_index(
         )
     )
 
-    for h in raw_hits:
+    for h in deduped_hits:
         u = h["url"]
         if u not in url_idx_map:
             url_idx_map[u] = len(urls)
@@ -948,6 +1076,10 @@ def main() -> None:
         default=os.path.join(app_dir, "lib", "logic", "bible_metadata.dart"),
     )
     parser.add_argument(
+        "--usfm-dir",
+        default=os.path.join(app_dir, "assets", "bible", "cpdv", "usfm"),
+    )
+    parser.add_argument(
         "--out",
         default=os.path.join(app_dir, "assets", "catechism", "web_reverse_citations.json.gz"),
     )
@@ -958,7 +1090,11 @@ def main() -> None:
     args = parser.parse_args()
 
     books_by_num, alias_to_num = load_bible_metadata(args.bible_metadata)
-    print(f"Loaded {len(books_by_num)} Bible books and {len(alias_to_num)} aliases from bible_metadata.dart")
+    chapter_max_verses = load_chapter_max_verses(args.usfm_dir)
+    print(
+        f"Loaded {len(books_by_num)} Bible books, {len(alias_to_num)} aliases, "
+        f"and {len(chapter_max_verses)} chapter verse bounds"
+    )
 
     sources_meta: Dict[str, Dict[str, str]] = {
         "ccc_usccb": {
@@ -982,13 +1118,23 @@ def main() -> None:
 
     all_hits: List[Dict[str, Any]] = []
     print("1) Indexing Catechism of the Catholic Church (vatican.va ENG0015)...")
-    all_hits.extend(index_ccc(args.cache_dir, books_by_num, alias_to_num))
+    all_hits.extend(index_ccc(args.cache_dir, books_by_num, alias_to_num, chapter_max_verses))
 
     print("2) Indexing Second Vatican Council (16 official vatican.va documents)...")
     v2_cache = os.path.join(args.cache_dir, "vatican_ii")
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
         futs = [
-            (d, ex.submit(index_single_page_vatican_doc, d, v2_cache, books_by_num, alias_to_num))
+            (
+                d,
+                ex.submit(
+                    index_single_page_vatican_doc,
+                    d,
+                    v2_cache,
+                    books_by_num,
+                    alias_to_num,
+                    chapter_max_verses,
+                ),
+            )
             for d in VATICAN_II_DOCS
         ]
         v2_total = 0
@@ -1002,7 +1148,17 @@ def main() -> None:
     enc_cache = os.path.join(args.cache_dir, "modern_enc")
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
         futs = [
-            (d, ex.submit(index_single_page_vatican_doc, d, enc_cache, books_by_num, alias_to_num))
+            (
+                d,
+                ex.submit(
+                    index_single_page_vatican_doc,
+                    d,
+                    enc_cache,
+                    books_by_num,
+                    alias_to_num,
+                    chapter_max_verses,
+                ),
+            )
             for d in MODERN_ENCYCLICAL_DOCS
         ]
         enc_total = 0
@@ -1012,7 +1168,7 @@ def main() -> None:
             all_hits.extend(res)
     print(f"  Modern Encyclicals: extracted {enc_total:,} factual reverse-citation pointers")
 
-    payload = build_compact_index(sources_meta, all_hits)
+    payload = build_compact_index(sources_meta, all_hits, books_by_num)
     raw_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with gzip.open(args.out, "wb", compresslevel=9) as gz:

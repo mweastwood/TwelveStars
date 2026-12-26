@@ -301,7 +301,9 @@ class LibraryBookDetailSheet {
                                     ),
                                     if (volumes.length > 1)
                                       _MetaPill(
-                                        label: '${volumes.length} Volumes',
+                                        label: bookItem.isWeb
+                                            ? '${volumes.length} Documents'
+                                            : '${volumes.length} Volumes',
                                         bgColor: theme
                                             .colorScheme
                                             .tertiaryContainer
@@ -331,6 +333,24 @@ class LibraryBookDetailSheet {
                           final readButton = FilledButton.icon(
                             key: const Key('book_sheet_read_button'),
                             onPressed: () {
+                              if (bookItem.isWeb &&
+                                  bookItem.isSeries &&
+                                  (bookItem.webUrl == null ||
+                                      bookItem.webUrl!.isEmpty)) {
+                                Navigator.of(modalCtx).pop();
+                                LibraryVolumePickerSheet.show(
+                                  context,
+                                  bookItem: bookItem,
+                                  onSelectVolume: (vol) => onOpenReader(
+                                    bookItem,
+                                    volumeKey: vol.volumeKey,
+                                    assetPath: vol.assetPath.isNotEmpty
+                                        ? vol.assetPath
+                                        : null,
+                                  ),
+                                );
+                                return;
+                              }
                               if (readingPosition != null && !bookItem.isWeb) {
                                 String? volKey;
                                 String? assetPath;

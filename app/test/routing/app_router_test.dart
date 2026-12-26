@@ -530,6 +530,18 @@ void main() {
         );
         expect(v2Viewer.url, contains('lumen-gentium_en.html'));
         expect(v2Viewer.title, contains('Lumen Gentium'));
+        expect(v2Viewer.key, isNot(equals(viewer.key)));
+
+        // Multi-document web book with book.webUrl == null redirects to first document (never LibraryReaderScreen)
+        router.go(AppRoutes.libraryBookPath('modern_papal_encyclicals'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(WebsiteViewerScreen), findsOneWidget);
+        expect(find.byType(LibraryReaderScreen), findsNothing);
+        final encViewer = tester.widget<WebsiteViewerScreen>(
+          find.byType(WebsiteViewerScreen),
+        );
+        expect(encViewer.url, startsWith('https://www.vatican.va/'));
 
         router.go(AppRoutes.libraryWeb);
         await tester.pump();

@@ -102,6 +102,7 @@ class FakePlatformWebViewController extends PlatformWebViewController {
   }
 
   final List<String> executedScripts = [];
+  Object scriptReturnValue = true;
 
   @override
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
@@ -109,6 +110,12 @@ class FakePlatformWebViewController extends PlatformWebViewController {
   @override
   Future<void> runJavaScript(String javaScript) async {
     executedScripts.add(javaScript);
+  }
+
+  @override
+  Future<Object> runJavaScriptReturningResult(String javaScript) async {
+    executedScripts.add(javaScript);
+    return scriptReturnValue;
   }
 }
 
@@ -575,14 +582,125 @@ void main() {
     );
 
     test(
-      'buildScrollToParagraphJs safely JSON-encodes quotes and backslashes',
+      'buildScrollToParagraphJs uses DOM lookups without CSS selector interpolation and ignores wrapper divs',
       () {
+        expect(WebsiteViewerScreen.normalizeParagraphTarget('§ 552'), '552');
+        expect(WebsiteViewerScreen.normalizeParagraphTarget('  §§  14 '), '14');
+
         final js = WebsiteViewerScreen.buildScrollToParagraphJs(
           '552"; alert("xss"); //\\',
         );
-        // Target is embedded via jsonEncode, so raw unescaped quote injection cannot break out
+        // Target is embedded via jsonEncode, never interpolated into a CSS selector
         expect(js, contains(r'var target = "552\"; alert(\"xss\"); //\\";'));
+        expect(js, contains('document.getElementById(target)'));
+        expect(js, contains('document.getElementsByName(target)'));
+        expect(js, isNot(contains('a[name="')));
+        // Leaf-div guard prevents outer <div class="documento"> containers from matching
+        expect(js, contains("divs[j].querySelector('p, div, li')"));
         expect(js, contains('scrollIntoView'));
+      },
+    );
+
+    testWidgets(
+      'normalizes leading § in AppBar subtitle, skips scroll on error page, and resets scroll state on Retry and Refresh',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        try {
+          const cccUrl = 'https://www.vatican.va/archive/ENG0015/__P1K.HTM';
+          await tester.pumpWidget(
+            buildTestableWidget(
+              child: const WebsiteViewerScreen(
+                title: 'Catechism (§ 552)',
+                url: cccUrl,
+                scrollToParagraph: '§ 552',
+              ),
+            ),
+          );
+          await tester.pump();
+
+          // Leading § must not double up to "§ § 552"
+          expect(find.text('vatican.va · § 552'), findsOneWidget);
+
+          final delegate = fakePlatform.lastCreatedNavigationDelegate!;
+          final controller = fakePlatform.lastCreatedController!;
+
+          // Main frame error followed by error-page onPageFinished must NOT burn scroll state
+          delegate.onWebResourceError!(
+            const WebResourceError(
+              errorCode: -2,
+              description: 'Offline',
+              isForMainFrame: true,
+            ),
+          );
+          await tester.pump();
+          delegate.onPageFinished!(cccUrl);
+          await tester.pump();
+          expect(controller.executedScripts, isEmpty);
+
+          // Tapping Retry clears error & resets scroll state so recovery load scrolls
+          await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+          await tester.pump();
+          delegate.onPageFinished!(cccUrl);
+          await tester.pump();
+          expect(controller.executedScripts, hasLength(1));
+
+          // Tapping Refresh resets scroll state so reloaded page scrolls again
+          await tester.tap(find.byTooltip('Refresh'));
+          await tester.pump();
+          delegate.onPageFinished!(cccUrl);
+          await tester.pump();
+          expect(controller.executedScripts, hasLength(2));
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
+
+    testWidgets(
+      'didUpdateWidget reloads WebView and resets scroll state when URL changes on same mounted widget',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        try {
+          const url1 = 'https://www.vatican.va/archive/ENG0015/__P1K.HTM';
+          const url2 = 'https://www.vatican.va/archive/ENG0015/__P2I.HTM';
+
+          await tester.pumpWidget(
+            buildTestableWidget(
+              child: const WebsiteViewerScreen(
+                title: 'CCC § 552',
+                url: url1,
+                scrollToParagraph: '552',
+              ),
+            ),
+          );
+          await tester.pump();
+
+          final delegate = fakePlatform.lastCreatedNavigationDelegate!;
+          final controller = fakePlatform.lastCreatedController!;
+          delegate.onPageFinished!(url1);
+          await tester.pump();
+          expect(controller.executedScripts, hasLength(1));
+
+          // Rebuild same mounted WebsiteViewerScreen with new URL & paragraph
+          await tester.pumpWidget(
+            buildTestableWidget(
+              child: const WebsiteViewerScreen(
+                title: 'CCC § 1001',
+                url: url2,
+                scrollToParagraph: '1001',
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(controller.loadedUri, equals(Uri.parse(url2)));
+
+          delegate.onPageFinished!(url2);
+          await tester.pump();
+          expect(controller.executedScripts, hasLength(2));
+          expect(controller.executedScripts.last, contains('"1001"'));
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
       },
     );
   });

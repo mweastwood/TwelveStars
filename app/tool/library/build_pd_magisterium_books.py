@@ -447,9 +447,9 @@ class _TrentHtmlParser(HTMLParser):
         raw = re.sub(r"\s{2,}", " ", raw).strip()
         if not raw:
             return
-        # Drop Hanover footer boilerplate
+        # Drop Hanover footer boilerplate and repeated page nav-link headings
         low = raw.lower()
-        if any(
+        if low == "the council of trent" or any(
             skip in low
             for skip in (
                 "hanover historical texts project",
@@ -709,6 +709,29 @@ def _extract_documento_html(raw_html: str) -> str:
     return raw_html
 
 
+_ROMAN_NUMERAL_RE = re.compile(r"^(?:M{0,3})(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$")
+_POPE_SIGNATURE_RE = re.compile(
+    r"^(?:POPE\s+)?(?:LEO|PIUS|BENEDICT|GREGORY)\s+[IVX]+\.?$",
+    re.I,
+)
+_PAPAL_DATELINE_RE = re.compile(r"^Given at\b", re.I)
+
+
+def _smart_title_heading(text: str) -> str:
+    """Title-case an ALL-CAPS heading while preserving Roman numerals (e.g. LEO XIII -> Leo XIII)."""
+    if not text.isupper():
+        return text
+    words = text.split()
+    out: List[str] = []
+    for w in words:
+        core = w.strip(".,;:()[]")
+        if core and len(core) <= 6 and _ROMAN_NUMERAL_RE.match(core):
+            out.append(w)
+        else:
+            out.append(w.title())
+    return " ".join(out)
+
+
 def build_classic_encyclicals(out_dir: str, cache_dir: str) -> List[str]:
     enc_dir = os.path.join(cache_dir, "encyclicals")
     written: List[str] = []
@@ -721,22 +744,44 @@ def build_classic_encyclicals(out_dir: str, cache_dir: str) -> List[str]:
         parser = _VaticanEncyclicalParser()
         parser.feed(doc_html)
 
-        # Group paragraphs into clean sections (split at bold section headings or every ~18 paragraphs)
+        # Group paragraphs into clean sections (split at bold section headings or every ~22 paragraphs)
         paragraphs = parser.paragraphs
-        # Strip trailing copyright / back-to-top lines and duplicate title banner lines
+        # Strip Vatican.va copyright footers, endnotes blocks, and trailing chrome
         cleaned_paras: List[Tuple[bool, str]] = []
         notes_started = False
+        saw_dateline = False
         for is_bold, text in paragraphs:
-            low = text.lower()
-            if "libreria editrice vaticana" in low or low in ("© copyright", "back to top"):
+            low = text.lower().strip()
+            if (
+                "copyright" in low
+                or "dicastery for communication" in low
+                or "libreria editrice vaticana" in low
+                or low == "back to top"
+            ):
                 continue
-            if re.match(r"^(endnotes|notes|footnotes)\s*$", low):
+            if re.match(r"^(endnotes|notes|footnotes|references):?\s*$", low) or re.match(
+                r"^_{5,}$", low
+            ):
                 notes_started = True
                 continue
-            # Also detect endnotes section when footnote entries start (e.g. "1. Cf. ...")
-            if not notes_started and re.match(r"^\s*\[?1\]?\.?\s*(cf\.|see |st\.|s\.|cfr\.)", low):
+            if saw_dateline:
+                # Allow at most the closing papal signature line right after "Given at ...",
+                # rendered as plain text (never as a bold TOC heading), then stop before endnotes.
+                if _POPE_SIGNATURE_RE.match(text.strip()):
+                    cleaned_paras.append((False, _smart_title_heading(text.strip())))
+                notes_started = True
+                continue
+            # Also detect endnotes section if numbered footnotes start without a preceding dateline
+            if not notes_started and re.match(
+                r"^\s*(?:\[?1\]?\.?|\(1\))\s*(cf\.|see |st\.|s\.|cfr\.|eph\.|encycl\.|conc\.)",
+                low,
+            ):
                 notes_started = True
             if notes_started:
+                continue
+            if _PAPAL_DATELINE_RE.match(text.strip()):
+                saw_dateline = True
+                cleaned_paras.append((False, text))
                 continue
             cleaned_paras.append((is_bold, text))
 
@@ -770,18 +815,29 @@ def build_classic_encyclicals(out_dir: str, cache_dir: str) -> List[str]:
                 or "ENCYCLICAL OF POPE" in text.upper()
             ):
                 continue
-            if is_bold and len(current_items) >= 3 and not re.match(r"^\d+\.", text):
+            is_heading_candidate = (
+                is_bold
+                and not re.match(r"^\d+\.", text)
+                and not _POPE_SIGNATURE_RE.match(text.strip())
+            )
+            if is_heading_candidate and len(current_items) >= 3:
                 flush_section()
-                current_title = text.strip().rstrip(".")
-                if current_title.isupper():
-                    current_title = current_title.title()
-            elif is_bold and not re.match(r"^\d+\.", text):
-                current_items.append({"type": "heading", "text": text})
+                current_title = _smart_title_heading(text.strip().rstrip("."))
+            elif is_heading_candidate:
+                current_items.append({"type": "heading", "text": _smart_title_heading(text)})
             else:
                 current_items.append({"type": "text", "text": text})
-                # Keep long headingless encyclicals digestible (~20 paragraphs per section)
-                if len(current_items) >= 22 and not any(
-                    b for b, t in cleaned_paras[idx + 1 : idx + 10] if b and not re.match(r"^\d+\.", t)
+                # Keep long headingless encyclicals digestible (~22 paragraphs per section),
+                # but avoid creating a tiny orphan final section of 1-2 closing lines.
+                remaining = len(cleaned_paras) - (idx + 1)
+                if (
+                    len(current_items) >= 22
+                    and remaining >= 4
+                    and not any(
+                        b
+                        for b, t in cleaned_paras[idx + 1 : idx + 10]
+                        if b and not re.match(r"^\d+\.", t)
+                    )
                 ):
                     flush_section()
                     # Peek next paragraph number if available

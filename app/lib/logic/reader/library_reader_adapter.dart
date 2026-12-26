@@ -25,6 +25,9 @@ class LibraryReaderAdapter implements ReaderAdapter {
     String? initialVolumeKey,
     String? initialAssetPath,
   }) {
+    String? nonEmpty(String? path) =>
+        (path != null && path.isNotEmpty) ? path : null;
+
     if (bookItem.isSeries) {
       if (initialVolumeKey != null) {
         final selectedVol = bookItem.volumes!.firstWhere(
@@ -33,25 +36,29 @@ class LibraryReaderAdapter implements ReaderAdapter {
         );
         return (
           volumeKey: selectedVol.volumeKey,
-          assetPath: selectedVol.assetPath,
+          assetPath: nonEmpty(selectedVol.assetPath),
         );
-      } else if (initialAssetPath != null) {
+      } else if (initialAssetPath != null && initialAssetPath.isNotEmpty) {
         final selectedVol = bookItem.volumes!.firstWhere(
           (v) => v.assetPath == initialAssetPath,
           orElse: () => bookItem.volumes!.first,
         );
         return (
           volumeKey: selectedVol.volumeKey,
-          assetPath: selectedVol.assetPath,
+          assetPath: nonEmpty(selectedVol.assetPath),
         );
       } else {
         final firstVol = bookItem.volumes!.first;
-        return (volumeKey: firstVol.volumeKey, assetPath: firstVol.assetPath);
+        return (
+          volumeKey: firstVol.volumeKey,
+          assetPath: nonEmpty(firstVol.assetPath),
+        );
       }
     }
     return (
       volumeKey: null,
-      assetPath: initialAssetPath ?? bookItem.defaultAssetPath,
+      assetPath:
+          nonEmpty(initialAssetPath) ?? nonEmpty(bookItem.defaultAssetPath),
     );
   }
 

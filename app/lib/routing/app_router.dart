@@ -527,12 +527,14 @@ GoRouter createAppRouter({
           final url = state.uri.queryParameters['url']!.trim();
           final title = state.uri.queryParameters['title'] ?? 'Resource';
           final paragraph = state.uri.queryParameters['paragraph']?.trim();
+          final normalizedPara = (paragraph != null && paragraph.isNotEmpty)
+              ? paragraph
+              : null;
           return WebsiteViewerScreen(
+            key: ValueKey('$url|${normalizedPara ?? ''}'),
             title: title,
             url: url,
-            scrollToParagraph: (paragraph != null && paragraph.isNotEmpty)
-                ? paragraph
-                : null,
+            scrollToParagraph: normalizedPara,
           );
         },
       ),
@@ -566,12 +568,9 @@ String? _redirectLibraryBook(BuildContext context, GoRouterState state) {
   if (bookItem == null) {
     return AppRoutes.library;
   }
-  final webUrl = target?.webUrl ?? bookItem.webUrl;
-  if ((target?.isWeb ?? bookItem.isWeb) &&
-      webUrl != null &&
-      webUrl.isNotEmpty) {
-    final title = target?.volume?.name ?? bookItem.title;
-    return AppRoutes.libraryWebPath(webUrl, title: title);
+  final webTarget = bookItem.resolveWebTarget(volumeKey: volumeKey);
+  if (webTarget != null) {
+    return AppRoutes.libraryWebPath(webTarget.url, title: webTarget.title);
   }
   return null;
 }
@@ -579,22 +578,15 @@ String? _redirectLibraryBook(BuildContext context, GoRouterState state) {
 Widget _buildLibraryReaderFromState(GoRouterState state) {
   final extra = state.extra;
   if (extra is LibraryReaderRouteExtra) {
-    final selectedVolume = extra.bookItem.isSeries
-        ? extra.bookItem.resolveVolume(
-            volumeKey: extra.initialVolumeKey,
-            assetPath: extra.initialAssetPath,
-            fallbackToFirst: false,
-          )
-        : null;
-    final webUrl = (selectedVolume != null && selectedVolume.isWeb)
-        ? selectedVolume.webUrl
-        : extra.bookItem.webUrl;
-    if ((selectedVolume?.isWeb ?? extra.bookItem.isWeb) &&
-        webUrl != null &&
-        webUrl.isNotEmpty) {
+    final webTarget = extra.bookItem.resolveWebTarget(
+      volumeKey: extra.initialVolumeKey,
+      assetPath: extra.initialAssetPath,
+    );
+    if (webTarget != null) {
       return WebsiteViewerScreen(
-        title: selectedVolume?.name ?? extra.bookItem.title,
-        url: webUrl,
+        key: ValueKey(webTarget.url),
+        title: webTarget.title,
+        url: webTarget.url,
       );
     }
     return LibraryReaderScreen(
@@ -627,13 +619,12 @@ Widget _buildLibraryReaderFromState(GoRouterState state) {
   if (bookItem == null) {
     return const HomeScreen(selectedTab: 3);
   }
-  final webUrl = target?.webUrl ?? bookItem.webUrl;
-  if ((target?.isWeb ?? bookItem.isWeb) &&
-      webUrl != null &&
-      webUrl.isNotEmpty) {
+  final webTarget = bookItem.resolveWebTarget(volumeKey: volumeKey);
+  if (webTarget != null) {
     return WebsiteViewerScreen(
-      title: target?.volume?.name ?? bookItem.title,
-      url: webUrl,
+      key: ValueKey(webTarget.url),
+      title: webTarget.title,
+      url: webTarget.url,
     );
   }
 

@@ -6,6 +6,8 @@ import 'package:twelve_stars/logic/bible_citation_parser.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reverse_citation_service.dart';
+import 'package:go_router/go_router.dart';
+import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/reader/bible_verse_modals.dart';
@@ -389,6 +391,148 @@ void main() {
         );
         expect(viewer.scrollToParagraph, equals('552'));
         expect(viewer.title, contains('§ 552'));
+      },
+    );
+
+    testWidgets(
+      'renders long web citation without overflow at 320px/2.0x text scale and avoids dangling separator when sectionTitle is empty',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        const longRefCitation = ReverseCitation(
+          sourceBookId: 'ccc_usccb',
+          sourceAssetPath: ReverseCitationService.webCitationsAssetPath,
+          sourceBookTitle: 'Catechism of the Catholic Church',
+          sourceAuthor: 'Libreria Editrice Vaticana (1992)',
+          sectionId: '1001',
+          sectionTitle: '',
+          snippet: '',
+          webUrl: 'https://www.vatican.va/archive/ENG0015/__P2I.HTM',
+          paragraphLabel: '§ 1001',
+          scrollToParagraph: '1001',
+          citation: BibleCitation(
+            rawMatch: '1 Thess 4:13-18',
+            displayLabel: '1 Thessalonians 4:13-18',
+            bookNumber: 62,
+            bookName: '1 Thessalonians',
+            chapter: 4,
+            verse: 13,
+            endVerse: 18,
+            abbrev: '1TH',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 640),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => ElevatedButton(
+                    onPressed: () => showReverseCitationsModal(
+                      context: context,
+                      title: '1 Thessalonians 4:13-18',
+                      citations: [longRefCitation],
+                    ),
+                    child: const Text('Open Narrow Modal'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Narrow Modal'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('§ 1001'), findsOneWidget);
+        expect(find.textContaining('§ 1001 ·'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'tapping Read on vatican.va inside GoRouter pushes /library/web with paragraph query parameter',
+      (WidgetTester tester) async {
+        const webCitation = ReverseCitation(
+          sourceBookId: 'ccc_usccb',
+          sourceAssetPath: ReverseCitationService.webCitationsAssetPath,
+          sourceBookTitle: 'Catechism of the Catholic Church',
+          sourceAuthor: 'Libreria Editrice Vaticana (1992)',
+          sectionId: '552',
+          sectionTitle: "Christ's Church — Peter",
+          snippet: '',
+          webUrl: 'https://www.vatican.va/archive/ENG0015/__P1K.HTM',
+          paragraphLabel: '§ 552',
+          scrollToParagraph: '552',
+          citation: BibleCitation(
+            rawMatch: 'Matt 16:18',
+            displayLabel: 'Matthew 16:18',
+            bookNumber: 49,
+            bookName: 'Matthew',
+            chapter: 16,
+            verse: 18,
+            abbrev: 'MAT',
+          ),
+        );
+
+        String? pushedUrl;
+        String? pushedParagraph;
+        final router = GoRouter(
+          initialLocation: '/test',
+          routes: [
+            GoRoute(
+              path: '/test',
+              builder: (context, state) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => showReverseCitationsModal(
+                    context: context,
+                    title: 'Matthew 16:18',
+                    citations: [webCitation],
+                  ),
+                  child: const Text('Open GoRouter Modal'),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.libraryWeb,
+              builder: (context, state) {
+                pushedUrl = state.uri.queryParameters['url'];
+                pushedParagraph = state.uri.queryParameters['paragraph'];
+                return WebsiteViewerScreen(
+                  title: state.uri.queryParameters['title'] ?? '',
+                  url: pushedUrl ?? '',
+                  scrollToParagraph: pushedParagraph,
+                );
+              },
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open GoRouter Modal'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Read on vatican.va'));
+        await tester.pumpAndSettle();
+
+        expect(
+          pushedUrl,
+          equals('https://www.vatican.va/archive/ENG0015/__P1K.HTM'),
+        );
+        expect(pushedParagraph, equals('552'));
+        expect(find.byType(WebsiteViewerScreen), findsOneWidget);
       },
     );
   });

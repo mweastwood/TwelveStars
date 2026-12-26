@@ -20,10 +20,6 @@
     {
       "id": "sec_encyclical_satis_cognitum_4",
       "title": "Part 4 (§ 14+)"
-    },
-    {
-      "id": "sec_encyclical_satis_cognitum_5",
-      "title": "Leo Xiii"
     }
   ],
   "sections": [
@@ -372,17 +368,10 @@
         {
           "type": "text",
           "text": "Given at St. Peter's, Rome, the 29th day of June, in the year 1896, and the nineteenth of our Pontificate."
-        }
-      ]
-    },
-    {
-      "id": "sec_encyclical_satis_cognitum_5",
-      "title": "Leo Xiii",
-      "subtitle": "",
-      "content": [
+        },
         {
           "type": "text",
-          "text": "Copyright © Dicastery for Communication"
+          "text": "Leo XIII"
         }
       ]
     }

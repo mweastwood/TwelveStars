@@ -1412,7 +1412,6 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Fifteen cornerstone modern encyclicals—including Veritatis Splendor, Fides et Ratio, Evangelium Vitae, Deus Caritas Est, Humanae Vitae, and Laudato Si\'—linked directly to the official texts on Vatican.va.',
     volumes: kModernEncyclicalsVolumes,
-    webUrl: 'https://www.vatican.va/content/vatican/en.html',
   ),
   LibraryBookItem(
     id: 'code_of_canon_law',
