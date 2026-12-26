@@ -60,6 +60,8 @@ jobs:
             scripts:
               - 'app/assets/bible/cpdv/scripts/**'
               - 'app/tool/search/**'
+              - 'app/firebase.json'
+              - 'docs/index.html'
               - 'marketing/**'
               - '.github/workflows/test.yml'
 

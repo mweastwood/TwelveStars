@@ -198,7 +198,6 @@ def _make_vellum_background(width: int, height: int):
     """Create a subtle warm Illuminated Vellum gradient background."""
     from PIL import Image
 
-    bg = Image.new("RGB", (width, height), VELLUM_BG)
     # Build low-res radial gradient then upscale smoothly for speed & zero banding.
     gw, gh = 160, max(80, int(round(160 * height / width)))
     grad = Image.new("RGB", (gw, gh))
@@ -522,26 +521,61 @@ def render_wide_banner(
     return canvas.convert("RGB")
 
 
-def _extract_privacy_sections(docs_index: Path) -> str:
-    """Reuse the existing Privacy Policy body from docs/index.html if present."""
+def _safe_json_for_script(obj: Any) -> str:
+    """Serialize JSON safely for inline <script> blocks (prevents </script> breakouts)."""
+    raw = json.dumps(obj, ensure_ascii=False)
+    return (
+        raw.replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
+def _extract_privacy_inner_html(docs_index: Path) -> str:
+    """Extract inner HTML of docs/index.html's <main> so privacy.html keeps <h1> inside <main>."""
     if docs_index.exists():
         text = docs_index.read_text(encoding="utf-8")
-        start = text.find("<main")
-        end = text.find("</main>")
-        if start != -1 and end != -1:
-            return text[start : end + len("</main>")]
-    return """<main>
-      <section class="card">
-        <h2>Privacy Policy</h2>
-        <p>Twelve Stars is an offline-first application. Your bookmarks, notes, reading history, and preferences stay locally on your device. No account is required and no advertisements or tracking SDKs are included.</p>
-      </section>
-    </main>"""
+        start_tag = text.find("<main")
+        end_tag = text.find("</main>")
+        if start_tag != -1 and end_tag != -1:
+            inner_start = text.find(">", start_tag)
+            if inner_start != -1 and inner_start < end_tag:
+                return text[inner_start + 1 : end_tag].strip()
+    return """<h2>Privacy Policy</h2>
+        <p>Twelve Stars is an offline-first application. Your bookmarks, notes, reading history, and preferences stay locally on your device. No account is required and no advertisements or tracking SDKs are included.</p>"""
 
 
-def render_site_html(manifest: dict[str, Any]) -> str:
+def render_site_html(
+    manifest: dict[str, Any],
+    image_dims: dict[str, tuple[int, int]] | None = None,
+) -> str:
     brand = manifest["brand"]
     screenshots = manifest["screenshots"]
     featured = [s for s in screenshots if s.get("featured_web", False)]
+    if not featured:
+        raise ValueError("Manifest must mark at least one screenshot with featured_web=true")
+
+    dims = image_dims or {}
+
+    def _dims_for(slug: str, device: str) -> tuple[int, int]:
+        if slug in dims:
+            return dims[slug]
+        return (426, 426) if device == "wear" else (720, 1459)
+
+    wear_items = [
+        {
+            "slug": s["slug"],
+            "alt": s["alt"],
+            "width": _dims_for(s["slug"], "wear")[0],
+            "height": _dims_for(s["slug"], "wear")[1],
+        }
+        for s in sorted(
+            (s for s in screenshots if s["device"] == "wear"),
+            key=lambda x: int(x["play_store_order"]),
+        )
+    ]
 
     tab_buttons_html = []
     panel_data = []
@@ -553,9 +587,12 @@ def render_site_html(manifest: dict[str, Any]) -> str:
             raw_kicker.split("·", 1)[-1].strip() if "·" in raw_kicker else raw_kicker
         )
         numbered_kicker = f"{idx + 1:02d} · {kicker_label}"
+        w, h = _dims_for(slug, s["device"])
         tab_buttons_html.append(
             f"""            <button class="tab-item{active_cls}" type="button" role="tab"
               aria-selected="{'true' if idx == 0 else 'false'}"
+              aria-controls="preview-stage"
+              tabindex="{'0' if idx == 0 else '-1'}"
               data-slug="{html.escape(slug)}"
               id="tab-{html.escape(slug)}">
               <div class="t-num">{html.escape(numbered_kicker)}</div>
@@ -563,19 +600,46 @@ def render_site_html(manifest: dict[str, Any]) -> str:
               <p>{html.escape(s['web_summary'])}</p>
             </button>"""
         )
-        panel_data.append(
-            {
-                "slug": slug,
-                "device": s["device"],
-                "alt": s["alt"],
-                "headline": s["headline"],
-                "subheadline": s["subheadline"],
-            }
-        )
+        entry_payload: dict[str, Any] = {
+            "slug": slug,
+            "device": s["device"],
+            "alt": s["alt"],
+            "headline": s["headline"],
+            "subheadline": s["subheadline"],
+            "width": w,
+            "height": h,
+        }
+        if s["device"] == "wear":
+            entry_payload["wearItems"] = wear_items
+        panel_data.append(entry_payload)
 
     first = featured[0]
     first_slug = html.escape(first["slug"])
-    panel_json = json.dumps(panel_data, ensure_ascii=False)
+    first_w, first_h = _dims_for(first["slug"], first["device"])
+    if first["device"] == "wear":
+        bezel_items = []
+        for wi in wear_items:
+            ws = html.escape(wi["slug"])
+            bezel_items.append(
+                f"""            <div class="wear-bezel">
+              <picture>
+                <source srcset="/marketing-assets/screenshots/{ws}.webp" type="image/webp">
+                <img src="/marketing-assets/screenshots/{ws}.png" alt="{html.escape(wi['alt'])}" width="{wi['width']}" height="{wi['height']}">
+              </picture>
+            </div>"""
+            )
+        initial_preview_html = (
+            '<div class="wear-pair">\n' + "\n".join(bezel_items) + "\n          </div>"
+        )
+    else:
+        initial_preview_html = f"""<div class="device-bezel">
+            <picture>
+              <source srcset="/marketing-assets/screenshots/{first_slug}.webp" type="image/webp">
+              <img src="/marketing-assets/screenshots/{first_slug}.png" alt="{html.escape(first['alt'])}" width="{first_w}" height="{first_h}">
+            </picture>
+          </div>"""
+
+    panel_json = _safe_json_for_script(panel_data)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -1132,13 +1196,8 @@ def render_site_html(manifest: dict[str, Any]) -> str:
         <div class="tab-list" role="tablist" aria-label="Twelve Stars features">
 {chr(10).join(tab_buttons_html)}
         </div>
-        <div class="preview-col" id="preview-stage" aria-live="polite">
-          <div class="device-bezel">
-            <picture>
-              <source srcset="/marketing-assets/screenshots/{first_slug}.webp" type="image/webp">
-              <img src="/marketing-assets/screenshots/{first_slug}.png" alt="{html.escape(first['alt'])}" width="720" height="1459">
-            </picture>
-          </div>
+        <div class="preview-col" id="preview-stage" role="tabpanel" aria-labelledby="tab-{first_slug}" aria-live="polite">
+          {initial_preview_html}
           <p class="preview-caption">{html.escape(first['subheadline'])}</p>
         </div>
       </div>
@@ -1200,48 +1259,75 @@ def render_site_html(manifest: dict[str, Any]) -> str:
       const screens = {panel_json};
       const bySlug = Object.fromEntries(screens.map(s => [s.slug, s]));
       const stage = document.getElementById('preview-stage');
-      const tabs = document.querySelectorAll('.tab-item[data-slug]');
+      const tabs = Array.from(document.querySelectorAll('.tab-item[data-slug]'));
 
-      function renderPreview(item) {{
-        if (item.device === 'wear') {{
-          stage.innerHTML = `
-            <div class="wear-pair">
-              <div class="wear-bezel">
-                <picture>
-                  <source srcset="/marketing-assets/screenshots/wear-watchface.webp" type="image/webp">
-                  <img src="/marketing-assets/screenshots/wear-watchface.png" alt="${{item.alt}}" width="426" height="426">
-                </picture>
-              </div>
-              <div class="wear-bezel">
-                <picture>
-                  <source srcset="/marketing-assets/screenshots/wear-gospel.webp" type="image/webp">
-                  <img src="/marketing-assets/screenshots/wear-gospel.png" alt="Twelve Stars Wear OS app showing today's Gospel John 1:1-18" width="426" height="426">
-                </picture>
-              </div>
-            </div>
-            <p class="preview-caption">${{item.subheadline}}</p>`;
-          return;
-        }}
-        stage.innerHTML = `
-          <div class="device-bezel">
-            <picture>
-              <source srcset="/marketing-assets/screenshots/${{item.slug}}.webp" type="image/webp">
-              <img src="/marketing-assets/screenshots/${{item.slug}}.png" alt="${{item.alt}}" width="720" height="1459">
-            </picture>
-          </div>
-          <p class="preview-caption">${{item.subheadline}}</p>`;
+      function buildPicture(slug, alt, width, height) {{
+        const pic = document.createElement('picture');
+        const src = document.createElement('source');
+        src.srcset = '/marketing-assets/screenshots/' + encodeURIComponent(slug) + '.webp';
+        src.type = 'image/webp';
+        const img = document.createElement('img');
+        img.src = '/marketing-assets/screenshots/' + encodeURIComponent(slug) + '.png';
+        img.alt = alt;
+        img.width = width;
+        img.height = height;
+        pic.append(src, img);
+        return pic;
       }}
 
-      tabs.forEach(btn => {{
-        btn.addEventListener('click', () => {{
-          tabs.forEach(t => {{
-            t.classList.remove('active');
-            t.setAttribute('aria-selected', 'false');
-          }});
-          btn.classList.add('active');
-          btn.setAttribute('aria-selected', 'true');
-          const item = bySlug[btn.dataset.slug];
-          if (item) renderPreview(item);
+      function renderPreview(item) {{
+        const nodes = [];
+        if (item.device === 'wear') {{
+          const pair = document.createElement('div');
+          pair.className = 'wear-pair';
+          const items = Array.isArray(item.wearItems) && item.wearItems.length
+            ? item.wearItems
+            : [{{ slug: item.slug, alt: item.alt, width: item.width, height: item.height }}];
+          for (const wi of items) {{
+            const bezel = document.createElement('div');
+            bezel.className = 'wear-bezel';
+            bezel.append(buildPicture(wi.slug, wi.alt, wi.width, wi.height));
+            pair.append(bezel);
+          }}
+          nodes.push(pair);
+        }} else {{
+          const bezel = document.createElement('div');
+          bezel.className = 'device-bezel';
+          bezel.append(buildPicture(item.slug, item.alt, item.width, item.height));
+          nodes.push(bezel);
+        }}
+        const caption = document.createElement('p');
+        caption.className = 'preview-caption';
+        caption.textContent = item.subheadline;
+        nodes.push(caption);
+        stage.setAttribute('aria-labelledby', 'tab-' + item.slug);
+        stage.replaceChildren(...nodes);
+      }}
+
+      function activateTab(btn, shouldFocus) {{
+        tabs.forEach(t => {{
+          const active = t === btn;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+          t.setAttribute('tabindex', active ? '0' : '-1');
+        }});
+        if (shouldFocus) btn.focus();
+        const item = bySlug[btn.dataset.slug];
+        if (item) renderPreview(item);
+      }}
+
+      tabs.forEach((btn, idx) => {{
+        btn.addEventListener('click', () => activateTab(btn, false));
+        btn.addEventListener('keydown', (e) => {{
+          let next = -1;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+          else if (e.key === 'Home') next = 0;
+          else if (e.key === 'End') next = tabs.length - 1;
+          if (next !== -1) {{
+            e.preventDefault();
+            activateTab(tabs[next], true);
+          }}
         }});
       }});
     }})();
@@ -1253,14 +1339,14 @@ def render_site_html(manifest: dict[str, Any]) -> str:
 
 def render_privacy_html(manifest: dict[str, Any], docs_index: Path) -> str:
     brand = manifest["brand"]
-    main_html = _extract_privacy_sections(docs_index)
+    inner_html = _extract_privacy_inner_html(docs_index)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Policy — {html.escape(brand['name'])}</title>
-  <meta name="description" content="Privacy Policy for Twelve Stars. Learn how your local data and optional diagnostics are handled.">
+  <meta name="description" content="Privacy Policy for Twelve Stars across Android, Wear OS, and twelvestars.app.">
   <link rel="canonical" href="{html.escape(brand['domain'])}/privacy">
   <meta name="theme-color" content="#faf6ee">
   <link rel="icon" type="image/png" href="/marketing-assets/favicon.png">
@@ -1371,31 +1457,45 @@ def render_privacy_html(manifest: dict[str, Any], docs_index: Path) -> str:
       <a class="back" href="{html.escape(brand['web_app_path'])}">Open Web App →</a>
     </nav>
   </div>
-  <div class="container">
+  <main class="container">
     <h1>Privacy Policy</h1>
     <p class="lead">Twelve Stars — twelvestars.app</p>
-    {main_html}
+    <div class="card">
+      {inner_html}
+    </div>
     <footer>
       <span>© 2026 {html.escape(brand['name'])}</span>
       <a href="/">Back to twelvestars.app</a>
     </footer>
-  </div>
+  </main>
 </body>
 </html>
 """
+
+
+def _reset_dir(path: Path) -> None:
+    if path.exists():
+        shutil.rmtree(path)
+    path.mkdir(parents=True, exist_ok=True)
 
 
 def build_all(manifest_path: Path = MANIFEST_PATH) -> None:
     manifest = load_manifest(manifest_path)
     validate_play_store_metadata(manifest)
 
-    CLEAN_DIR.mkdir(parents=True, exist_ok=True)
     play_phone_dir = PLAY_DIR / "phone"
     play_wear_dir = PLAY_DIR / "wear"
     play_text_dir = PLAY_DIR / "en-US"
     web_shots_dir = SITE_ASSETS_DIR / "screenshots"
-    for d in (play_phone_dir, play_wear_dir, play_text_dir, web_shots_dir, SITE_DIR / "privacy"):
-        d.mkdir(parents=True, exist_ok=True)
+
+    # Prune generated asset directories so reordered/removed entries never leave stale files.
+    for d in (CLEAN_DIR, play_phone_dir, play_wear_dir, play_text_dir, web_shots_dir):
+        _reset_dir(d)
+    # Remove any legacy /privacy/ directory now that privacy.html serves /privacy directly.
+    legacy_privacy_dir = SITE_DIR / "privacy"
+    if legacy_privacy_dir.is_dir():
+        shutil.rmtree(legacy_privacy_dir)
+    SITE_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
     # 1. Write validated Play Store text listing files
     ps = manifest["play_store"]
@@ -1409,6 +1509,7 @@ def build_all(manifest_path: Path = MANIFEST_PATH) -> None:
 
     # 2. Clean raw captures & generate web + Play Store screenshots
     cleaned_by_slug: dict[str, Any] = {}
+    web_dims_by_slug: dict[str, tuple[int, int]] = {}
     for entry in manifest["screenshots"]:
         raw_path = RAW_DIR / entry["raw_file"]
         if not raw_path.exists():
@@ -1417,20 +1518,25 @@ def build_all(manifest_path: Path = MANIFEST_PATH) -> None:
         slug = entry["slug"]
         device = entry["device"]
         order = int(entry["play_store_order"])
+        used_on_web = bool(entry.get("featured_web", False)) or device == "wear"
 
         if device == "phone":
             cleaned = clean_phone_screenshot(raw_path)
             cleaned.save(CLEAN_DIR / f"{slug}.png", format="PNG", optimize=True)
             cleaned_by_slug[slug] = cleaned
 
-            # Web-optimized retina capture (720px wide WebP + PNG fallback)
-            web_w = 720
-            web_h = int(round(cleaned.height * (web_w / cleaned.width)))
-            from PIL import Image
+            if used_on_web:
+                # Web-optimized retina capture (720px wide WebP + PNG fallback)
+                web_w = 720
+                web_h = int(round(cleaned.height * (web_w / cleaned.width)))
+                from PIL import Image
 
-            web_im = cleaned.resize((web_w, web_h), Image.Resampling.LANCZOS)
-            web_im.save(web_shots_dir / f"{slug}.webp", format="WEBP", quality=90, method=6)
-            web_im.save(web_shots_dir / f"{slug}.png", format="PNG", optimize=True)
+                web_im = cleaned.resize((web_w, web_h), Image.Resampling.LANCZOS)
+                web_im.save(
+                    web_shots_dir / f"{slug}.webp", format="WEBP", quality=90, method=6
+                )
+                web_im.save(web_shots_dir / f"{slug}.png", format="PNG", optimize=True)
+                web_dims_by_slug[slug] = (web_w, web_h)
 
             # Framed 1080x1920 Google Play promo screenshot
             promo = render_play_phone_promo(cleaned, entry)
@@ -1445,8 +1551,12 @@ def build_all(manifest_path: Path = MANIFEST_PATH) -> None:
             cleaned.save(CLEAN_DIR / f"{slug}.png", format="PNG", optimize=True)
             cleaned_by_slug[slug] = cleaned
 
-            cleaned.save(web_shots_dir / f"{slug}.webp", format="WEBP", quality=92, method=6)
-            cleaned.save(web_shots_dir / f"{slug}.png", format="PNG", optimize=True)
+            if used_on_web:
+                cleaned.save(
+                    web_shots_dir / f"{slug}.webp", format="WEBP", quality=92, method=6
+                )
+                cleaned.save(web_shots_dir / f"{slug}.png", format="PNG", optimize=True)
+                web_dims_by_slug[slug] = cleaned.size
 
             wear_sq = render_play_wear_square(cleaned, size=450)
             wear_sq.save(
@@ -1483,9 +1593,11 @@ def build_all(manifest_path: Path = MANIFEST_PATH) -> None:
     )
     og_banner.save(SITE_ASSETS_DIR / "og-banner.png", format="PNG", optimize=True)
 
-    # 4. Generate static website HTML + robots.txt + sitemap.xml
-    (SITE_DIR / "index.html").write_text(render_site_html(manifest), encoding="utf-8")
-    (SITE_DIR / "privacy" / "index.html").write_text(
+    # 4. Generate static website HTML (privacy.html for clean HTTP 200 at /privacy)
+    (SITE_DIR / "index.html").write_text(
+        render_site_html(manifest, image_dims=web_dims_by_slug), encoding="utf-8"
+    )
+    (SITE_DIR / "privacy.html").write_text(
         render_privacy_html(manifest, REPO_ROOT / "docs/index.html"), encoding="utf-8"
     )
 
@@ -1548,7 +1660,23 @@ def assemble_web_hosting(build_web_dir: Path, site_dir: Path = SITE_DIR) -> None
         )
 
     # Guard against colliding with Flutter's reserved runtime paths.
-    reserved = {"app.html", "assets", "flutter_bootstrap.js", "main.dart.js", "sqlite3.wasm", "drift_worker.js", "manifest.json"}
+    reserved = {
+        "app.html",
+        "assets",
+        "canvaskit",
+        "icons",
+        "flutter.js",
+        "flutter_bootstrap.js",
+        "flutter_service_worker.js",
+        "main.dart.js",
+        "main.dart.wasm",
+        "main.dart.mjs",
+        "sqlite3.wasm",
+        "drift_worker.js",
+        "manifest.json",
+        "version.json",
+        "favicon.png",
+    }
     for child in site_dir.iterdir():
         if child.name in reserved:
             raise RuntimeError(
@@ -1556,10 +1684,14 @@ def assemble_web_hosting(build_web_dir: Path, site_dir: Path = SITE_DIR) -> None
             )
         dest = build_web_dir / child.name
         if child.is_dir():
-            if dest.exists():
+            if dest.is_dir():
                 shutil.rmtree(dest)
+            elif dest.exists() or dest.is_symlink():
+                dest.unlink()
             shutil.copytree(child, dest)
         else:
+            if dest.is_dir():
+                shutil.rmtree(dest)
             shutil.copy2(child, dest)
 
     print(

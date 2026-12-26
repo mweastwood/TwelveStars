@@ -5,6 +5,8 @@ from __future__ import annotations
 import copy
 import json
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -92,47 +94,117 @@ class MarketingPipelineTests(unittest.TestCase):
             self.assertEqual(og.size, (1200, 630))
             self.assertEqual(og.mode, "RGB")
 
-        # Play Store phone & wear screenshots
+        expected_phone_files: set[str] = set()
+        expected_wear_files: set[str] = set()
+        expected_web_files: set[str] = set()
+
         for entry in manifest["screenshots"]:
             slug = entry["slug"]
             order = int(entry["play_store_order"])
+            used_on_web = bool(entry.get("featured_web", False)) or entry["device"] == "wear"
             if entry["device"] == "phone":
-                with Image.open(
-                    pipeline.PLAY_DIR / "phone" / f"{order:02d}_{slug}.png"
-                ) as promo:
+                fname = f"{order:02d}_{slug}.png"
+                expected_phone_files.add(fname)
+                with Image.open(pipeline.PLAY_DIR / "phone" / fname) as promo:
                     self.assertEqual(promo.size, (1080, 1920))
                     self.assertEqual(promo.mode, "RGB")
             else:
-                with Image.open(
-                    pipeline.PLAY_DIR / "wear" / f"{order:02d}_{slug}.png"
-                ) as wear:
+                fname = f"{order:02d}_{slug}.png"
+                expected_wear_files.add(fname)
+                with Image.open(pipeline.PLAY_DIR / "wear" / fname) as wear:
                     self.assertEqual(wear.size, (450, 450))
                     self.assertEqual(wear.mode, "RGB")
-            self.assertTrue(
-                (pipeline.SITE_ASSETS_DIR / "screenshots" / f"{slug}.webp").exists()
-            )
-            self.assertTrue(
-                (pipeline.SITE_ASSETS_DIR / "screenshots" / f"{slug}.png").exists()
-            )
+            if used_on_web:
+                expected_web_files.add(f"{slug}.webp")
+                expected_web_files.add(f"{slug}.png")
 
-        # Play Store en-US text exports
-        for name in ("title.txt", "short_description.txt", "full_description.txt"):
-            self.assertTrue((pipeline.PLAY_DIR / "en-US" / name).exists())
+        # Verify exact file sets (no stale/extra files) and Google Play <= 8 screenshot limit.
+        actual_phone_files = {p.name for p in (pipeline.PLAY_DIR / "phone").iterdir()}
+        actual_wear_files = {p.name for p in (pipeline.PLAY_DIR / "wear").iterdir()}
+        actual_web_files = {
+            p.name for p in (pipeline.SITE_ASSETS_DIR / "screenshots").iterdir()
+        }
+        self.assertEqual(actual_phone_files, expected_phone_files)
+        self.assertEqual(actual_wear_files, expected_wear_files)
+        self.assertEqual(actual_web_files, expected_web_files)
+        self.assertLessEqual(len(actual_phone_files), 8)
+        self.assertLessEqual(len(actual_wear_files), 8)
+        self.assertNotIn("bible-study.png", actual_web_files)
+        self.assertNotIn("bible-study.webp", actual_web_files)
 
-    def test_generated_site_html_structure_and_links(self) -> None:
+    def test_checked_in_text_and_html_outputs_are_fresh(self) -> None:
+        manifest = pipeline.load_manifest()
+        ps = manifest["play_store"]
+        self.assertEqual(
+            (pipeline.PLAY_DIR / "en-US" / "title.txt").read_text(encoding="utf-8"),
+            ps["title"].strip() + "\n",
+        )
+        self.assertEqual(
+            (pipeline.PLAY_DIR / "en-US" / "short_description.txt").read_text(encoding="utf-8"),
+            ps["short_description"].strip() + "\n",
+        )
+        self.assertEqual(
+            (pipeline.PLAY_DIR / "en-US" / "full_description.txt").read_text(encoding="utf-8"),
+            ps["full_description"].strip() + "\n",
+        )
+
+        # Measure actual web screenshot dimensions to assert exact index.html freshness.
+        dims: dict[str, tuple[int, int]] = {}
+        for p in (pipeline.SITE_ASSETS_DIR / "screenshots").glob("*.png"):
+            with Image.open(p) as im:
+                dims[p.stem] = im.size
+        self.assertEqual(
+            (pipeline.SITE_DIR / "index.html").read_text(encoding="utf-8"),
+            pipeline.render_site_html(manifest, image_dims=dims),
+        )
+        self.assertEqual(
+            (pipeline.SITE_DIR / "privacy.html").read_text(encoding="utf-8"),
+            pipeline.render_privacy_html(manifest, pipeline.REPO_ROOT / "docs/index.html"),
+        )
+        # Ensure legacy directory index was removed so /privacy returns HTTP 200 directly.
+        self.assertFalse((pipeline.SITE_DIR / "privacy").exists())
+
+    def test_generated_site_html_structure_accessibility_and_privacy(self) -> None:
         index_html = (pipeline.SITE_DIR / "index.html").read_text(encoding="utf-8")
-        # Single H1, canonical domain, all 4 CTAs, sequential 01..07 numbering
+        # Single H1, canonical domain, all 4 CTAs, sequential 01..07 numbering, WAI-ARIA tabpanel
         self.assertEqual(len(re.findall(r"<h1\b", index_html)), 1)
         self.assertIn('rel="canonical" href="https://twelvestars.app/"', index_html)
         self.assertIn('href="/missal"', index_html)
-        self.assertIn("play.google.com/store/apps/details?id=com.mweastwood.twelve_stars", index_html)
+        self.assertIn(
+            "play.google.com/store/apps/details?id=com.mweastwood.twelve_stars",
+            index_html,
+        )
         self.assertIn("Coming Soon", index_html)
         self.assertIn("github.com/mweastwood/TwelveStars", index_html)
         self.assertIn("07 · WEAR OS COMPANION", index_html)
         self.assertNotIn("08 · WEAR OS COMPANION", index_html)
-        self.assertTrue((pipeline.SITE_DIR / "privacy" / "index.html").exists())
+        self.assertIn('aria-controls="preview-stage"', index_html)
+        self.assertIn('role="tabpanel"', index_html)
+        self.assertNotIn("innerHTML", index_html)
+
+        # Privacy Policy checks: H1 inside <main>, actionable contact link, no Analytics contradiction
+        privacy_html = (pipeline.SITE_DIR / "privacy.html").read_text(encoding="utf-8")
+        self.assertRegex(privacy_html, r"<main[^>]*>\s*<h1>Privacy Policy</h1>")
+        self.assertIn("github.com/mweastwood/TwelveStars/issues", privacy_html)
+        self.assertNotIn("Firebase Analytics", privacy_html)
+        self.assertNotIn("Firebase Crashlytics", privacy_html)
         self.assertTrue((pipeline.SITE_DIR / "robots.txt").exists())
         self.assertTrue((pipeline.SITE_DIR / "sitemap.xml").exists())
+
+    def test_render_site_html_escapes_quotes_html_and_script_breakouts(self) -> None:
+        manifest = copy.deepcopy(pipeline.load_manifest())
+        evil = 'Quote "test" <b>bold</b> & </script><script>alert(1)</script>'
+        manifest["screenshots"][0]["alt"] = evil
+        manifest["screenshots"][0]["subheadline"] = evil
+
+        rendered = pipeline.render_site_html(manifest)
+        self.assertNotIn("innerHTML", rendered)
+        # Raw </script> breakout must never appear inside the inline script data
+        script_blocks = re.findall(r"<script>(.*?)</script>", rendered, flags=re.S)
+        self.assertEqual(len(script_blocks), 1)
+        self.assertNotIn("</script>", script_blocks[0])
+        self.assertIn("\\u003c/script\\u003e", script_blocks[0])
+        self.assertIn("&quot;test&quot;", rendered)
 
     def test_assemble_web_hosting_moves_flutter_index_and_is_idempotent(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -147,35 +219,95 @@ class MarketingPipelineTests(unittest.TestCase):
             (build_dir / "assets" / "AssetManifest.json").write_text("{}", encoding="utf-8")
 
             pipeline.assemble_web_hosting(build_dir)
-            # Flutter SPA moved to app.html; marketing site now at index.html
-            self.assertIn("flutter_bootstrap.js", (build_dir / "app.html").read_text(encoding="utf-8"))
-            self.assertIn("twelvestars.app", (build_dir / "index.html").read_text(encoding="utf-8"))
-            self.assertTrue((build_dir / "privacy" / "index.html").exists())
+            self.assertIn(
+                "flutter_bootstrap.js", (build_dir / "app.html").read_text(encoding="utf-8")
+            )
+            self.assertIn(
+                "twelvestars.app", (build_dir / "index.html").read_text(encoding="utf-8")
+            )
+            self.assertTrue((build_dir / "privacy.html").exists())
             self.assertTrue((build_dir / "marketing-assets" / "og-banner.png").exists())
             self.assertTrue((build_dir / "assets" / "AssetManifest.json").exists())
 
             # Idempotent on repeat invocation
             pipeline.assemble_web_hosting(build_dir)
-            self.assertIn("flutter_bootstrap.js", (build_dir / "app.html").read_text(encoding="utf-8"))
+            self.assertIn(
+                "flutter_bootstrap.js", (build_dir / "app.html").read_text(encoding="utf-8")
+            )
 
-    def test_assemble_web_hosting_blocks_flutter_asset_collision(self) -> None:
+    def test_assemble_web_hosting_runs_stdlib_only_without_pillow(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             build_dir = Path(tmp) / "build_web"
-            site_dir = Path(tmp) / "bad_site"
             build_dir.mkdir()
-            site_dir.mkdir()
-            (build_dir / "index.html").write_text("flutter_bootstrap.js", encoding="utf-8")
-            (site_dir / "index.html").write_text("<html>marketing</html>", encoding="utf-8")
-            (site_dir / "assets").mkdir()
+            (build_dir / "index.html").write_text(
+                '<script src="flutter_bootstrap.js"></script>', encoding="utf-8"
+            )
+            code = (
+                "import sys; sys.modules['PIL'] = None; "
+                "from marketing import build_marketing_assets as m; "
+                f"raise SystemExit(m.main(['--assemble-web', {str(build_dir)!r}]))"
+            )
+            res = subprocess.run(
+                [sys.executable, "-c", code],
+                cwd=str(pipeline.REPO_ROOT),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            self.assertTrue((build_dir / "app.html").exists())
+            self.assertTrue((build_dir / "privacy.html").exists())
 
-            with self.assertRaises(RuntimeError):
-                pipeline.assemble_web_hosting(build_dir, site_dir=site_dir)
+    def test_assemble_web_hosting_blocks_flutter_runtime_collisions(self) -> None:
+        for colliding in ("assets", "canvaskit", "icons", "version.json", "favicon.png"):
+            with tempfile.TemporaryDirectory() as tmp:
+                build_dir = Path(tmp) / "build_web"
+                site_dir = Path(tmp) / "bad_site"
+                build_dir.mkdir()
+                site_dir.mkdir()
+                (build_dir / "index.html").write_text("flutter_bootstrap.js", encoding="utf-8")
+                (site_dir / "index.html").write_text("<html>marketing</html>", encoding="utf-8")
+                target = site_dir / colliding
+                if "." in colliding:
+                    target.write_text("x", encoding="utf-8")
+                else:
+                    target.mkdir()
 
-    def test_firebase_json_rewrites_to_app_html(self) -> None:
-        cfg = json.loads((pipeline.REPO_ROOT / "app/firebase.json").read_text(encoding="utf-8"))
-        rewrites = cfg["hosting"]["rewrites"]
-        self.assertEqual(rewrites, [{"source": "**", "destination": "/app.html"}])
-        self.assertTrue(cfg["hosting"]["cleanUrls"])
+                with self.assertRaises(RuntimeError):
+                    pipeline.assemble_web_hosting(build_dir, site_dir=site_dir)
+
+    def test_firebase_json_hosting_rules(self) -> None:
+        cfg = json.loads(
+            (pipeline.REPO_ROOT / "app/firebase.json").read_text(encoding="utf-8")
+        )
+        hosting = cfg["hosting"]
+        self.assertEqual(hosting["rewrites"], [{"source": "**", "destination": "/app.html"}])
+        self.assertTrue(hosting["cleanUrls"])
+        self.assertIs(hosting["trailingSlash"], False)
+
+        # Unhashed /marketing-assets/** must not set immutable 1-year caching
+        marketing_headers = [
+            h for h in hosting["headers"] if h.get("source") == "/marketing-assets/**"
+        ]
+        self.assertEqual(len(marketing_headers), 1)
+        cache_val = marketing_headers[0]["headers"][0]["value"]
+        self.assertNotIn("immutable", cache_val)
+
+        # Clean URLs & rewritten SPA routes must match a regex no-cache rule
+        regex_rules = [h for h in hosting["headers"] if "regex" in h]
+        self.assertEqual(len(regex_rules), 1)
+        pattern = re.compile(regex_rules[0]["regex"])
+        for route in ("/", "/privacy", "/missal", "/bible/JHN/3", "/library", "/search"):
+            self.assertRegex(route, pattern)
+        for static_asset in (
+            "/marketing-assets/og-banner.png",
+            "/assets/AssetManifest.json",
+            "/canvaskit/canvaskit.wasm",
+            "/icons/Icon-192.png",
+            "/flutter_bootstrap.js",
+            "/sqlite3.wasm",
+        ):
+            self.assertNotRegex(static_asset, pattern)
 
 
 if __name__ == "__main__":

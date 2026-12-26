@@ -13,7 +13,7 @@ Single source of truth unifying **`https://twelvestars.app`** and the **Google P
   - `wear/01_wear-watchface.png`, `02_wear-gospel.png` (`450×450` opaque RGB on `#000000`)
   - `feature_graphic.png` (`1024×500` RGB)
   - `en-US/title.txt`, `short_description.txt`, `full_description.txt`
-- `marketing/site/` — Static `twelvestars.app` landing page (`index.html`), Privacy Policy (`privacy/index.html`), `robots.txt`, `sitemap.xml`, and WebP/PNG assets under `marketing-assets/`.
+- `marketing/site/` — Static `twelvestars.app` landing page (`index.html`), Privacy Policy (`privacy.html`), `robots.txt`, `sitemap.xml`, and WebP/PNG assets under `marketing-assets/`.
 
 ## Updating Screenshots or Copy
 
@@ -35,11 +35,11 @@ Both `.github/workflows/deploy_prod.yml` and `.github/workflows/deploy_dev.yml` 
 python3 ../marketing/build_marketing_assets.py --assemble-web build/web
 ```
 
-right after `flutter build web`. That step moves Flutter's SPA entrypoint from `index.html` to `app.html` and copies `marketing/site/` into `app/build/web/`. Combined with `app/firebase.json` (`"cleanUrls": true` and rewrite `** -> /app.html`):
+right after `flutter build web`. That step moves Flutter's SPA entrypoint from `index.html` to `app.html` and copies `marketing/site/` into `app/build/web/`. Combined with `app/firebase.json` (`"cleanUrls": true`, `"trailingSlash": false`, and rewrite `** -> /app.html`):
 
 - `https://twelvestars.app/` → instant static marketing landing page (`index.html`)
-- `https://twelvestars.app/privacy` → static Privacy Policy (`privacy/index.html`)
-- `https://twelvestars.app/missal`, `/bible/...`, `/library/...`, `/prayers`, `/search`, `/rosary`, `/saints`, `/notes`, `/settings` → rewritten to `/app.html` (Flutter Web App at root paths with zero `--base-href` changes)
+- `https://twelvestars.app/privacy` → static Privacy Policy (`privacy.html`, HTTP 200 without redirect)
+- `https://twelvestars.app/missal`, `/bible/...`, `/library/...`, `/prayers`, `/prayers/rosary`, `/search`, `/saints`, `/notes`, `/settings` → rewritten to `/app.html` (Flutter Web App at root paths with zero `--base-href` changes)
 
 ## Connecting `twelvestars.app` in Firebase Console (One-Time DNS Setup)
 
