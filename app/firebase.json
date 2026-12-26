@@ -28,7 +28,7 @@
         ]
       },
       {
-        "regex": "^(?!/marketing-assets/|/assets/|/canvaskit/|/icons/|.*\\.[a-zA-Z0-9]+$).*$",
+        "regex": "^(/|/(privacy|missal|prayers|bible|notes|library|search|saints|discernment|settings)(/.*)?)$",
         "headers": [
           {
             "key": "Cache-Control",

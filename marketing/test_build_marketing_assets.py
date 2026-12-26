@@ -293,11 +293,31 @@ class MarketingPipelineTests(unittest.TestCase):
         cache_val = marketing_headers[0]["headers"][0]["value"]
         self.assertNotIn("immutable", cache_val)
 
-        # Clean URLs & rewritten SPA routes must match a regex no-cache rule
+        # Clean URLs & rewritten SPA routes must match a pure RE2 regex no-cache rule
         regex_rules = [h for h in hosting["headers"] if "regex" in h]
         self.assertEqual(len(regex_rules), 1)
-        pattern = re.compile(regex_rules[0]["regex"])
-        for route in ("/", "/privacy", "/missal", "/bible/JHN/3", "/library", "/search"):
+        raw_regex = regex_rules[0]["regex"]
+        # Firebase Hosting uses RE2, which rejects lookarounds and backreferences.
+        for forbidden in ("(?=", "(?!", "(?<=", "(?<!"):
+            self.assertNotIn(forbidden, raw_regex)
+        self.assertIsNone(re.search(r"\\[1-9]", raw_regex))
+
+        pattern = re.compile(raw_regex)
+        for route in (
+            "/",
+            "/privacy",
+            "/missal",
+            "/prayers",
+            "/prayers/rosary",
+            "/bible/JHN/3",
+            "/library",
+            "/library/themes/sacraments.eucharist",
+            "/search",
+            "/saints",
+            "/notes",
+            "/discernment",
+            "/settings",
+        ):
             self.assertRegex(route, pattern)
         for static_asset in (
             "/marketing-assets/og-banner.png",
@@ -306,8 +326,25 @@ class MarketingPipelineTests(unittest.TestCase):
             "/icons/Icon-192.png",
             "/flutter_bootstrap.js",
             "/sqlite3.wasm",
+            "/drift_worker.js",
+            "/manifest.json",
+            "/version.json",
+            "/favicon.png",
         ):
             self.assertNotRegex(static_asset, pattern)
+
+    def test_copy_is_evergreen_without_brittle_counts(self) -> None:
+        index_html = (pipeline.SITE_DIR / "index.html").read_text(encoding="utf-8")
+        short_desc = (
+            pipeline.PLAY_DIR / "en-US" / "short_description.txt"
+        ).read_text(encoding="utf-8")
+        full_desc = (
+            pipeline.PLAY_DIR / "en-US" / "full_description.txt"
+        ).read_text(encoding="utf-8")
+        for text in (index_html, short_desc, full_desc):
+            for brittle in ("122", "257,000", "257k+", "223"):
+                self.assertNotIn(brittle, text)
+        self.assertNotIn("parallel", short_desc.lower())
 
 
 if __name__ == "__main__":

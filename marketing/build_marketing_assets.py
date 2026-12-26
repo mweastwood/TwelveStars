@@ -397,6 +397,7 @@ def render_wide_banner(
     search_im,
     watch_rgba,
     icon_path: Path,
+    brand: dict[str, Any],
 ):
     """Render both the 1024x500 Play Store Feature Graphic and 1200x630 OG Banner."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -418,16 +419,17 @@ def render_wide_banner(
     left_x = int(round(58 * s))
     icon_size = int(round(70 * s))
     if icon_path.exists():
-        icon = Image.open(icon_path).convert("RGBA").resize(
-            (icon_size, icon_size), Image.Resampling.LANCZOS
-        )
+        with Image.open(icon_path) as raw_icon:
+            icon = raw_icon.convert("RGBA").resize(
+                (icon_size, icon_size), Image.Resampling.LANCZOS
+            )
         icon_round = _round_corners(icon, int(round(16 * s)))
         canvas.alpha_composite(icon_round, (left_x, int(round(62 * s))))
 
     title_font = _serif_display(int(round(48 * s)))
     draw.text(
         (left_x + icon_size + int(round(18 * s)), int(round(72 * s))),
-        "Twelve Stars",
+        brand["name"],
         font=title_font,
         fill=(*INK_DARK, 255),
     )
@@ -435,7 +437,7 @@ def render_wide_banner(
     lead_font = _serif_bold(int(round(27 * s)))
     lead_lines = _wrap_text(
         draw,
-        "Daily Roman Missal, Catholic Bible & 122-Volume Library.",
+        brand["banner_headline"],
         lead_font,
         max_width=int(round(445 * s)),
     )
@@ -447,7 +449,7 @@ def render_wide_banner(
     body_font = _sans_regular(int(round(19 * s)))
     body_lines = _wrap_text(
         draw,
-        "7 parallel Bible translations · Unified offline search across 257,000+ passages · Bilingual prayers & Rosary · Wear OS.",
+        brand["banner_subtext"],
         body_font,
         max_width=int(round(445 * s)),
     )
@@ -460,7 +462,7 @@ def render_wide_banner(
     foot_font = _sans_bold(int(round(15 * s)))
     draw.text(
         (left_x, height - int(round(68 * s))),
-        "FREE  ·  OFFLINE  ·  OPEN SOURCE  ·  TWELVESTARS.APP",
+        brand["banner_footer"],
         font=foot_font,
         fill=(*GOLD_ACCENT, 255),
     )
@@ -839,31 +841,6 @@ def render_site_html(
       margin-left: 2px;
     }}
 
-    /* At-a-Glance Corpus Numbers */
-    .metrics {{
-      max-width: 980px;
-      margin: 8px auto 40px;
-      padding: 20px 24px;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 16px;
-      text-align: center;
-    }}
-    .metric-val {{
-      font-family: var(--serif);
-      font-size: 32px;
-      font-weight: 700;
-      color: var(--navy);
-      line-height: 1.05;
-    }}
-    .metric-lbl {{
-      font-size: 12.5px;
-      color: var(--ink-muted);
-      margin-top: 4px;
-    }}
-
     /* Interactive Real-Screenshot Showcase */
     .showcase-section {{
       max-width: 1120px;
@@ -1124,8 +1101,6 @@ def render_site_html(
       .showcase-frame {{ grid-template-columns: 1fr; padding: 20px; }}
       .preview-col {{ order: -1; min-height: auto; position: static; padding-bottom: 8px; }}
       .usage-grid {{ grid-template-columns: 1fr; }}
-      .metrics {{ grid-template-columns: repeat(2, 1fr); }}
-      .metrics > div:last-child {{ grid-column: 1 / -1; }}
       .hide-sm {{ display: none; }}
     }}
   </style>
@@ -1183,14 +1158,6 @@ def render_site_html(
       </div>
     </header>
 
-    <section class="metrics" aria-label="Bundled offline content">
-      <div><div class="metric-val">7</div><div class="metric-lbl">Bible Translations</div></div>
-      <div><div class="metric-val">122</div><div class="metric-lbl">Library Volumes</div></div>
-      <div><div class="metric-val">257k+</div><div class="metric-lbl">Searchable Passages</div></div>
-      <div><div class="metric-val">223</div><div class="metric-lbl">Saints &amp; Doctors</div></div>
-      <div><div class="metric-val">$0</div><div class="metric-lbl">Free &amp; Offline</div></div>
-    </section>
-
     <section id="features" class="showcase-section" aria-label="App feature showcase">
       <div class="showcase-frame">
         <div class="tab-list" role="tablist" aria-label="Twelve Stars features">
@@ -1232,7 +1199,7 @@ def render_site_html(
       <div class="try-box">
         <div>
           <h2>Start reading right in your browser.</h2>
-          <p>Jump straight into today's Mass readings, compare Bible translations, browse the Library, or search across 257,000+ passages—no install or sign-in required.</p>
+          <p>Jump straight into today's Mass readings, compare Bible translations side by side, browse the Church Fathers, or search Scripture and Tradition—no install or sign-in required.</p>
         </div>
         <div class="try-links">
           <a class="solid" href="/missal">Today's Missal</a>
@@ -1580,6 +1547,7 @@ def build_all(manifest_path: Path = MANIFEST_PATH) -> None:
         cleaned_by_slug["search"],
         cleaned_by_slug["wear-watchface"],
         icon_src,
+        manifest["brand"],
     )
     feature_graphic.save(PLAY_DIR / "feature_graphic.png", format="PNG", optimize=True)
 
@@ -1590,6 +1558,7 @@ def build_all(manifest_path: Path = MANIFEST_PATH) -> None:
         cleaned_by_slug["search"],
         cleaned_by_slug["wear-watchface"],
         icon_src,
+        manifest["brand"],
     )
     og_banner.save(SITE_ASSETS_DIR / "og-banner.png", format="PNG", optimize=True)
 

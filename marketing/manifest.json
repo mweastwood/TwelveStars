@@ -8,12 +8,15 @@
     "github_url": "https://github.com/mweastwood/TwelveStars",
     "eyebrow": "Daily Roman Missal · Sacred Scripture · Catholic Library · Wear OS",
     "hero_headline": "The Catholic Missal, Bible, and Library—offline and free forever.",
-    "hero_lead": "Follow today's Mass readings, compare seven Bible translations side by side, study 122 volumes of the Church Fathers and Catechisms, and search 257,000 passages instantaneously—with zero accounts, zero ads, and a matching Wear OS companion."
+    "hero_lead": "Follow today's Mass readings, compare Bible translations side by side, read the Church Fathers and Catechisms, and search Scripture and Tradition instantaneously—with zero accounts, zero ads, and a matching Wear OS companion.",
+    "banner_headline": "Daily Roman Missal, Catholic Bible & Patristic Library",
+    "banner_subtext": "Offline Mass readings, side-by-side Bible study, patristic library, bilingual prayers, and a liturgical watch face.",
+    "banner_footer": "FREE  ·  OFFLINE  ·  OPEN SOURCE  ·  TWELVESTARS.APP"
   },
   "play_store": {
     "title": "Twelve Stars",
-    "short_description": "Daily Missal, 7-translation Bible, 122 Catholic books & Wear OS — offline.",
-    "full_description": "Twelve Stars is a free, open-source, offline-first Catholic companion for daily Mass, Scripture study, traditional prayer, and reading the Church Fathers—on Android, Wear OS, and the web at twelvestars.app.\n\nDAILY ROMAN MISSAL\n• Follow the complete liturgical calendar with seasonal colors, solemnities, and saint feast days.\n• Read the full Mass Ordinary and daily readings side by side in English, Latin, and additional languages.\n• Jump straight from any Mass reading into its full chapter in the Bible reader with a single tap.\n\nCATHOLIC BIBLE (7 TRANSLATIONS OFFLINE)\n• Read and compare seven bundled translations side by side, including CPDV, Douay-Rheims, the Latin Vulgate, and the Greek Septuagint.\n• Mark your place with four liturgical bookmark ribbons, save favorite verses, and write personal study notes.\n• See where Church Fathers and Catechisms cite the chapter you are reading.\n\n122-VOLUME CATHOLIC LIBRARY\n• Study Catechisms (Baltimore Catechism Nos. 1–4, Council of Trent), Apostolic and Church Fathers (The Didache, St. Ignatius, St. Athanasius, St. Ambrose, St. Augustine, St. John Chrysostom, St. Thomas Aquinas), and Spiritual Classics (St. Benedict, St. Teresa of Ávila, St. John of the Cross, St. Francis de Sales).\n• Numbered passages, four per-book bookmark ribbons, clickable Scripture citations, and a personal Reading Desk keep long works effortless to read.\n\nUNIFIED OFFLINE SEARCH\n• Search across more than 257,000 indexed passages spanning all Bible translations, all 122 Library volumes, traditional prayers, 223 Saints, and your own Notes & Favorites.\n• Look up single or multiple Bible references (e.g., \"John 6:54; Rom 8:28\") with instant verse cards and citing Church Fathers.\n• Filter by corpus or historical era, expand Catholic synonyms, and sort results chronologically on a Timeline.\n\nPRAYERS, ROSARY & SAINTS\n• Pray traditional Catholic devotions side by side in English and Latin with synchronized phrase highlighting and historical origins.\n• Follow a guided, bead-by-bead Rosary with daily mystery selection, Scripture prompts, and optional daily reminders.\n• Browse 223 Saint biographies and feast days, plus a Confirmation Saint Discernment guide.\n\nWEAR OS COMPANION & WATCH FACE\n• Glance at the liturgical season, feast day, daily Gospel reference, daily Rosary mystery, moon phase, and temperature right on your wrist.\n• Read today's Gospel and pray the Rosary directly on Wear OS—completely offline.\n\nOFFLINE, PRIVATE & OPEN SOURCE\n• Every text, translation, and search index lives locally on your device.\n• No account required, no subscriptions, no paywalls, and no ads.\n• Open source on GitHub and available in any browser at https://twelvestars.app."
+    "short_description": "Offline Catholic Missal, Bible, Church Fathers, Rosary & Wear OS — free forever",
+    "full_description": "Twelve Stars is a free, open-source, offline-first Catholic companion for daily Mass, Scripture study, traditional prayer, and reading the Church Fathers—on Android, Wear OS, and the web at twelvestars.app.\n\nDAILY ROMAN MISSAL\n• Follow the complete liturgical calendar with seasonal colors, solemnities, and saint feast days.\n• Read the full Mass Ordinary and daily readings side by side in English, Latin, and additional languages.\n• Jump straight from any Mass reading into its full chapter in the Bible reader with a single tap.\n\nCATHOLIC BIBLE (SIDE-BY-SIDE TRANSLATIONS)\n• Read and compare bundled Catholic translations verse by verse, including the Latin Vulgate, Douay-Rheims, CPDV, Greek Septuagint, and more.\n• Save favorites, mark your place with four liturgical bookmark ribbons, and write personal study notes on any verse.\n• See where Church Fathers and Catechisms cite the chapter you are reading.\n\nCATHOLIC LIBRARY\n• Study Catechisms (Baltimore Catechism, Council of Trent), Apostolic and Church Fathers (The Didache, St. Ignatius, St. Athanasius, St. Ambrose, St. Augustine, St. John Chrysostom, St. Thomas Aquinas), and Spiritual Classics (St. Benedict, St. Teresa of Ávila, St. John of the Cross, St. Francis de Sales).\n• Numbered passages, four per-book bookmark ribbons, clickable Scripture citations, and a personal Reading Desk keep long works effortless to read.\n\nUNIFIED OFFLINE SEARCH\n• Search instantaneously across the Bible, Catholic Library, traditional prayers, saints, and your personal notes and favorites—completely offline.\n• Look up single or multiple Bible references (e.g., \"John 6:54; Rom 8:28\") with instant verse cards and citing Church Fathers.\n• Filter by source or historical era, expand Catholic synonyms, and sort results chronologically.\n\nPRAYERS, ROSARY & SAINTS\n• Read classic Catholic prayers side by side across languages, with tap-to-match phrases and historical background.\n• Follow a guided, bead-by-bead Rosary with daily mysteries selected automatically, visual progress, and optional daily reminders.\n• Browse saint biographies and feast days, plus a Confirmation Saint Discernment guide.\n\nWEAR OS COMPANION & WATCH FACE\n• Glance at the liturgical season, feast day, daily Gospel reference, daily Rosary mystery, moon phase, and weather right on your wrist.\n• Read today's Gospel and pray the Rosary directly on Wear OS—completely offline.\n\nOFFLINE, PRIVATE & OPEN SOURCE\n• Every text, translation, and search index lives locally on your device.\n• No account required, no subscriptions, no paywalls, and no ads.\n• Open source on GitHub and available in any browser at https://twelvestars.app."
   },
   "screenshots": [
     {
@@ -23,10 +26,10 @@
       "play_store_order": 1,
       "featured_web": true,
       "nav_label": "Daily Missal",
-      "section_kicker": "01 · DAILY ROMAN MISSAL",
-      "headline": "Follow Daily Mass & Jump Into Scripture",
-      "subheadline": "Full liturgical calendar, daily readings, Mass Ordinary, and one-tap links into the Bible in context.",
-      "web_summary": "Read today's Mass readings with liturgical calendar context, bilingual Mass Ordinary prayers, and one-tap jumps from any reading straight into the full Bible chapter.",
+      "section_kicker": "DAILY ROMAN MISSAL",
+      "headline": "Daily Readings & Full Mass Ordinary",
+      "subheadline": "Follow the liturgical year with daily readings, the Mass Ordinary, and direct links to every passage in the Bible.",
+      "web_summary": "Follow the liturgical year with daily readings, bilingual Mass Ordinary prayers, and one-tap links from any reading straight into its full Bible chapter.",
       "alt": "Twelve Stars Daily Missal displaying the First Reading from Isaiah 52:7-10 with a button to open the passage in context in the Bible"
     },
     {
@@ -36,10 +39,10 @@
       "play_store_order": 2,
       "featured_web": true,
       "nav_label": "Unified Search",
-      "section_kicker": "02 · UNIFIED OFFLINE SEARCH",
-      "headline": "Search 257,000+ Passages Offline",
-      "subheadline": "Query Bible, Church Fathers, Prayers, Saints, and your own Notes with instant citations and Timeline sort.",
-      "web_summary": "Search across every Bible translation, all 122 Library volumes, traditional prayers, 223 Saints, and your personal notes instantaneously offline—complete with multi-verse lookup, Catholic synonyms, and Timeline sorting.",
+      "section_kicker": "UNIFIED OFFLINE SEARCH",
+      "headline": "Search Scripture & Tradition Instantly",
+      "subheadline": "Find passages across the Bible, Church Fathers, prayers, saints, and your personal notes—with instant citations and chronological view.",
+      "web_summary": "Find passages across the Bible, Church Fathers, traditional prayers, saints, and your own notes instantaneously offline—complete with multi-verse lookup, Catholic synonyms, and chronological view.",
       "alt": "Twelve Stars Unified Offline Search for Eucharist returning categorized hits across The Didache, Matthew 26:27-28, and St. Thomas Aquinas"
     },
     {
@@ -48,11 +51,11 @@
       "device": "phone",
       "play_store_order": 3,
       "featured_web": true,
-      "nav_label": "Parallel Bible",
-      "section_kicker": "03 · SEVEN BIBLE TRANSLATIONS",
+      "nav_label": "Catholic Bible",
+      "section_kicker": "CATHOLIC BIBLE",
       "headline": "Compare Translations Side by Side",
-      "subheadline": "Read CPDV, Douay-Rheims, Latin Vulgate, and Septuagint verse-for-verse with zero internet required.",
-      "web_summary": "Switch or compare seven offline Bible translations side by side—including CPDV, Douay-Rheims, Latin Vulgate, and Greek Septuagint—with verse-aligned scrolling.",
+      "subheadline": "Read the Latin Vulgate, Douay-Rheims, CPDV, Septuagint, and more verse by verse—completely offline.",
+      "web_summary": "Read the Latin Vulgate, Douay-Rheims, CPDV, Greek Septuagint, and more side by side with verse-aligned scrolling, bookmark ribbons, and personal study notes.",
       "alt": "Twelve Stars Bible reader comparing Proverbs 4 side by side in CPDV and Douay-Rheims with liturgical bookmark ribbons"
     },
     {
@@ -62,10 +65,10 @@
       "play_store_order": 4,
       "featured_web": true,
       "nav_label": "Catholic Library",
-      "section_kicker": "04 · 122-VOLUME LIBRARY",
+      "section_kicker": "CATHOLIC LIBRARY",
       "headline": "Church Fathers, Catechisms & Classics",
-      "subheadline": "From The Didache and St. Augustine to Trent and St. Teresa—curated on your Reading Desk.",
-      "web_summary": "Explore 122 offline volumes spanning Catechisms, Apostolic and Church Fathers, and Spiritual Classics. Add books to your Reading Desk, track progress, and tap Scripture citations inline.",
+      "subheadline": "Read The Didache, St. Augustine, St. Thomas Aquinas, St. Teresa of Ávila, and more—offline and at your own pace.",
+      "web_summary": "Read The Didache, St. Augustine, St. Thomas Aquinas, St. Teresa of Ávila, Catechisms, and timeless spiritual classics—offline, with a personal Reading Desk and inline Scripture links.",
       "alt": "Twelve Stars Library catalog with the book detail sheet open for The Didache showing era tags, Resume Reading, and Add to Desk"
     },
     {
@@ -74,11 +77,11 @@
       "device": "phone",
       "play_store_order": 5,
       "featured_web": true,
-      "nav_label": "Bilingual Prayers",
-      "section_kicker": "05 · TRADITIONAL PRAYERS",
-      "headline": "Pray in English, Latin & More",
-      "subheadline": "Parallel prayer texts with synchronized phrase highlighting and historical origins.",
-      "web_summary": "Pray traditional Catholic devotions side by side in English, Latin, and other languages—with synchronized phrase highlighting and historical context for every prayer.",
+      "nav_label": "Traditional Prayers",
+      "section_kicker": "TRADITIONAL PRAYERS",
+      "headline": "Traditional Prayers in Multiple Languages",
+      "subheadline": "Read classic Catholic prayers side by side across languages, with tap-to-match phrases and historical background.",
+      "web_summary": "Read classic Catholic prayers side by side in English, Latin, and more—with tap-to-match phrase highlighting and historical background for every devotion.",
       "alt": "Twelve Stars Prayers tab showing Anima Christi side by side in English and Latin with synchronized phrase highlighting"
     },
     {
@@ -88,10 +91,10 @@
       "play_store_order": 6,
       "featured_web": true,
       "nav_label": "Guided Rosary",
-      "section_kicker": "06 · GUIDED ROSARY",
+      "section_kicker": "GUIDED ROSARY",
       "headline": "Pray the Rosary Bead by Bead",
-      "subheadline": "Automatic daily mysteries, visual bead progress, historical notes, and optional daily reminders.",
-      "web_summary": "Follow a calm, bead-by-bead Rosary guide that selects the day's mysteries automatically, tracks your place visually along the beads, and includes historical context.",
+      "subheadline": "Today's mysteries selected automatically, with a bead-by-bead progress guide, historical notes, and optional daily reminders.",
+      "web_summary": "Pray the Rosary at your own pace with today's mysteries selected automatically, a visual bead-by-bead progress guide, historical notes, and optional daily reminders.",
       "alt": "Twelve Stars Guided Rosary showing the Sorrowful Mysteries with visual bead progress rail, Sign of the Cross, and Apostles' Creed"
     },
     {
@@ -101,10 +104,10 @@
       "play_store_order": 7,
       "featured_web": false,
       "nav_label": "Study & Notes",
-      "section_kicker": "07 · STUDY TOOLS",
+      "section_kicker": "STUDY TOOLS",
       "headline": "Ribbons, Notes & Patristic Citations",
-      "subheadline": "Keep four bookmark ribbons, personal verse notes, and see which Fathers cite every chapter.",
-      "web_summary": "Mark chapters with four liturgical bookmark ribbons, attach personal commentary to any verse or Library passage, and inspect reverse citations from the Church Fathers.",
+      "subheadline": "Save favorites, keep personal verse notes, mark passages with ribbons, and explore patristic citations for every chapter.",
+      "web_summary": "Save favorites, keep personal verse notes, mark chapters with four liturgical bookmark ribbons, and explore patristic citations for every chapter.",
       "alt": "Twelve Stars Bible reader showing Exodus 32 with four colored bookmark ribbons, personal verse comment counters, and a Library cross-reference badge"
     },
     {
@@ -114,10 +117,10 @@
       "play_store_order": 1,
       "featured_web": true,
       "nav_label": "Wear OS",
-      "section_kicker": "08 · WEAR OS COMPANION",
+      "section_kicker": "WEAR OS COMPANION",
       "headline": "Liturgical Time on Your Wrist",
-      "subheadline": "Seasonal colors, feast-day emblems, daily Gospel, Rosary mystery, moon phase, and weather.",
-      "web_summary": "Wear the liturgical year on Wear OS: a dedicated watch face displaying the current feast and season color, daily Rosary mystery, Gospel reference, moon phase, and temperature—plus offline Gospel reading and Rosary prayer.",
+      "subheadline": "A dedicated liturgical watch face with seasonal colors, feast emblems, moon phase, and daily Gospel & Rosary right on your wrist.",
+      "web_summary": "A dedicated Wear OS watch face displaying the liturgical season color, feast emblem, moon phase, daily Rosary mystery, and Gospel reference—plus offline Gospel reading and Rosary prayer on your watch.",
       "alt": "Twelve Stars Wear OS watch face for Christmas displaying gold twelve-star dial, Sorrowful Rosary, John 1:1-18 Gospel, moon phase, and Chi-Rho emblem",
       "clean_bottom_notification_dot": true
     },
@@ -128,7 +131,7 @@
       "play_store_order": 2,
       "featured_web": false,
       "nav_label": "Wear OS Gospel",
-      "section_kicker": "09 · WEAR OS GOSPEL",
+      "section_kicker": "WEAR OS GOSPEL",
       "headline": "Read Today's Gospel Offline",
       "subheadline": "Full daily Mass Gospel and guided Rosary directly on your Wear OS smartwatch.",
       "web_summary": "Read the full daily Mass Gospel and pray the Rosary right on your Wear OS watch without needing your phone nearby.",
