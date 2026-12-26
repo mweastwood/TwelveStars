@@ -72,9 +72,45 @@ class TestLibraryBuilders(unittest.TestCase):
         self.assertIn((isa_num, 53, 1, 12), coords)
         self.assertNotIn((isa_num, 52, 13, 53), coords)
 
-        # Must reject Patrologia / Denzinger / Patristic commentary work titles
+        # Must parse Roman-numeral book prefixes, Roman-numeral chapters, and period-space syntax
+        classic_refs = web_idx.extract_scripture_citations(
+            "II Tim. II, 11; Col., I, 24; Rom., V, 12-19; Mt 7. 14; see Heb 12. 11; Ti 2. 12.",
+            self.books_by_num,
+            self.alias_to_num,
+            self.chapter_max_verses,
+        )
+        classic_coords = [(r[0], r[1], r[2], r[3]) for r in classic_refs]
+        self.assertIn((self.alias_to_num["2 tim"], 2, 11, None), classic_coords)
+        self.assertIn((self.alias_to_num["col"], 1, 24, None), classic_coords)
+        self.assertIn((self.alias_to_num["rom"], 5, 12, 19), classic_coords)
+        self.assertIn((self.alias_to_num["mt"], 7, 14, None), classic_coords)
+        self.assertIn((self.alias_to_num["heb"], 12, 11, None), classic_coords)
+        self.assertIn((self.alias_to_num["tit"], 2, 12, None), classic_coords)
+
+        # Cross-language parity with in-app BibleCitationParser
+        parity_refs = web_idx.extract_scripture_citations(
+            "Apoc. xii. 1; St. Matt. 16:18; Ps. 22 [23]:1; Joel 4:1; "
+            "3 Kings 18:21; III Kings 18:21; Isaias 53:5; Hebr. 4:15; "
+            "Ephes. 5:25; I Jn 4:8.",
+            self.books_by_num,
+            self.alias_to_num,
+            self.chapter_max_verses,
+        )
+        parity_coords = [(r[0], r[1], r[2], r[3]) for r in parity_refs]
+        self.assertIn((self.alias_to_num["rev"], 12, 1, None), parity_coords)
+        self.assertIn((self.alias_to_num["mt"], 16, 18, None), parity_coords)
+        self.assertIn((self.alias_to_num["ps"], 22, 1, None), parity_coords)
+        self.assertIn((self.alias_to_num["joel"], 4, 1, None), parity_coords)
+        self.assertIn((self.alias_to_num["1 kings"], 18, 21, None), parity_coords)
+        self.assertIn((self.alias_to_num["isa"], 53, 5, None), parity_coords)
+        self.assertIn((self.alias_to_num["heb"], 4, 15, None), parity_coords)
+        self.assertIn((self.alias_to_num["eph"], 5, 25, None), parity_coords)
+        self.assertIn((self.alias_to_num["1 jn"], 4, 8, None), parity_coords)
+        self.assertNotIn((self.alias_to_num["jn"], 4, 8, None), parity_coords)
+
+        # Must reject Patrologia / Migne / Denzinger / Patristic commentary work titles
         noisy = web_idx.extract_scripture_citations(
-            "S. Hilarius Pict., In Mt 23, 6: PL 9, 1047. DS 1500. LG 8.",
+            "S. Hilarius Pict., In Mt 23, 6: PL 9, 1047. Serm., LXIII, 6: Migne, P.L., LIV, 357. DS 1500. LG 8.",
             self.books_by_num,
             self.alias_to_num,
             self.chapter_max_verses,
@@ -136,8 +172,15 @@ class TestLibraryBuilders(unittest.TestCase):
         headings = payload["headings"]
         citations = payload["citations"]
 
-        self.assertGreaterEqual(len(sources), 30)
-        self.assertGreater(len(citations), 5000)
+        self.assertEqual(len(sources), 33)
+        self.assertGreater(len(citations), 6000)
+
+        # Every one of the 33 web sources (CCC, 16 Vatican II, 15 Modern Encyclicals, Code of Canon Law) has >= 1 citation
+        counts_by_src = {s["sourceId"]: 0 for s in sources}
+        for row in citations:
+            counts_by_src[sources[row[0]]["sourceId"]] += 1
+        for sid, count in counts_by_src.items():
+            self.assertGreater(count, 0, f"Expected >= 1 citation for web source {sid}")
 
         # Strict zero-prose, official-URL, verse-bound, and zero-duplicate checks
         for u in urls:
@@ -182,6 +225,29 @@ class TestLibraryBuilders(unittest.TestCase):
         lk128 = find_hits(51, 1, 28)
         self.assertTrue(any(s == "ccc_usccb" for s, _, _ in lk128))
         self.assertTrue(any(s == "v2_lumen_gentium" for s, _, _ in lk128))
+
+        # Regression: CCC § 214 cites 1 John 4:8 ("God is love"), NOT Gospel of John 4:8
+        first_jn48 = find_hits(self.alias_to_num["1 jn"], 4, 8)
+        self.assertTrue(any(s == "ccc_usccb" and p == "§ 214" for s, p, _ in first_jn48))
+        gospel_jn48 = find_hits(self.alias_to_num["jn"], 4, 8)
+        self.assertFalse(any(s == "ccc_usccb" and p == "§ 214" for s, p, _ in gospel_jn48))
+
+        # Regression: Gaudium et Spes per-chapter endnotes align cleanly (Gen 1:26 -> § 12)
+        self.assertGreater(counts_by_src["v2_gaudium_et_spes"], 100)
+        gen126 = find_hits(1, 1, 26)
+        self.assertTrue(any(s == "v2_gaudium_et_spes" and p == "§ 12" for s, p, _ in gen126))
+
+        # Verify newly added classic-format encyclicals & Code of Canon Law lookups
+        mt517 = find_hits(49, 5, 17)
+        self.assertTrue(any(s == "code_of_canon_law" for s, _, _ in mt517))
+        mt714 = find_hits(49, 7, 14)
+        self.assertTrue(any(s == "enc_humanae_vitae" for s, _, _ in mt714))
+        rom512 = find_hits(self.alias_to_num["rom"], 5, 12)
+        self.assertTrue(any(s == "enc_humani_generis" for s, _, _ in rom512))
+        cor311 = find_hits(self.alias_to_num["1 cor"], 3, 11)
+        self.assertTrue(any(s == "enc_divino_afflante" for s, _, _ in cor311))
+        tim211 = find_hits(self.alias_to_num["2 tim"], 2, 11)
+        self.assertTrue(any(s == "enc_mystici_corporis" for s, _, _ in tim211))
 
 
 if __name__ == "__main__":

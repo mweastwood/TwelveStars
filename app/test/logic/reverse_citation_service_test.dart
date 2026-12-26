@@ -1249,8 +1249,35 @@ void main() {
             isTrue,
           );
 
+          // Matthew 5:17 (book 49) -> Code of Canon Law (Sacrae Disciplinae Leges)
+          final matt5v17 = ReverseCitationService.getVerseCitations(49, 5, 17);
+          expect(
+            matt5v17.any(
+              (c) => c.isWeb && c.sourceBookId == 'code_of_canon_law',
+            ),
+            isTrue,
+          );
+
+          // Matthew 7:14 (book 49) -> Humanae Vitae
+          final matt7v14 = ReverseCitationService.getVerseCitations(49, 7, 14);
+          expect(
+            matt7v14.any(
+              (c) =>
+                  c.isWeb &&
+                  c.sourceBookId == 'modern_papal_encyclicals' &&
+                  c.volumeKey == 'humanae_vitae',
+            ),
+            isTrue,
+          );
+
           // Ensure every web citation across these lookups carries zero prose snippet
-          for (final c in [...matt16v18, ...john6v51, ...luke1v28]) {
+          for (final c in [
+            ...matt16v18,
+            ...john6v51,
+            ...luke1v28,
+            ...matt5v17,
+            ...matt7v14,
+          ]) {
             if (c.isWeb) {
               expect(c.snippet, isEmpty);
             }

@@ -75,9 +75,9 @@ class BibleCitationParser {
   }
 
   static final RegExp _citationRegex = RegExp(
-    r'\(?\b((?:[1-4]\s*)?(?:St\.\s*|Saint\s*)?[A-Z][a-zA-Z]{1,16}(?:\s+of\s+[A-Za-z]+)?)'
+    r'\(?\b((?:(?:[1-4]|(?:IV|III|II|I)(?=\s))\s*)?(?:St\.\s*|Saint\s*)?[A-Z][a-zA-Z]{1,16}(?:\s+of\s+[A-Za-z]+)?)'
     r'(?:'
-    r'(?:\.?\s+|\.)([ivxlcdmIVXLCDM]+)'
+    r'(\.?,?\s+|\.)([ivxlcdmIVXLCDM]+)'
     r'|'
     r'\.?\s*(\d{1,3})'
     r')'
@@ -92,6 +92,14 @@ class BibleCitationParser {
 
   static final RegExp _saintPrefixRegex = RegExp(r'^(?:st|saint)\s+');
 
+  static String _normalizeRomanBookPrefix(String bookKey) {
+    if (bookKey.startsWith('iv ')) return '4 ${bookKey.substring(3)}';
+    if (bookKey.startsWith('iii ')) return '3 ${bookKey.substring(4)}';
+    if (bookKey.startsWith('ii ')) return '2 ${bookKey.substring(3)}';
+    if (bookKey.startsWith('i ')) return '1 ${bookKey.substring(2)}';
+    return bookKey;
+  }
+
   static List<CitationSegment> parse(
     String input, {
     String verseSystem = 'vulgate',
@@ -100,22 +108,34 @@ class BibleCitationParser {
 
     final segments = <CitationSegment>[];
     int lastOffset = 0;
+    int searchOffset = 0;
 
-    for (final match in _citationRegex.allMatches(input)) {
+    while (searchOffset < input.length) {
+      final iter = _citationRegex.allMatches(input, searchOffset).iterator;
+      if (!iter.moveNext()) break;
+      final match = iter.current;
+
       final rawBook = match.group(1)!.trim().replaceAll('.', '');
-      final rawRomanChap = match.group(2)?.trim();
-      final rawArabicChap = match.group(3)?.trim();
-      final rawVerseSuffix = match.group(4);
-      final rawVerse = match.group(5)?.trim();
-      final rawEndVerse = match.group(6)?.trim();
+      final rawRomanSep = match.group(2);
+      final rawRomanChap = match.group(3)?.trim();
+      final rawArabicChap = match.group(4)?.trim();
+      final rawVerseSuffix = match.group(5);
+      final rawVerse = match.group(6)?.trim();
+      final rawEndVerse = match.group(7)?.trim();
 
-      var bookKey = rawBook
-          .toLowerCase()
-          .replaceAll(_saintPrefixRegex, '')
-          .trim();
+      var bookKey = _normalizeRomanBookPrefix(
+        rawBook
+            .toLowerCase()
+            .replaceAll(_saintPrefixRegex, '')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim(),
+      );
       final bookNum = catholicBookAliases[bookKey];
 
       if (bookNum == null) {
+        // Retry past the start of this non-book token so prefixes like
+        // "See II Tim. II, 11" or "Cf. 1 John 4:8" do not swallow "II"/"1".
+        searchOffset = match.start + 1;
         continue;
       }
 
@@ -123,16 +143,21 @@ class BibleCitationParser {
 
       final int chapter;
       if (rawRomanChap != null) {
-        if (!_strictRomanRegex.hasMatch(rawRomanChap)) continue;
+        if (!_strictRomanRegex.hasMatch(rawRomanChap)) {
+          searchOffset = match.end;
+          continue;
+        }
         chapter = _romanToDecimal(rawRomanChap);
       } else if (rawArabicChap != null) {
         chapter = int.tryParse(rawArabicChap) ?? 0;
       } else {
+        searchOffset = match.end;
         continue;
       }
 
       final maxChapters = bookNum == 34 ? 4 : bookMetadata.chaptersCount;
       if (chapter < 1 || chapter > maxChapters) {
+        searchOffset = match.end;
         continue;
       }
 
@@ -148,8 +173,19 @@ class BibleCitationParser {
         if (verse == null) {
           ignoreVerseSuffix = true;
         } else if (verse < 1 || verse > 200) {
+          searchOffset = match.end;
           continue;
         }
+      }
+
+      // Avoid prose false positives like "According to St. John, I believe..."
+      // while still supporting classic Vatican footnotes like "Col., I, 24".
+      if (rawRomanSep != null && rawRomanSep.contains(',') && verse == null) {
+        final commaIdx = input.indexOf(',', match.start);
+        searchOffset = (commaIdx >= match.start && commaIdx < match.end)
+            ? commaIdx + 1
+            : match.end;
+        continue;
       }
 
       int? endVerse;
@@ -164,6 +200,7 @@ class BibleCitationParser {
             endVerse < 1 ||
             endVerse > 200 ||
             (verse != null && endVerse < verse)) {
+          searchOffset = match.end;
           continue;
         }
       }
@@ -225,6 +262,7 @@ class BibleCitationParser {
 
       segments.add(CitationSegment.citation(citation));
       lastOffset = matchEnd;
+      searchOffset = matchEnd > searchOffset ? matchEnd : match.end;
     }
 
     if (lastOffset < input.length) {
