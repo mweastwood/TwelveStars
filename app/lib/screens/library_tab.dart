@@ -224,21 +224,23 @@ class _LibraryTabState extends State<LibraryTab> {
     int? itemIndex,
     int? subIndex,
   }) async {
-    if (bookItem.isWeb) {
+    final webTarget = bookItem.resolveWebTarget(
+      volumeKey: volumeKey,
+      assetPath: assetPath,
+    );
+    if (webTarget != null) {
       if (!context.mounted) return;
       final router = GoRouter.maybeOf(context);
       if (router != null) {
         router.push(
-          AppRoutes.libraryWebPath(bookItem.webUrl!, title: bookItem.title),
+          AppRoutes.libraryWebPath(webTarget.url, title: webTarget.title),
         );
       } else {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => WebsiteViewerScreen(
-              title: bookItem.title,
-              url: bookItem.webUrl!,
-            ),
+            builder: (context) =>
+                WebsiteViewerScreen(title: webTarget.title, url: webTarget.url),
           ),
         );
       }

@@ -118,10 +118,13 @@ class AppRoutes {
     return '$libraryThemes/${Uri.encodeComponent(themeId)}';
   }
 
-  static String libraryWebPath(String url, {String? title}) {
+  static String libraryWebPath(String url, {String? title, String? paragraph}) {
     final query = <String, String>{'url': url};
     if (title != null && title.isNotEmpty) {
       query['title'] = title;
+    }
+    if (paragraph != null && paragraph.isNotEmpty) {
+      query['paragraph'] = paragraph;
     }
     return Uri(path: libraryWeb, queryParameters: query).toString();
   }
@@ -523,7 +526,16 @@ GoRouter createAppRouter({
         builder: (context, state) {
           final url = state.uri.queryParameters['url']!.trim();
           final title = state.uri.queryParameters['title'] ?? 'Resource';
-          return WebsiteViewerScreen(title: title, url: url);
+          final paragraph = state.uri.queryParameters['paragraph']?.trim();
+          final normalizedPara = (paragraph != null && paragraph.isNotEmpty)
+              ? paragraph
+              : null;
+          return WebsiteViewerScreen(
+            key: ValueKey('$url|${normalizedPara ?? ''}'),
+            title: title,
+            url: url,
+            scrollToParagraph: normalizedPara,
+          );
         },
       ),
       GoRoute(
@@ -556,8 +568,9 @@ String? _redirectLibraryBook(BuildContext context, GoRouterState state) {
   if (bookItem == null) {
     return AppRoutes.library;
   }
-  if (bookItem.isWeb && bookItem.webUrl != null) {
-    return AppRoutes.libraryWebPath(bookItem.webUrl!, title: bookItem.title);
+  final webTarget = bookItem.resolveWebTarget(volumeKey: volumeKey);
+  if (webTarget != null) {
+    return AppRoutes.libraryWebPath(webTarget.url, title: webTarget.title);
   }
   return null;
 }
@@ -565,10 +578,15 @@ String? _redirectLibraryBook(BuildContext context, GoRouterState state) {
 Widget _buildLibraryReaderFromState(GoRouterState state) {
   final extra = state.extra;
   if (extra is LibraryReaderRouteExtra) {
-    if (extra.bookItem.isWeb && extra.bookItem.webUrl != null) {
+    final webTarget = extra.bookItem.resolveWebTarget(
+      volumeKey: extra.initialVolumeKey,
+      assetPath: extra.initialAssetPath,
+    );
+    if (webTarget != null) {
       return WebsiteViewerScreen(
-        title: extra.bookItem.title,
-        url: extra.bookItem.webUrl!,
+        key: ValueKey(webTarget.url),
+        title: webTarget.title,
+        url: webTarget.url,
       );
     }
     return LibraryReaderScreen(
@@ -601,8 +619,13 @@ Widget _buildLibraryReaderFromState(GoRouterState state) {
   if (bookItem == null) {
     return const HomeScreen(selectedTab: 3);
   }
-  if (bookItem.isWeb && bookItem.webUrl != null) {
-    return WebsiteViewerScreen(title: bookItem.title, url: bookItem.webUrl!);
+  final webTarget = bookItem.resolveWebTarget(volumeKey: volumeKey);
+  if (webTarget != null) {
+    return WebsiteViewerScreen(
+      key: ValueKey(webTarget.url),
+      title: webTarget.title,
+      url: webTarget.url,
+    );
   }
 
   return LibraryReaderScreen(

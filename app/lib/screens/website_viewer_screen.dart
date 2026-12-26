@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,14 +10,85 @@ import 'package:webview_flutter/webview_flutter.dart';
 class WebsiteViewerScreen extends StatefulWidget {
   final String title;
   final String url;
+  final String? scrollToParagraph;
   final WebViewController? controller;
 
   const WebsiteViewerScreen({
     super.key,
     required this.title,
     required this.url,
+    this.scrollToParagraph,
     this.controller,
   });
+
+  /// Normalizes a paragraph identifier by stripping whitespace and any leading
+  /// section symbol (`§`) so deep links like `paragraph=§ 552` and `552` render
+  /// and scroll identically.
+  @visibleForTesting
+  static String normalizeParagraphTarget(String? paragraph) {
+    if (paragraph == null) return '';
+    return paragraph.trim().replaceFirst(RegExp(r'^§+\s*'), '').trim();
+  }
+
+  /// Builds a safe, self-contained JS snippet that locates paragraph [paragraph]
+  /// on official Vatican.va / magisterial HTML pages, scrolls it into view, and
+  /// applies a subtle warm highlight.
+  ///
+  /// Uses `getElementById` / `getElementsByName` (never interpolating [paragraph]
+  /// into a CSS selector) and prefers `<p>`/`<li>` or leaf `<div>` elements so
+  /// outer container wrappers like `<div class="documento">` are never matched.
+  @visibleForTesting
+  static String buildScrollToParagraphJs(String paragraph) {
+    final normalized = normalizeParagraphTarget(paragraph);
+    final encoded = jsonEncode(normalized);
+    return '''
+(function() {
+  try {
+    var target = $encoded;
+    if (!target) return false;
+    var node = document.getElementById(target);
+    if (!node) {
+      var byName = document.getElementsByName(target);
+      if (byName && byName.length > 0) {
+        node = byName[0];
+      }
+    }
+    if (!node) {
+      var escaped = target.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\\$&');
+      var exactRe = new RegExp('^\\\\s*(?:§\\\\s*)?' + escaped + '(?:\\\\.|\\\\s|\\\\b)');
+      var blocks = document.querySelectorAll('p, li');
+      for (var i = 0; i < blocks.length; i++) {
+        var txt = (blocks[i].textContent || '').replace(/\\u00a0/g, ' ').trim();
+        if (exactRe.test(txt) && txt.length > target.length + 2) {
+          node = blocks[i];
+          break;
+        }
+      }
+      if (!node) {
+        var divs = document.querySelectorAll('div');
+        for (var j = 0; j < divs.length; j++) {
+          if (divs[j].querySelector('p, div, li')) continue;
+          var dtxt = (divs[j].textContent || '').replace(/\\u00a0/g, ' ').trim();
+          if (exactRe.test(dtxt) && dtxt.length > target.length + 2) {
+            node = divs[j];
+            break;
+          }
+        }
+      }
+    }
+    if (node) {
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      node.style.backgroundColor = 'rgba(218, 179, 92, 0.24)';
+      node.style.borderLeft = '3px solid #B8860B';
+      node.style.paddingLeft = '8px';
+      node.style.borderRadius = '4px';
+      return true;
+    }
+  } catch (e) {}
+  return false;
+})();
+''';
+  }
 
   @override
   State<WebsiteViewerScreen> createState() => _WebsiteViewerScreenState();
@@ -31,12 +103,62 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
   String _currentUrl = '';
   bool _canGoBack = false;
   bool _canGoForward = false;
+  bool _didScrollToParagraph = false;
 
   @override
   void initState() {
     super.initState();
     _currentUrl = widget.url;
     _initController();
+  }
+
+  @override
+  void didUpdateWidget(covariant WebsiteViewerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final urlChanged = widget.url != oldWidget.url;
+    final paraChanged = widget.scrollToParagraph != oldWidget.scrollToParagraph;
+    if (!urlChanged && !paraChanged) return;
+
+    _didScrollToParagraph = false;
+    if (urlChanged) {
+      setState(() {
+        _currentUrl = widget.url;
+        _hasError = false;
+        _errorMessage = null;
+        _loadingProgress = 0;
+      });
+      final parsed = Uri.tryParse(widget.url);
+      if (_controller != null && parsed != null) {
+        _controller!.loadRequest(parsed);
+      }
+    } else if (paraChanged && !_hasError && _loadingProgress == 100) {
+      _maybeScrollToParagraph();
+    }
+  }
+
+  Future<void> _maybeScrollToParagraph() async {
+    final para = WebsiteViewerScreen.normalizeParagraphTarget(
+      widget.scrollToParagraph,
+    );
+    if (_hasError ||
+        _didScrollToParagraph ||
+        para.isEmpty ||
+        _controller == null) {
+      return;
+    }
+    final js = WebsiteViewerScreen.buildScrollToParagraphJs(para);
+    try {
+      final result = await _controller!.runJavaScriptReturningResult(js);
+      if (result == true || result == 'true' || result == 1) {
+        _didScrollToParagraph = true;
+      }
+    } catch (_) {
+      // Fallback for controllers/platforms that do not implement returning result.
+      try {
+        await _controller!.runJavaScript(js);
+        _didScrollToParagraph = true;
+      } catch (_) {}
+    }
   }
 
   void _initController() {
@@ -77,6 +199,7 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
                   _loadingProgress = 100;
                 });
                 _updateNavState();
+                _maybeScrollToParagraph();
               }
             },
             onWebResourceError: (WebResourceError error) {
@@ -221,7 +344,11 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
-                _domain,
+                WebsiteViewerScreen.normalizeParagraphTarget(
+                      widget.scrollToParagraph,
+                    ).isNotEmpty
+                    ? '$_domain · § ${WebsiteViewerScreen.normalizeParagraphTarget(widget.scrollToParagraph)}'
+                    : _domain,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontSize: 12,
@@ -259,6 +386,7 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
                       setState(() {
                         _hasError = false;
                         _errorMessage = null;
+                        _didScrollToParagraph = false;
                       });
                       _controller?.reload();
                     }
@@ -468,6 +596,7 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
                         setState(() {
                           _hasError = false;
                           _errorMessage = null;
+                          _didScrollToParagraph = false;
                         });
                         _controller?.reload();
                       },

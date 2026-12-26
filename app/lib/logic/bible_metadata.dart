@@ -827,6 +827,7 @@ final Map<String, int> catholicBookAliases = Map.unmodifiable(() {
   alias('gal', 57);
   alias('galatians', 57);
   alias('eph', 58);
+  alias('ephes', 58);
   alias('ephesians', 58);
   alias('php', 59);
   alias('phil', 59);
@@ -857,6 +858,7 @@ final Map<String, int> catholicBookAliases = Map.unmodifiable(() {
   alias('philem', 67);
   alias('philemon', 67);
   alias('heb', 68);
+  alias('hebr', 68);
   alias('hebrews', 68);
   alias('jam', 69);
   alias('jas', 69);
@@ -969,6 +971,7 @@ const Set<String> catholicBookAbbreviationTokens = {
   'cor',
   'gal',
   'eph',
+  'ephes',
   'php',
   'phil',
   'col',
@@ -979,6 +982,7 @@ const Set<String> catholicBookAbbreviationTokens = {
   'phm',
   'philem',
   'heb',
+  'hebr',
   'jas',
   'jam',
   'pet',

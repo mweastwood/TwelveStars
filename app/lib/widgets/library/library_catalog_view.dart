@@ -174,7 +174,7 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
             const SizedBox(height: 22),
           ],
 
-          // 4 Consolidated Horizontal Wooden Bookshelves
+          // 5 Consolidated Horizontal Wooden Bookshelves
           for (final entry in groupedShelves.entries) ...[
             LibraryBookshelfRow(
               key: ValueKey('library_shelf_${entry.key.name}'),

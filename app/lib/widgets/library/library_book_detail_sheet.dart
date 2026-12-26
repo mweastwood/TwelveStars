@@ -301,7 +301,9 @@ class LibraryBookDetailSheet {
                                     ),
                                     if (volumes.length > 1)
                                       _MetaPill(
-                                        label: '${volumes.length} Volumes',
+                                        label: bookItem.isWeb
+                                            ? '${volumes.length} Documents'
+                                            : '${volumes.length} Volumes',
                                         bgColor: theme
                                             .colorScheme
                                             .tertiaryContainer
@@ -331,6 +333,30 @@ class LibraryBookDetailSheet {
                           final readButton = FilledButton.icon(
                             key: const Key('book_sheet_read_button'),
                             onPressed: () {
+                              if (bookItem.isWeb &&
+                                  bookItem.isSeries &&
+                                  (bookItem.webUrl == null ||
+                                      bookItem.webUrl!.isEmpty)) {
+                                if (hasNavigated ||
+                                    !(ModalRoute.of(modalCtx)?.isCurrent ??
+                                        false)) {
+                                  return;
+                                }
+                                hasNavigated = true;
+                                Navigator.of(modalCtx).pop();
+                                LibraryVolumePickerSheet.show(
+                                  context,
+                                  bookItem: bookItem,
+                                  onSelectVolume: (vol) => onOpenReader(
+                                    bookItem,
+                                    volumeKey: vol.volumeKey,
+                                    assetPath: vol.assetPath.isNotEmpty
+                                        ? vol.assetPath
+                                        : null,
+                                  ),
+                                );
+                                return;
+                              }
                               if (readingPosition != null && !bookItem.isWeb) {
                                 String? volKey;
                                 String? assetPath;
@@ -590,7 +616,7 @@ class LibraryBookDetailSheet {
                           runSpacing: 4,
                           children: [
                             Text(
-                              'VOLUMES',
+                              bookItem.isWeb ? 'DOCUMENTS' : 'VOLUMES',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 1.0,
@@ -617,7 +643,9 @@ class LibraryBookDetailSheet {
                                       navigateToReader(
                                         modalCtx,
                                         volumeKey: vol.volumeKey,
-                                        assetPath: vol.assetPath,
+                                        assetPath: vol.assetPath.isNotEmpty
+                                            ? vol.assetPath
+                                            : null,
                                       );
                                     },
                                   );
@@ -641,12 +669,21 @@ class LibraryBookDetailSheet {
                           runSpacing: 8,
                           children: visibleVolumes.map((vol) {
                             return ActionChip(
+                              avatar: vol.isWeb
+                                  ? Icon(
+                                      Icons.language_rounded,
+                                      size: 15,
+                                      color: theme.colorScheme.primary,
+                                    )
+                                  : null,
                               label: Text(vol.shortName),
                               onPressed: () {
                                 navigateToReader(
                                   modalCtx,
                                   volumeKey: vol.volumeKey,
-                                  assetPath: vol.assetPath,
+                                  assetPath: vol.assetPath.isNotEmpty
+                                      ? vol.assetPath
+                                      : null,
                                 );
                               },
                             );

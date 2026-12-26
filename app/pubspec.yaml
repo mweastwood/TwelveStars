@@ -99,6 +99,7 @@ flutter:
     - assets/bible/orig/usfm/
     - assets/bible/lectionary.json
     - assets/catechism/json/
+    - assets/catechism/web_reverse_citations.json.gz
     - assets/search_index.db.gz
 
   # An image asset can refer to one or more resolution-specific "variants", see

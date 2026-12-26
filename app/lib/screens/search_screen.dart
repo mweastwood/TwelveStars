@@ -370,7 +370,28 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
 
+    final webTarget = book.resolveWebTarget(
+      volumeKey: resolved?.volumeKey ?? item.volumeKey,
+      assetPath: resolved?.assetPath ?? item.assetPath,
+    );
     final router = GoRouter.maybeOf(context);
+    if (webTarget != null) {
+      if (router != null) {
+        router.push(
+          AppRoutes.libraryWebPath(webTarget.url, title: webTarget.title),
+        );
+      } else {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                WebsiteViewerScreen(title: webTarget.title, url: webTarget.url),
+          ),
+        );
+      }
+      return;
+    }
+
     if (router != null) {
       router.push(
         AppRoutes.libraryBookPath(
@@ -502,30 +523,61 @@ class _SearchScreenState extends State<SearchScreen> {
             String? sectionId,
             int? sectionIndex,
           }) {
-            if (selectedBook.isWeb && selectedBook.webUrl != null) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => WebsiteViewerScreen(
-                    title: selectedBook.title,
-                    url: selectedBook.webUrl!,
+            final webTarget = selectedBook.resolveWebTarget(
+              volumeKey: volumeKey,
+              assetPath: assetPath,
+            );
+            final router = GoRouter.maybeOf(context);
+            if (webTarget != null) {
+              if (router != null) {
+                router.push(
+                  AppRoutes.libraryWebPath(
+                    webTarget.url,
+                    title: webTarget.title,
                   ),
-                ),
-              );
+                );
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => WebsiteViewerScreen(
+                      title: webTarget.title,
+                      url: webTarget.url,
+                    ),
+                  ),
+                );
+              }
               return;
             }
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => LibraryReaderScreen(
+            if (router != null) {
+              router.push(
+                AppRoutes.libraryBookPath(
+                  selectedBook.id,
+                  volumeKey: volumeKey,
+                  sectionId: sectionId,
+                ),
+                extra: LibraryReaderRouteExtra(
                   bookItem: selectedBook,
                   initialVolumeKey: volumeKey,
                   initialAssetPath: assetPath,
                   initialSectionId: sectionId,
                   initialSectionIndex: sectionIndex,
                 ),
-              ),
-            );
+              );
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => LibraryReaderScreen(
+                    bookItem: selectedBook,
+                    initialVolumeKey: volumeKey,
+                    initialAssetPath: assetPath,
+                    initialSectionId: sectionId,
+                    initialSectionIndex: sectionIndex,
+                  ),
+                ),
+              );
+            }
           },
     );
   }

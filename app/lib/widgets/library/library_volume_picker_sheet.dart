@@ -79,7 +79,9 @@ class LibraryVolumePickerSheet extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                'Select from ${volumes.length} volumes',
+                bookItem.isWeb
+                    ? 'Select from ${volumes.length} official documents'
+                    : 'Select from ${volumes.length} volumes',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -129,9 +131,9 @@ class LibraryVolumePickerSheet extends StatelessWidget {
                       )
                     : null,
                 trailing: Icon(
-                  Icons.chevron_right,
+                  vol.isWeb ? Icons.open_in_new_rounded : Icons.chevron_right,
                   color: theme.colorScheme.onSurfaceVariant,
-                  size: 20,
+                  size: vol.isWeb ? 18 : 20,
                 ),
                 onTap: () {
                   if (popOnSelect) {

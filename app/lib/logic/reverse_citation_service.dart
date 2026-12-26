@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/bible_citation_parser.dart';
@@ -16,6 +17,12 @@ class ReverseCitation {
   final int itemIndex;
   final String snippet;
   final BibleCitation citation;
+  final String? webUrl;
+  final String? volumeKey;
+  final String? paragraphLabel;
+  final String? scrollToParagraph;
+
+  bool get isWeb => webUrl != null && webUrl!.isNotEmpty;
 
   const ReverseCitation({
     required this.sourceBookId,
@@ -28,7 +35,113 @@ class ReverseCitation {
     this.itemIndex = 0,
     required this.snippet,
     required this.citation,
+    this.webUrl,
+    this.volumeKey,
+    this.paragraphLabel,
+    this.scrollToParagraph,
   });
+}
+
+/// Top-level worker function decoding the prebuilt factual web-citation index
+/// (`assets/catechism/web_reverse_citations.json.gz`) inside a background isolate.
+///
+/// The payload contains ONLY factual bibliographic pointers (book, chapter,
+/// verse, paragraph number, structural heading, official URL) and zero prose.
+List<ReverseCitation> parseWebReverseCitationsInBackground(
+  Uint8List gzippedBytes,
+) {
+  final decodedBytes = const GZipDecoder().decodeBytes(gzippedBytes);
+  final Map<String, dynamic> payload =
+      jsonDecode(utf8.decode(decodedBytes)) as Map<String, dynamic>;
+  return _decodeWebReverseCitationsPayload(payload);
+}
+
+List<ReverseCitation> _decodeWebReverseCitationsPayload(
+  Map<String, dynamic> payload,
+) {
+  final rawSources = payload['sources'] as List<dynamic>? ?? const [];
+  final rawUrls = payload['urls'] as List<dynamic>? ?? const [];
+  final rawHeadings = payload['headings'] as List<dynamic>? ?? const [];
+  final rawCitations = payload['citations'] as List<dynamic>? ?? const [];
+
+  final booksByNum = <int, BibleBook>{
+    for (final b in catholicBooks) b.bookNumber: b,
+  };
+
+  final results = <ReverseCitation>[];
+  for (final entry in rawCitations) {
+    if (entry is! List || entry.length < 11) continue;
+    final srcIdx = entry[0] as int?;
+    final urlIdx = entry[1] as int?;
+    final headingIdx = entry[2] as int?;
+    final paragraphLabel = entry[3] as String? ?? '';
+    final scrollTarget = entry[4] as String? ?? '';
+    final bookNumber = entry[5] as int?;
+    final chapter = entry[6] as int?;
+    final verse = entry[7] as int?;
+    final endVerse = entry[8] as int?;
+    final verseSystem = entry[9] as String? ?? 'modern';
+    final displayLabel = entry[10] as String? ?? '';
+
+    if (srcIdx == null ||
+        urlIdx == null ||
+        headingIdx == null ||
+        bookNumber == null ||
+        chapter == null ||
+        srcIdx < 0 ||
+        srcIdx >= rawSources.length ||
+        urlIdx < 0 ||
+        urlIdx >= rawUrls.length ||
+        headingIdx < 0 ||
+        headingIdx >= rawHeadings.length) {
+      continue;
+    }
+
+    final bookMeta = booksByNum[bookNumber];
+    if (bookMeta == null) continue;
+
+    final src = rawSources[srcIdx] as Map<String, dynamic>;
+    final url = rawUrls[urlIdx] as String? ?? '';
+    final heading = rawHeadings[headingIdx] as String? ?? '';
+    if (url.isEmpty) continue;
+
+    final sourceBookId = src['bookId'] as String? ?? '';
+    final docTitle = (src['docTitle'] as String? ?? '').isNotEmpty
+        ? src['docTitle'] as String
+        : (src['bookTitle'] as String? ?? '');
+    final author = src['author'] as String? ?? '';
+    final volumeKey = src['volumeKey'] as String? ?? '';
+
+    results.add(
+      ReverseCitation(
+        sourceBookId: sourceBookId,
+        sourceAssetPath: ReverseCitationService.webCitationsAssetPath,
+        sourceBookTitle: docTitle,
+        sourceAuthor: author,
+        sectionId: scrollTarget,
+        sectionTitle: heading,
+        snippet: '',
+        webUrl: url,
+        volumeKey: volumeKey.isNotEmpty ? volumeKey : null,
+        paragraphLabel: paragraphLabel.isNotEmpty ? paragraphLabel : null,
+        scrollToParagraph: scrollTarget.isNotEmpty ? scrollTarget : null,
+        citation: BibleCitation(
+          rawMatch: displayLabel,
+          displayLabel: displayLabel.isNotEmpty
+              ? displayLabel
+              : '${bookMeta.bookName} $chapter${verse != null ? ':$verse' : ''}',
+          bookNumber: bookNumber,
+          bookName: bookMeta.bookName,
+          abbrev: bookMeta.abbrev,
+          chapter: chapter,
+          verse: verse,
+          endVerse: endVerse,
+          verseSystem: verseSystem,
+        ),
+      ),
+    );
+  }
+  return results;
 }
 
 class CitationParseParams {
@@ -142,18 +255,25 @@ Map<String, List<ReverseCitation>> parseBookCitationBatchInBackground(
 }
 
 class ReverseCitationService {
-  static const int maxIndexedSources = 160;
+  static const String webCitationsAssetPath =
+      'assets/catechism/web_reverse_citations.json.gz';
+  static const int maxIndexedSources = 220;
   static const int indexingConcurrencyLimit = 6;
   static final Map<String, List<ReverseCitation>> _indexedSources = {};
+  static List<ReverseCitation> _webCitations = const [];
   static final Map<int, Map<int, List<ReverseCitation>>> _chapterIndex = {};
   static final Map<int, Map<int, Map<int, List<ReverseCitation>>>> _verseIndex =
       {};
   static Future<void>? _inFlightIndexing;
   static bool _isCatalogFullyIndexed = false;
+  static bool _isWebIndexLoaded = false;
+  static bool _isWebIndexAssetMissing = false;
   static int _generation = 0;
 
   static int get indexedSourcesCount => _indexedSources.length;
+  static int get webCitationsCount => _webCitations.length;
   static bool get isCatalogFullyIndexed => _isCatalogFullyIndexed;
+  static bool get isWebIndexLoaded => _isWebIndexLoaded;
 
   static final RegExp _digitRegex = RegExp(r'\d');
   static final RegExp _wordBoundaryRegex = RegExp(
@@ -369,7 +489,8 @@ class ReverseCitationService {
 
   @visibleForTesting
   static int get totalIndexedCitations =>
-      _indexedSources.values.fold(0, (sum, list) => sum + list.length);
+      _indexedSources.values.fold(0, (sum, list) => sum + list.length) +
+      _webCitations.length;
 
   @visibleForTesting
   static bool get isInFlightIndexing => _inFlightIndexing != null;
@@ -378,16 +499,40 @@ class ReverseCitationService {
   static void clear() {
     _generation++;
     _indexedSources.clear();
+    _webCitations = const [];
     _chapterIndex.clear();
     _verseIndex.clear();
     _inFlightIndexing = null;
     _isCatalogFullyIndexed = false;
+    _isWebIndexLoaded = false;
+    _isWebIndexAssetMissing = false;
+  }
+
+  static void _setWebCitations(List<ReverseCitation> citations) {
+    final needsRebuild = _webCitations.isNotEmpty || _indexedSources.isNotEmpty;
+    _webCitations = citations;
+    _isWebIndexLoaded = true;
+    _isWebIndexAssetMissing = false;
+    if (needsRebuild) {
+      _rebuildIndices();
+    } else {
+      _insertCitations(citations);
+    }
+  }
+
+  /// Indexes a prebuilt gzipped web reverse-citation payload directly.
+  /// Useful for deterministic unit tests without loading the full catalog.
+  @visibleForTesting
+  static void indexWebCitationsBytes(Uint8List gzippedBytes) {
+    final citations = parseWebReverseCitationsInBackground(gzippedBytes);
+    _setWebCitations(citations);
   }
 
   static void prune() {
     bool changed = false;
     while (_indexedSources.length > maxIndexedSources) {
-      _indexedSources.remove(_indexedSources.keys.first);
+      final removedKey = _indexedSources.keys.first;
+      _indexedSources.remove(removedKey);
       changed = true;
     }
     if (changed) {
@@ -396,10 +541,46 @@ class ReverseCitationService {
     }
   }
 
+  static Future<List<ReverseCitation>?> _loadWebIndexInBackground({
+    required int runGeneration,
+  }) async {
+    if (_isWebIndexLoaded || _isWebIndexAssetMissing) return null;
+    try {
+      final data = await rootBundle.load(webCitationsAssetPath);
+      if (runGeneration != _generation) return null;
+      final bytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      final citations = await compute(
+        parseWebReverseCitationsInBackground,
+        bytes,
+      );
+      if (runGeneration != _generation) return null;
+      return citations;
+    } on FlutterError catch (e) {
+      // Minimal test bundles may omit the gzipped web index asset; mark missing
+      // so subsequent ensureIndexed() calls do not retry indefinitely.
+      if (runGeneration == _generation &&
+          e.message.contains('Unable to load asset')) {
+        _isWebIndexAssetMissing = true;
+      }
+      debugPrint('Web reverse-citation index asset missing: $e');
+      return null;
+    } catch (e) {
+      // Transient load/decode errors are left retryable on the next ensureIndexed().
+      debugPrint('Web reverse-citation index load failed: $e');
+      return null;
+    }
+  }
+
   static Future<void> ensureIndexed({
     int concurrency = indexingConcurrencyLimit,
   }) {
-    if (_isCatalogFullyIndexed) return Future<void>.value();
+    if (_isCatalogFullyIndexed &&
+        (_isWebIndexLoaded || _isWebIndexAssetMissing)) {
+      return Future<void>.value();
+    }
     if (_inFlightIndexing != null) return _inFlightIndexing!;
     final runGeneration = _generation;
     final future = () async {
@@ -416,16 +597,35 @@ class ReverseCitationService {
           }
         }
 
-        if (unindexedPaths.isNotEmpty) {
-          await _indexPathsConcurrently(
-            unindexedPaths,
-            concurrency: concurrency,
-            runGeneration: runGeneration,
-          );
-        }
+        final webFuture = _loadWebIndexInBackground(
+          runGeneration: runGeneration,
+        );
+        final booksFuture = unindexedPaths.isNotEmpty
+            ? _loadPathsConcurrently(
+                unindexedPaths,
+                concurrency: concurrency,
+                runGeneration: runGeneration,
+              )
+            : Future<List<List<ReverseCitation>?>>.value(const []);
+
+        final webCitations = await webFuture;
+        final bookResults = await booksFuture;
         if (runGeneration != _generation) return;
+
+        // Apply web citations first, then offline catalog paths in canonical
+        // order so index ordering is always deterministic and matches _rebuildIndices().
+        if (webCitations != null) {
+          _setWebCitations(webCitations);
+        }
+        for (int i = 0; i < unindexedPaths.length; i++) {
+          final citations = bookResults[i];
+          if (citations != null) {
+            _addIndexedSource(unindexedPaths[i], citations);
+          }
+        }
         if (catalogPaths.isNotEmpty &&
-            catalogPaths.every(_indexedSources.containsKey)) {
+            catalogPaths.every(_indexedSources.containsKey) &&
+            (_isWebIndexLoaded || _isWebIndexAssetMissing)) {
           _isCatalogFullyIndexed = true;
         }
       } finally {
@@ -438,12 +638,12 @@ class ReverseCitationService {
     return future;
   }
 
-  static Future<void> _indexPathsConcurrently(
+  static Future<List<List<ReverseCitation>?>> _loadPathsConcurrently(
     List<String> paths, {
     required int concurrency,
     required int runGeneration,
   }) async {
-    if (paths.isEmpty) return;
+    if (paths.isEmpty) return const [];
 
     final results = List<List<ReverseCitation>?>.filled(paths.length, null);
     int index = 0;
@@ -497,13 +697,7 @@ class ReverseCitationService {
     final workers = List.generate(workerCount, (_) => worker());
     await Future.wait(workers);
 
-    if (runGeneration != _generation) return;
-    for (int i = 0; i < paths.length; i++) {
-      final citations = results[i];
-      if (citations != null) {
-        _addIndexedSource(paths[i], citations);
-      }
-    }
+    return results;
   }
 
   static void _insertCitations(Iterable<ReverseCitation> citations) {
@@ -524,6 +718,7 @@ class ReverseCitationService {
         } else if (c.verse != null) {
           final start = c.verse!;
           final end = c.endVerse ?? start;
+          final seenCoords = <(int, int)>{};
           for (int v = start; v <= end; v++) {
             final resolvedList = BibleVerseResolver.masoreticToVulgateVerses(
               bookNumber: b,
@@ -531,6 +726,9 @@ class ReverseCitationService {
               verse: v,
             );
             for (final resolved in resolvedList) {
+              if (!seenCoords.add((resolved.chapter, resolved.verse))) {
+                continue;
+              }
               _verseIndex
                   .putIfAbsent(b, () => {})
                   .putIfAbsent(resolved.chapter, () => {})
@@ -564,6 +762,9 @@ class ReverseCitationService {
     _chapterIndex.clear();
     _verseIndex.clear();
 
+    if (_webCitations.isNotEmpty) {
+      _insertCitations(_webCitations);
+    }
     for (final citations in _indexedSources.values) {
       _insertCitations(citations);
     }

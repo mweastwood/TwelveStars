@@ -3748,4 +3748,73 @@ void main() {
       },
     );
   });
+
+  group('Classic Vatican footnote parity & prose guards', () {
+    test(
+      'parses Roman-numeral book prefixes and comma-delimited Roman chapters',
+      () {
+        const sample =
+            'See II Tim. II, 11; Col., I, 24; Rom., V, 12-19; John, II, 11; '
+            'I Cor. 13:4; I John 4:8; III Kings 18:21; Apoc. xii. 1; '
+            'Hebr. 4:15; Ephes. 5:25.';
+        final citations = BibleCitationParser.parse(
+          sample,
+        ).where((s) => s.isCitation).map((s) => s.citation!).toList();
+
+        final labels = citations.map((c) => c.displayLabel).toList();
+        expect(
+          labels,
+          equals([
+            '2 Timothy 2:11',
+            'Colossians 1:24',
+            'Romans 5:12-19',
+            'John 2:11',
+            '1 Corinthians 13:4',
+            '1 John 4:8',
+            '1 Kings 18:21',
+            'Revelation 12:1',
+            'Hebrews 4:15',
+            'Ephesians 5:25',
+          ]),
+        );
+
+        // Leading capitalized words ("See", "Cf.", "In") must not swallow "1"/"I"/"II"
+        final prefixed =
+            BibleCitationParser.parse(
+                  'Cf. 1 John 4:8 and In I Cor. 13:4 and See II Tim. II, 11.',
+                )
+                .where((s) => s.isCitation)
+                .map((s) => s.citation!.displayLabel)
+                .toList();
+        expect(
+          prefixed,
+          equals(['1 John 4:8', '1 Corinthians 13:4', '2 Timothy 2:11']),
+        );
+      },
+    );
+
+    test(
+      'does not false-positive on English prose with comma-I or pronoun I',
+      () {
+        const proseSamples = [
+          'According to St. John, I believe this is true.',
+          'After reading Job, I reflected on suffering.',
+          'In Acts, I noticed the apostles prayed together.',
+          'I saw 3 men walking by the road.',
+          'I mark 3 points on the page.',
+          '1 John 9:1 is out of bounds.',
+        ];
+        for (final sample in proseSamples) {
+          final citations = BibleCitationParser.parse(
+            sample,
+          ).where((s) => s.isCitation).toList();
+          expect(
+            citations,
+            isEmpty,
+            reason: 'Unexpected citation in "$sample"',
+          );
+        }
+      },
+    );
+  });
 }

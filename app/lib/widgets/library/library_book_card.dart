@@ -266,7 +266,7 @@ class LibraryBookCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Select Volume (${bookItem.volumes!.length}):',
+                    '${bookItem.isWeb ? 'Select Document' : 'Select Volume'} (${bookItem.volumes!.length}):',
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: theme.colorScheme.primary,
@@ -287,7 +287,9 @@ class LibraryBookCard extends StatelessWidget {
                           onSelectVolume: (vol) => onOpenReader(
                             bookItem,
                             volumeKey: vol.volumeKey,
-                            assetPath: vol.assetPath,
+                            assetPath: vol.assetPath.isNotEmpty
+                                ? vol.assetPath
+                                : null,
                           ),
                         ),
                   ),
@@ -300,7 +302,9 @@ class LibraryBookCard extends StatelessWidget {
                 children: bookItem.volumes!.map((vol) {
                   return ActionChip(
                     avatar: Icon(
-                      Icons.bookmark_border,
+                      vol.isWeb
+                          ? Icons.language_rounded
+                          : Icons.bookmark_border,
                       size: 16,
                       color: theme.colorScheme.primary,
                     ),
@@ -308,7 +312,9 @@ class LibraryBookCard extends StatelessWidget {
                     onPressed: () => onOpenReader(
                       bookItem,
                       volumeKey: vol.volumeKey,
-                      assetPath: vol.assetPath,
+                      assetPath: vol.assetPath.isNotEmpty
+                          ? vol.assetPath
+                          : null,
                     ),
                   );
                 }).toList(),

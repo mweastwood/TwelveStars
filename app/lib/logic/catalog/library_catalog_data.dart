@@ -901,6 +901,407 @@ const List<BaltimoreVolume> kTeresaWayOfPerfectionVolumes = [
   ),
 ];
 
+const List<BaltimoreVolume> kSevenEcumenicalCouncilsVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'nicaea_1',
+    name: 'First Council of Nicaea (325 AD)',
+    shortName: 'Nicaea I (325)',
+    description:
+        'The Nicene Creed defining Christ as consubstantial (homoousios) with the Father, the Twenty Canons, and the Synodal Letter.',
+    assetPath: 'assets/catechism/json/council_nicaea_1.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'constantinople_1',
+    name: 'First Council of Constantinople (381 AD)',
+    shortName: 'Constantinople I (381)',
+    description:
+        'The Niceno-Constantinopolitan Creed defining the divinity of the Holy Spirit, the Canons, and the Synodical Letter.',
+    assetPath: 'assets/catechism/json/council_constantinople_1.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'ephesus',
+    name: 'Council of Ephesus (431 AD)',
+    shortName: 'Ephesus (431)',
+    description:
+        'St. Cyril\'s Letters & Twelve Anathematisms defending Mary as Theotokos (Mother of God), Pope Celestine\'s letter, and the Canons.',
+    assetPath: 'assets/catechism/json/council_ephesus.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'chalcedon',
+    name: 'Council of Chalcedon (451 AD)',
+    shortName: 'Chalcedon (451)',
+    description:
+        'The Definition of Faith proclaiming Christ in two natures without confusion or division, the Tome of St. Leo, and the Thirty Canons.',
+    assetPath: 'assets/catechism/json/council_chalcedon.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'constantinople_2',
+    name: 'Second Council of Constantinople (553 AD)',
+    shortName: 'Constantinople II (553)',
+    description:
+        'The Sentence of the Synod, the Fourteen Capitula clarifying Chalcedonian Christology, and Pope Vigilius\'s Decretal Letter.',
+    assetPath: 'assets/catechism/json/council_constantinople_2.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'constantinople_3',
+    name: 'Third Council of Constantinople (680–681 AD)',
+    shortName: 'Constantinople III (680)',
+    description:
+        'Pope St. Agatho\'s Letter and the Definition of Faith proclaiming two natural wills and operations in Christ against Monothelitism.',
+    assetPath: 'assets/catechism/json/council_constantinople_3.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'nicaea_2',
+    name: 'Second Council of Nicaea (787 AD)',
+    shortName: 'Nicaea II (787)',
+    description:
+        'The Dogmatic Decree restoring the veneration (dulia) of sacred icons while reserving adoration (latria) to God alone, and the Twenty-Two Canons.',
+    assetPath: 'assets/catechism/json/council_nicaea_2.json',
+  ),
+];
+
+const List<BaltimoreVolume> kClassicEncyclicalsVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'aeterni_patris',
+    name: 'Aeterni Patris (Pope Leo XIII, 1879)',
+    shortName: 'Aeterni Patris (1879)',
+    description:
+        'On the restoration of Christian philosophy in Catholic schools in the spirit of St. Thomas Aquinas.',
+    assetPath: 'assets/catechism/json/encyclical_aeterni_patris.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'rerum_novarum',
+    name: 'Rerum Novarum (Pope Leo XIII, 1891)',
+    shortName: 'Rerum Novarum (1891)',
+    description:
+        'The foundational charter of modern Catholic social teaching on capital, labor, just wages, and human dignity.',
+    assetPath: 'assets/catechism/json/encyclical_rerum_novarum.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'providentissimus_deus',
+    name: 'Providentissimus Deus (Pope Leo XIII, 1893)',
+    shortName: 'Providentissimus Deus',
+    description:
+        'On the study, divine inspiration, inerrancy, and Catholic interpretation of Sacred Scripture.',
+    assetPath: 'assets/catechism/json/encyclical_providentissimus_deus.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'satis_cognitum',
+    name: 'Satis Cognitum (Pope Leo XIII, 1896)',
+    shortName: 'Satis Cognitum (1896)',
+    description:
+        'On the visible unity of the Catholic Church, apostolic authority, and the primacy of the Roman Pontiff.',
+    assetPath: 'assets/catechism/json/encyclical_satis_cognitum.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'pascendi',
+    name: 'Pascendi Dominici Gregis (Pope St. Pius X, 1907)',
+    shortName: 'Pascendi (1907)',
+    description:
+        'Systematic analysis and refutation of theological modernism and defense of objective Revelation and dogma.',
+    assetPath: 'assets/catechism/json/encyclical_pascendi.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'quas_primas',
+    name: 'Quas Primas (Pope Pius XI, 1925)',
+    shortName: 'Quas Primas (1925)',
+    description:
+        'Instituting the Feast of Christ the King and expounding the universal kingship of Jesus Christ.',
+    assetPath: 'assets/catechism/json/encyclical_quas_primas.json',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'casti_connubii',
+    name: 'Casti Connubii (Pope Pius XI, 1930)',
+    shortName: 'Casti Connubii (1930)',
+    description:
+        'On the dignity, blessings, fidelity, and sacramental indissolubility of Christian marriage.',
+    assetPath: 'assets/catechism/json/encyclical_casti_connubii.json',
+  ),
+];
+
+const List<BaltimoreVolume> kVaticanIIDocumentsVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'lumen_gentium',
+    name: 'Lumen Gentium — Dogmatic Constitution on the Church (1964)',
+    shortName: 'Lumen Gentium',
+    description:
+        'The Church as Mystery and People of God, the hierarchy, the laity, the universal call to holiness, and Mary Mother of the Church.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_const_19641121_lumen-gentium_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'dei_verbum',
+    name: 'Dei Verbum — Dogmatic Constitution on Divine Revelation (1965)',
+    shortName: 'Dei Verbum',
+    description:
+        'Sacred Tradition, Sacred Scripture, divine inspiration, and the Word of God in the life of the Church.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_const_19651118_dei-verbum_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'sacrosanctum_concilium',
+    name: 'Sacrosanctum Concilium — Constitution on the Sacred Liturgy (1963)',
+    shortName: 'Sacrosanctum Concilium',
+    description:
+        'The liturgical renewal, the Paschal Mystery, the Eucharist, the Divine Office, and sacred music and art.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_const_19631204_sacrosanctum-concilium_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'gaudium_et_spes',
+    name: 'Gaudium et Spes — The Church in the Modern World (1965)',
+    shortName: 'Gaudium et Spes',
+    description:
+        'Pastoral Constitution on human dignity, vocation in Christ, marriage and family, culture, peace, and economic life.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_const_19651207_gaudium-et-spes_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'unitatis_redintegratio',
+    name: 'Unitatis Redintegratio — Decree on Ecumenism (1964)',
+    shortName: 'Unitatis Redintegratio',
+    description:
+        'Catholic principles of ecumenism and the restoration of unity among all Christians.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19641121_unitatis-redintegratio_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'ad_gentes',
+    name: 'Ad Gentes — Decree on the Mission Activity of the Church (1965)',
+    shortName: 'Ad Gentes',
+    description:
+        'The missionary nature of the Church and evangelization of all nations.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19651207_ad-gentes_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'presbyterorum_ordinis',
+    name: 'Presbyterorum Ordinis — Ministry and Life of Priests (1965)',
+    shortName: 'Presbyterorum Ordinis',
+    description:
+        'The dignity, pastoral ministry, spiritual life, and sanctification of priests.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19651207_presbyterorum-ordinis_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'apostolicam_actuositatem',
+    name: 'Apostolicam Actuositatem — Apostolate of the Laity (1965)',
+    shortName: 'Apostolicam Actuositatem',
+    description:
+        'The vocation and mission of lay faithful in the Church and the temporal order.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19651118_apostolicam-actuositatem_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'christus_dominus',
+    name: 'Christus Dominus — Pastoral Office of Bishops (1965)',
+    shortName: 'Christus Dominus',
+    description:
+        'The collegial and diocesan governance of bishops in communion with the Pope.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19651028_christus-dominus_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'perfectae_caritatis',
+    name: 'Perfectae Caritatis — Renewal of Religious Life (1965)',
+    shortName: 'Perfectae Caritatis',
+    description:
+        'The adaptation and spiritual renewal of consecrated religious communities.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19651028_perfectae-caritatis_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'optatam_totius',
+    name: 'Optatam Totius — Decree on Priestly Training (1965)',
+    shortName: 'Optatam Totius',
+    description:
+        'Seminary formation, spiritual direction, and philosophical-theological studies.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19651028_optatam-totius_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'orientalium_ecclesiarum',
+    name: 'Orientalium Ecclesiarum — Eastern Catholic Churches (1964)',
+    shortName: 'Orientalium Ecclesiarum',
+    description:
+        'Preserving the liturgical, spiritual, and canonical heritage of the Eastern Catholic Churches.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19641121_orientalium-ecclesiarum_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'inter_mirifica',
+    name: 'Inter Mirifica — Means of Social Communication (1963)',
+    shortName: 'Inter Mirifica',
+    description:
+        'Catholic moral guidance and apostolate in communications media.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19631204_inter-mirifica_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'dignitatis_humanae',
+    name: 'Dignitatis Humanae — Declaration on Religious Freedom (1965)',
+    shortName: 'Dignitatis Humanae',
+    description:
+        'On the dignity of the human person and immunity from coercion in religious matters.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decl_19651207_dignitatis-humanae_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'nostra_aetate',
+    name: 'Nostra Aetate — Relation to Non-Christian Religions (1965)',
+    shortName: 'Nostra Aetate',
+    description:
+        'The Church\'s spiritual bond with the Jewish people and respectful dialogue with other religions.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decl_19651028_nostra-aetate_en.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'gravissimum_educationis',
+    name: 'Gravissimum Educationis — Christian Education (1965)',
+    shortName: 'Gravissimum Educationis',
+    description:
+        'The role of parents, Catholic schools, and universities in integral human formation.',
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decl_19651028_gravissimum-educationis_en.html',
+  ),
+];
+
+const List<BaltimoreVolume> kModernEncyclicalsVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'veritatis_splendor',
+    name: 'Veritatis Splendor (Pope St. John Paul II, 1993)',
+    shortName: 'Veritatis Splendor',
+    description:
+        'Foundational questions of Catholic moral theology, conscience, freedom, and objective truth.',
+    webUrl:
+        'https://www.vatican.va/content/john-paul-ii/en/encyclicals/documents/hf_jp-ii_enc_06081993_veritatis-splendor.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'fides_et_ratio',
+    name: 'Fides et Ratio (Pope St. John Paul II, 1998)',
+    shortName: 'Fides et Ratio',
+    description:
+        'On the harmony of faith and reason as the two wings on which the human spirit rises to truth.',
+    webUrl:
+        'https://www.vatican.va/content/john-paul-ii/en/encyclicals/documents/hf_jp-ii_enc_14091998_fides-et-ratio.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'evangelium_vitae',
+    name: 'Evangelium Vitae (Pope St. John Paul II, 1995)',
+    shortName: 'Evangelium Vitae',
+    description:
+        'On the value and inviolability of human life from conception to natural death.',
+    webUrl:
+        'https://www.vatican.va/content/john-paul-ii/en/encyclicals/documents/hf_jp-ii_enc_25031995_evangelium-vitae.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'ecclesia_de_eucharistia',
+    name: 'Ecclesia de Eucharistia (Pope St. John Paul II, 2003)',
+    shortName: 'Ecclesia de Eucharistia',
+    description:
+        'On the Eucharist in its relationship to the Church, Real Presence, and Eucharistic amazement.',
+    webUrl:
+        'https://www.vatican.va/content/john-paul-ii/en/encyclicals/documents/hf_jp-ii_enc_20030417_eccl-de-euch.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'deus_caritas_est',
+    name: 'Deus Caritas Est (Pope Benedict XVI, 2005)',
+    shortName: 'Deus Caritas Est',
+    description:
+        'On Christian love: the unity of eros and agape and the Church\'s practice of charity.',
+    webUrl:
+        'https://www.vatican.va/content/benedict-xvi/en/encyclicals/documents/hf_ben-xvi_enc_20051225_deus-caritas-est.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'spe_salvi',
+    name: 'Spe Salvi (Pope Benedict XVI, 2007)',
+    shortName: 'Spe Salvi',
+    description:
+        'On Christian hope, eternal life, prayer, suffering, and the Last Judgment.',
+    webUrl:
+        'https://www.vatican.va/content/benedict-xvi/en/encyclicals/documents/hf_ben-xvi_enc_20071130_spe-salvi.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'humanae_vitae',
+    name: 'Humanae Vitae (Pope St. Paul VI, 1968)',
+    shortName: 'Humanae Vitae',
+    description:
+        'On the unitive and procreative meaning of conjugal love and responsible parenthood.',
+    webUrl:
+        'https://www.vatican.va/content/paul-vi/en/encyclicals/documents/hf_p-vi_enc_25071968_humanae-vitae.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'redemptor_hominis',
+    name: 'Redemptor Hominis (Pope St. John Paul II, 1979)',
+    shortName: 'Redemptor Hominis',
+    description:
+        'Jesus Christ as the center of the universe and history and the dignity of redeemed humanity.',
+    webUrl:
+        'https://www.vatican.va/content/john-paul-ii/en/encyclicals/documents/hf_jp-ii_enc_04031979_redemptor-hominis.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'ut_unum_sint',
+    name: 'Ut Unum Sint (Pope St. John Paul II, 1995)',
+    shortName: 'Ut Unum Sint',
+    description: 'On commitment to Christian unity and ecumenical dialogue.',
+    webUrl:
+        'https://www.vatican.va/content/john-paul-ii/en/encyclicals/documents/hf_jp-ii_enc_25051995_ut-unum-sint.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'laudato_si',
+    name: 'Laudato Si\' (Pope Francis, 2015)',
+    shortName: 'Laudato Si\'',
+    description:
+        'On care for our common home, integral ecology, and stewardship of creation.',
+    webUrl:
+        'https://www.vatican.va/content/francesco/en/encyclicals/documents/papa-francesco_20150524_enciclica-laudato-si.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'dilexit_nos',
+    name: 'Dilexit Nos (Pope Francis, 2024)',
+    shortName: 'Dilexit Nos',
+    description: 'On the human and divine love of the Heart of Jesus Christ.',
+    webUrl:
+        'https://www.vatican.va/content/francesco/en/encyclicals/documents/20241024-enciclica-dilexit-nos.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'pacem_in_terris',
+    name: 'Pacem in Terris (Pope St. John XXIII, 1963)',
+    shortName: 'Pacem in Terris',
+    description:
+        'On establishing universal peace in truth, justice, charity, and liberty.',
+    webUrl:
+        'https://www.vatican.va/content/john-xxiii/en/encyclicals/documents/hf_j-xxiii_enc_11041963_pacem.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'mystici_corporis',
+    name: 'Mystici Corporis Christi (Pope Pius XII, 1943)',
+    shortName: 'Mystici Corporis',
+    description:
+        'On the Mystical Body of Christ and our union with Him in the Catholic Church.',
+    webUrl:
+        'https://www.vatican.va/content/pius-xii/en/encyclicals/documents/hf_p-xii_enc_29061943_mystici-corporis-christi.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'divino_afflante',
+    name: 'Divino Afflante Spiritu (Pope Pius XII, 1943)',
+    shortName: 'Divino Afflante Spiritu',
+    description:
+        'On promoting biblical studies, original languages, and literary genres in Sacred Scripture.',
+    webUrl:
+        'https://www.vatican.va/content/pius-xii/en/encyclicals/documents/hf_p-xii_enc_30091943_divino-afflante-spiritu.html',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'humani_generis',
+    name: 'Humani Generis (Pope Pius XII, 1950)',
+    shortName: 'Humani Generis',
+    description:
+        'Concerning modern philosophical trends and safeguarding the foundations of Catholic doctrine.',
+    webUrl:
+        'https://www.vatican.va/content/pius-xii/en/encyclicals/documents/hf_p-xii_enc_12081950_humani-generis.html',
+  ),
+];
+
 const List<LibraryBookItem> kLibraryCatalog = [
   LibraryBookItem(
     id: 'baltimore_catechism',
@@ -935,9 +1336,95 @@ const List<LibraryBookItem> kLibraryCatalog = [
     authorSaintId: 'john-paul-ii',
     era: '1992 AD',
     description:
-        'The authoritative modern exposition of Catholic doctrine, liturgy, sacraments, morality, and prayer, promulgated by Pope St. John Paul II. Hosted online by the USCCB.',
+        'The authoritative modern exposition of Catholic doctrine, liturgy, sacraments, morality, and prayer, promulgated by Pope St. John Paul II. Hosted online by the USCCB and Vatican.va.',
     webUrl:
         'https://www.usccb.org/beliefs-and-teachings/what-we-believe/catechism/catechism-of-the-catholic-church',
+  ),
+  LibraryBookItem(
+    id: 'seven_ecumenical_councils',
+    title: 'The Seven Ecumenical Councils',
+    subtitle: 'Nicaea I to Nicaea II (Trans. Henry R. Percival, 1900)',
+    category: 'Ecumenical Councils',
+    author: 'Ecumenical Councils of the Ancient Church (325–787 AD)',
+    era: '325–787 AD',
+    description:
+        'The foundational Creeds, dogmatic definitions, synodal letters, and canons of the First Seven Ecumenical Councils defining the Holy Trinity, the Incarnation, the Theotokos, and the veneration of sacred icons.',
+    volumes: kSevenEcumenicalCouncilsVolumes,
+    verseSystem: 'modern',
+  ),
+  LibraryBookItem(
+    id: 'council_of_trent_canons',
+    title: 'Canons & Decrees of Trent',
+    subtitle: 'All 25 Sessions (Trans. Rev. J. Waterworth, 1848)',
+    category: 'Ecumenical Councils',
+    author: 'Ecumenical Council of Trent (Trans. Rev. J. Waterworth)',
+    era: '1545–1563 AD',
+    description:
+        'The complete dogmatic decrees and canons of the Nineteenth Ecumenical Council defining Sacred Scripture and Tradition, Original Sin, Justification, the Seven Sacraments, the Sacrifice of the Mass, and Purgatory.',
+    defaultAssetPath: 'assets/catechism/json/council_of_trent_canons.json',
+  ),
+  LibraryBookItem(
+    id: 'vatican_i_constitutions',
+    title: 'First Vatican Council',
+    subtitle: 'Dei Filius & Pastor Aeternus (Trans. Cardinal Manning, 1871)',
+    category: 'Ecumenical Councils',
+    author: 'First Vatican Ecumenical Council (Pope Bl. Pius IX)',
+    era: '1869–1870 AD',
+    description:
+        'The two dogmatic constitutions of Vatican I: Dei Filius on God, Revelation, Faith, and Reason, and Pastor Aeternus defining the primacy and ex cathedra infallibility of the Roman Pontiff.',
+    defaultAssetPath: 'assets/catechism/json/vatican_i_constitutions.json',
+  ),
+  LibraryBookItem(
+    id: 'vatican_ii_documents',
+    title: 'Second Vatican Council',
+    subtitle:
+        'All 16 Official Constitutions, Decrees & Declarations (1962–1965)',
+    category: 'Ecumenical Councils',
+    author: 'Second Vatican Ecumenical Council (Vatican.va)',
+    authorSaintId: 'paul-vi',
+    era: '1962–1965 AD',
+    description:
+        'All sixteen official documents of Vatican II—including Lumen Gentium, Dei Verbum, Sacrosanctum Concilium, and Gaudium et Spes—linked directly to the official texts on Vatican.va.',
+    volumes: kVaticanIIDocumentsVolumes,
+    webUrl:
+        'https://www.vatican.va/archive/hist_councils/ii_vatican_council/index.htm',
+  ),
+  LibraryBookItem(
+    id: 'classic_papal_encyclicals',
+    title: 'Classic Papal Encyclicals',
+    subtitle: 'Leo XIII, St. Pius X & Pius XI (1879–1930)',
+    category: 'Papal Encyclicals',
+    author: 'Popes Leo XIII, St. Pius X & Pius XI',
+    authorSaintId: 'pius-x',
+    era: '1879–1930 AD',
+    description:
+        'Seven landmark public-domain encyclicals offline: Aeterni Patris, Rerum Novarum, Providentissimus Deus, Satis Cognitum, Pascendi Dominici Gregis, Quas Primas, and Casti Connubii.',
+    volumes: kClassicEncyclicalsVolumes,
+  ),
+  LibraryBookItem(
+    id: 'modern_papal_encyclicals',
+    title: 'Modern Papal Encyclicals',
+    subtitle: 'Pius XII to Francis — Official Vatican.va Editions (1943–2024)',
+    category: 'Papal Encyclicals',
+    author: 'Magisterium of the Roman Pontiffs (Vatican.va)',
+    authorSaintId: 'john-paul-ii',
+    era: '1943–2024 AD',
+    description:
+        'Fifteen cornerstone modern encyclicals—including Veritatis Splendor, Fides et Ratio, Evangelium Vitae, Deus Caritas Est, Humanae Vitae, and Laudato Si\'—linked directly to the official texts on Vatican.va.',
+    volumes: kModernEncyclicalsVolumes,
+  ),
+  LibraryBookItem(
+    id: 'code_of_canon_law',
+    title: 'Code of Canon Law',
+    subtitle: 'Codex Iuris Canonici (Promulgated by St. John Paul II, 1983)',
+    category: 'Magisterium',
+    author: 'Libreria Editrice Vaticana (Vatican.va)',
+    authorSaintId: 'john-paul-ii',
+    era: '1983 AD',
+    description:
+        'The official universal ecclesiastical law of the Latin Church covering general norms, the People of God, the teaching and sanctifying offices, sacraments, and temporal goods. Hosted online on Vatican.va.',
+    webUrl:
+        'https://www.vatican.va/archive/cod-iuris-canonici/cic_index_en.html',
   ),
   LibraryBookItem(
     id: 'didache_lightfoot',
