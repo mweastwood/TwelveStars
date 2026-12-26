@@ -394,9 +394,20 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     int? itemIndex,
     int? questionNumber,
   }) {
-    if (matchedBook.isWeb && matchedBook.webUrl != null) {
-      final bookTitle = matchedBook.title;
-      final bookUrl = matchedBook.webUrl!;
+    final selectedVol = matchedBook.isSeries
+        ? matchedBook.resolveVolume(
+            volumeKey: volumeKey,
+            assetPath: assetPath,
+            fallbackToFirst: false,
+          )
+        : null;
+    final bookUrl = (selectedVol != null && selectedVol.isWeb)
+        ? selectedVol.webUrl
+        : matchedBook.webUrl;
+    if ((selectedVol?.isWeb ?? matchedBook.isWeb) &&
+        bookUrl != null &&
+        bookUrl.isNotEmpty) {
+      final bookTitle = selectedVol?.name ?? matchedBook.title;
       if (!context.mounted) return;
       final router = GoRouter.maybeOf(context);
       if (router != null) {

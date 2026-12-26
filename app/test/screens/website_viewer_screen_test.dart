@@ -101,8 +101,15 @@ class FakePlatformWebViewController extends PlatformWebViewController {
     navigationDelegate = handler;
   }
 
+  final List<String> executedScripts = [];
+
   @override
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
+
+  @override
+  Future<void> runJavaScript(String javaScript) async {
+    executedScripts.add(javaScript);
+  }
 }
 
 class FakePlatformNavigationDelegate extends PlatformNavigationDelegate {
@@ -520,6 +527,62 @@ void main() {
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
+      },
+    );
+
+    testWidgets(
+      'displays paragraph target in AppBar subtitle and injects scroll JS once on page finished',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        try {
+          const cccUrl = 'https://www.vatican.va/archive/ENG0015/__P1K.HTM';
+          await tester.pumpWidget(
+            buildTestableWidget(
+              child: const WebsiteViewerScreen(
+                title: 'Catechism of the Catholic Church (§ 552)',
+                url: cccUrl,
+                scrollToParagraph: '552',
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.text('vatican.va · § 552'), findsOneWidget);
+
+          final delegate = fakePlatform.lastCreatedNavigationDelegate!;
+          final controller = fakePlatform.lastCreatedController!;
+          expect(controller.executedScripts, isEmpty);
+
+          // First onPageFinished injects the scroll script once
+          delegate.onPageFinished!(cccUrl);
+          await tester.pump();
+          expect(controller.executedScripts, hasLength(1));
+          expect(
+            controller.executedScripts.first,
+            equals(WebsiteViewerScreen.buildScrollToParagraphJs('552')),
+          );
+
+          // Subsequent navigation finishes do NOT re-inject the initial scroll target
+          delegate.onPageFinished!(
+            'https://www.vatican.va/archive/ENG0015/__P1L.HTM',
+          );
+          await tester.pump();
+          expect(controller.executedScripts, hasLength(1));
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
+
+    test(
+      'buildScrollToParagraphJs safely JSON-encodes quotes and backslashes',
+      () {
+        final js = WebsiteViewerScreen.buildScrollToParagraphJs(
+          '552"; alert("xss"); //\\',
+        );
+        // Target is embedded via jsonEncode, so raw unescaped quote injection cannot break out
+        expect(js, contains(r'var target = "552\"; alert(\"xss\"); //\\";'));
+        expect(js, contains('scrollIntoView'));
       },
     );
   });

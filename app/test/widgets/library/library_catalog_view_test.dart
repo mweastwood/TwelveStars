@@ -23,7 +23,7 @@ void main() {
   });
 
   testWidgets(
-    'renders 4 consolidated bookshelves with spines, header banner, zero segmented button, and optional trailingAction',
+    'renders 5 consolidated bookshelves with spines, header banner, zero segmented button, and optional trailingAction',
     (tester) async {
       await tester.pumpWidget(
         buildTestableWidget(
@@ -59,6 +59,7 @@ void main() {
       expect(find.byKey(const Key('custom_trailing_action')), findsOneWidget);
       expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
       expect(find.text('CATECHISMS'), findsOneWidget);
+      expect(find.text('COUNCILS & MAGISTERIUM'), findsOneWidget);
       expect(find.text('CHURCH FATHERS'), findsOneWidget);
       expect(find.text('DOCTORS OF THE CHURCH'), findsOneWidget);
       // Reading Desk is hidden when empty

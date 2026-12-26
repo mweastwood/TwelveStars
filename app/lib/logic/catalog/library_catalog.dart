@@ -33,6 +33,14 @@ class LibraryCatalog {
       kSalesLoveOfGodVolumes;
   static const List<BaltimoreVolume> teresaWayOfPerfectionVolumes =
       kTeresaWayOfPerfectionVolumes;
+  static const List<BaltimoreVolume> sevenEcumenicalCouncilsVolumes =
+      kSevenEcumenicalCouncilsVolumes;
+  static const List<BaltimoreVolume> classicEncyclicalsVolumes =
+      kClassicEncyclicalsVolumes;
+  static const List<BaltimoreVolume> vaticanIIDocumentsVolumes =
+      kVaticanIIDocumentsVolumes;
+  static const List<BaltimoreVolume> modernEncyclicalsVolumes =
+      kModernEncyclicalsVolumes;
 
   static const List<LibraryBookItem> _catalog = kLibraryCatalog;
 
@@ -54,7 +62,7 @@ class LibraryCatalog {
 
     for (final item in _catalog) {
       map[item.id] = item.authorSaintId;
-      if (item.defaultAssetPath != null) {
+      if (item.defaultAssetPath != null && item.defaultAssetPath!.isNotEmpty) {
         map[item.defaultAssetPath!] = item.authorSaintId;
         map[LibraryBookItem.assetStem(item.defaultAssetPath!)] =
             item.authorSaintId;
@@ -62,8 +70,10 @@ class LibraryCatalog {
       if (item.volumes != null) {
         for (final vol in item.volumes!) {
           map['${item.id}:${vol.volumeKey}'] = item.authorSaintId;
-          map[vol.assetPath] = item.authorSaintId;
-          map[LibraryBookItem.assetStem(vol.assetPath)] = item.authorSaintId;
+          if (vol.assetPath.isNotEmpty) {
+            map[vol.assetPath] = item.authorSaintId;
+            map[LibraryBookItem.assetStem(vol.assetPath)] = item.authorSaintId;
+          }
           volumeKeySaints
               .putIfAbsent(vol.volumeKey, () => <String?>{})
               .add(item.authorSaintId);
@@ -250,17 +260,24 @@ class LibraryCatalog {
       );
       if (matchedVolume != null) {
         matchedVolumeKey = matchedVolume.volumeKey;
-        matchedAssetPath = matchedVolume.assetPath;
+        matchedAssetPath = matchedVolume.assetPath.isNotEmpty
+            ? matchedVolume.assetPath
+            : null;
       }
     } else {
       matchedAssetPath ??= matchedBook.defaultAssetPath;
     }
+
+    final resolvedWebUrl = (matchedVolume != null && matchedVolume.isWeb)
+        ? matchedVolume.webUrl
+        : matchedBook.webUrl;
 
     return ResolvedLibraryTarget(
       book: matchedBook,
       volume: matchedVolume,
       volumeKey: matchedVolumeKey,
       assetPath: matchedAssetPath,
+      webUrl: resolvedWebUrl,
     );
   }
 

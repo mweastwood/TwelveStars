@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,14 +10,55 @@ import 'package:webview_flutter/webview_flutter.dart';
 class WebsiteViewerScreen extends StatefulWidget {
   final String title;
   final String url;
+  final String? scrollToParagraph;
   final WebViewController? controller;
 
   const WebsiteViewerScreen({
     super.key,
     required this.title,
     required this.url,
+    this.scrollToParagraph,
     this.controller,
   });
+
+  /// Builds a safe, self-contained JS snippet that locates paragraph [paragraph]
+  /// on official Vatican.va / magisterial HTML pages, scrolls it into view, and
+  /// applies a subtle warm highlight.
+  @visibleForTesting
+  static String buildScrollToParagraphJs(String paragraph) {
+    final encoded = jsonEncode(paragraph.trim());
+    return '''
+(function() {
+  try {
+    var target = $encoded;
+    if (!target) return false;
+    var escaped = target.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\\$&');
+    var exactRe = new RegExp('^\\\\s*(?:§\\\\s*)?' + escaped + '(?:\\\\.|\\\\s|\\\\b)');
+    var anchor = document.querySelector('a[name="' + target + '"], [id="' + target + '"]');
+    var node = anchor;
+    if (!node) {
+      var paras = document.querySelectorAll('p, div, li');
+      for (var i = 0; i < paras.length; i++) {
+        var txt = (paras[i].textContent || '').replace(/\\u00a0/g, ' ').trim();
+        if (exactRe.test(txt) && txt.length > target.length + 2) {
+          node = paras[i];
+          break;
+        }
+      }
+    }
+    if (node) {
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      node.style.backgroundColor = 'rgba(218, 179, 92, 0.24)';
+      node.style.borderLeft = '3px solid #B8860B';
+      node.style.paddingLeft = '8px';
+      node.style.borderRadius = '4px';
+      return true;
+    }
+  } catch (e) {}
+  return false;
+})();
+''';
+  }
 
   @override
   State<WebsiteViewerScreen> createState() => _WebsiteViewerScreenState();
@@ -31,12 +73,29 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
   String _currentUrl = '';
   bool _canGoBack = false;
   bool _canGoForward = false;
+  bool _didScrollToParagraph = false;
 
   @override
   void initState() {
     super.initState();
     _currentUrl = widget.url;
     _initController();
+  }
+
+  Future<void> _maybeScrollToParagraph() async {
+    final para = widget.scrollToParagraph?.trim();
+    if (_didScrollToParagraph ||
+        para == null ||
+        para.isEmpty ||
+        _controller == null) {
+      return;
+    }
+    _didScrollToParagraph = true;
+    try {
+      await _controller!.runJavaScript(
+        WebsiteViewerScreen.buildScrollToParagraphJs(para),
+      );
+    } catch (_) {}
   }
 
   void _initController() {
@@ -77,6 +136,7 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
                   _loadingProgress = 100;
                 });
                 _updateNavState();
+                _maybeScrollToParagraph();
               }
             },
             onWebResourceError: (WebResourceError error) {
@@ -221,7 +281,10 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
-                _domain,
+                (widget.scrollToParagraph != null &&
+                        widget.scrollToParagraph!.trim().isNotEmpty)
+                    ? '$_domain · § ${widget.scrollToParagraph!.trim()}'
+                    : _domain,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontSize: 12,

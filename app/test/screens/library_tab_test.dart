@@ -300,9 +300,10 @@ void main() {
         findsOneWidget,
       );
 
-      // Verify all 4 consolidated bookshelf headers render
+      // Verify all 5 consolidated bookshelf headers render
       expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
       expect(find.text('CATECHISMS'), findsOneWidget);
+      expect(find.text('COUNCILS & MAGISTERIUM'), findsOneWidget);
       expect(find.text('CHURCH FATHERS'), findsOneWidget);
       expect(find.text('DOCTORS OF THE CHURCH'), findsOneWidget);
 

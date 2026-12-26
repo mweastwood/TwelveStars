@@ -59,6 +59,7 @@ jobs:
           filters: |
             scripts:
               - 'app/assets/bible/cpdv/scripts/**'
+              - 'app/tool/library/**'
               - 'app/tool/search/**'
               - 'app/firebase.json'
               - 'docs/index.html'
@@ -77,6 +78,10 @@ jobs:
       - name: Run CPDV generator tests
         if: steps.filter.outputs.scripts == 'true'
         run: python3 -m unittest discover app/assets/bible/cpdv/scripts
+
+      - name: Run Library builder & web citation index tests
+        if: steps.filter.outputs.scripts == 'true'
+        run: python3 -m unittest discover app/tool/library
 
       - name: Run Search Indexer tests
         if: steps.filter.outputs.scripts == 'true'

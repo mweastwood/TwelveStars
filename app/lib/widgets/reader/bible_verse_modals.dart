@@ -12,6 +12,7 @@ import 'package:twelve_stars/logic/reverse_citation_service.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
+import 'package:twelve_stars/screens/website_viewer_screen.dart';
 
 EdgeInsets _modalSheetPadding(BuildContext context) {
   final mediaQuery = MediaQuery.of(context);
@@ -136,6 +137,15 @@ Future<void> showReverseCitationsModal({
                               final qText = item.questionNumber != null
                                   ? 'Q. ${item.questionNumber}. '
                                   : '';
+                              final paraPrefix =
+                                  (item.paragraphLabel != null &&
+                                      item.paragraphLabel!.isNotEmpty)
+                                  ? '${item.paragraphLabel} · '
+                                  : '';
+                              final webHost = item.isWeb
+                                  ? (Uri.tryParse(item.webUrl!)?.host ?? '')
+                                        .replaceFirst('www.', '')
+                                  : '';
 
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 12),
@@ -153,6 +163,14 @@ Future<void> showReverseCitationsModal({
                                   children: [
                                     Row(
                                       children: [
+                                        if (item.isWeb) ...[
+                                          Icon(
+                                            Icons.language_rounded,
+                                            size: 14,
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                          const SizedBox(width: 5),
+                                        ],
                                         Expanded(
                                           child: Text(
                                             item.sourceBookTitle,
@@ -164,6 +182,7 @@ Future<void> showReverseCitationsModal({
                                                 ),
                                           ),
                                         ),
+                                        const SizedBox(width: 6),
                                         Chip(
                                           label: Text(
                                             item.citation.displayLabel,
@@ -179,7 +198,9 @@ Future<void> showReverseCitationsModal({
                                     if (item.sourceAuthor.isNotEmpty) ...[
                                       const SizedBox(height: 2),
                                       Text(
-                                        'By ${item.sourceAuthor}',
+                                        item.isWeb && webHost.isNotEmpty
+                                            ? '${item.sourceAuthor} · $webHost'
+                                            : 'By ${item.sourceAuthor}',
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
                                               color: theme
@@ -191,7 +212,7 @@ Future<void> showReverseCitationsModal({
                                     ],
                                     const SizedBox(height: 4),
                                     Text(
-                                      '$qText${item.sectionTitle}',
+                                      '$qText$paraPrefix${item.sectionTitle}',
                                       style: theme.textTheme.bodyMedium
                                           ?.copyWith(
                                             fontWeight: FontWeight.bold,
@@ -220,12 +241,54 @@ Future<void> showReverseCitationsModal({
                                           Icons.open_in_new_rounded,
                                           size: 16,
                                         ),
-                                        label: const Text('Read in Library'),
+                                        label: Text(
+                                          item.isWeb
+                                              ? (webHost.isNotEmpty
+                                                    ? 'Read on $webHost'
+                                                    : 'Open Official Source')
+                                              : 'Read in Library',
+                                        ),
                                         onPressed: () {
                                           final router = GoRouter.maybeOf(
                                             context,
                                           );
                                           Navigator.pop(ctx);
+
+                                          if (item.isWeb &&
+                                              item.webUrl != null) {
+                                            final pageTitle =
+                                                (item.paragraphLabel != null &&
+                                                    item
+                                                        .paragraphLabel!
+                                                        .isNotEmpty)
+                                                ? '${item.sourceBookTitle} (${item.paragraphLabel})'
+                                                : item.sourceBookTitle;
+                                            if (router != null) {
+                                              router.push(
+                                                AppRoutes.libraryWebPath(
+                                                  item.webUrl!,
+                                                  title: pageTitle,
+                                                  paragraph:
+                                                      item.scrollToParagraph,
+                                                ),
+                                              );
+                                            } else {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      WebsiteViewerScreen(
+                                                        title: pageTitle,
+                                                        url: item.webUrl!,
+                                                        scrollToParagraph: item
+                                                            .scrollToParagraph,
+                                                      ),
+                                                ),
+                                              );
+                                            }
+                                            return;
+                                          }
+
                                           final target =
                                               LibraryCatalog.resolveTarget(
                                                 bookId: item.sourceBookId,

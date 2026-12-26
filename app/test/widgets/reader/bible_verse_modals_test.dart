@@ -7,6 +7,7 @@ import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reverse_citation_service.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
+import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/reader/bible_verse_modals.dart';
 
 void main() {
@@ -326,6 +327,70 @@ void main() {
 
       expect(find.text('Library References to Romans 1:1'), findsNothing);
     });
+
+    testWidgets(
+      'renders web-backed CCC citation without prose snippet and opens WebsiteViewerScreen with scrollToParagraph',
+      (WidgetTester tester) async {
+        const webCitation = ReverseCitation(
+          sourceBookId: 'ccc_usccb',
+          sourceAssetPath: ReverseCitationService.webCitationsAssetPath,
+          sourceBookTitle: 'Catechism of the Catholic Church',
+          sourceAuthor: 'St. John Paul II',
+          sectionId: '552',
+          sectionTitle: "Christ's Church — Peter",
+          snippet: '',
+          webUrl: 'https://www.vatican.va/archive/ENG0015/__P1K.HTM',
+          paragraphLabel: '§ 552',
+          scrollToParagraph: '552',
+          citation: BibleCitation(
+            rawMatch: 'Matt 16:18',
+            displayLabel: 'Matthew 16:18',
+            bookNumber: 49,
+            bookName: 'Matthew',
+            chapter: 16,
+            verse: 18,
+            abbrev: 'MAT',
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildTestScaffold(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showReverseCitationsModal(
+                context: context,
+                title: 'Matthew 16:18',
+                citations: [webCitation],
+              ),
+              child: const Text('Open Web Citations Modal'),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Web Citations Modal'));
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.language_rounded), findsOneWidget);
+        expect(find.text('Catechism of the Catholic Church'), findsOneWidget);
+        expect(find.text('St. John Paul II · vatican.va'), findsOneWidget);
+        expect(find.text("§ 552 · Christ's Church — Peter"), findsOneWidget);
+        expect(find.text('Read on vatican.va'), findsOneWidget);
+        expect(find.text('Read in Library'), findsNothing);
+
+        await tester.tap(find.text('Read on vatican.va'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final viewerFinder = find.byType(WebsiteViewerScreen);
+        expect(viewerFinder, findsOneWidget);
+        final viewer = tester.widget<WebsiteViewerScreen>(viewerFinder);
+        expect(
+          viewer.url,
+          equals('https://www.vatican.va/archive/ENG0015/__P1K.HTM'),
+        );
+        expect(viewer.scrollToParagraph, equals('552'));
+        expect(viewer.title, contains('§ 552'));
+      },
+    );
   });
 
   group('showVerseCommentsModal Tests', () {

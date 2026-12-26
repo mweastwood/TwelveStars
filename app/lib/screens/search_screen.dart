@@ -502,13 +502,25 @@ class _SearchScreenState extends State<SearchScreen> {
             String? sectionId,
             int? sectionIndex,
           }) {
-            if (selectedBook.isWeb && selectedBook.webUrl != null) {
+            final selectedVol = selectedBook.isSeries
+                ? selectedBook.resolveVolume(
+                    volumeKey: volumeKey,
+                    assetPath: assetPath,
+                    fallbackToFirst: false,
+                  )
+                : null;
+            final resolvedWebUrl = (selectedVol != null && selectedVol.isWeb)
+                ? selectedVol.webUrl
+                : selectedBook.webUrl;
+            if ((selectedVol?.isWeb ?? selectedBook.isWeb) &&
+                resolvedWebUrl != null &&
+                resolvedWebUrl.isNotEmpty) {
               Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => WebsiteViewerScreen(
-                    title: selectedBook.title,
-                    url: selectedBook.webUrl!,
+                    title: selectedVol?.name ?? selectedBook.title,
+                    url: resolvedWebUrl,
                   ),
                 ),
               );

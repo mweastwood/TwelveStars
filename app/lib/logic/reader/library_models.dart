@@ -114,14 +114,18 @@ class BaltimoreVolume {
   final String shortName;
   final String description;
   final String assetPath;
+  final String? webUrl;
 
   const BaltimoreVolume({
     required this.volumeKey,
     required this.name,
     required this.shortName,
     required this.description,
-    required this.assetPath,
+    this.assetPath = '',
+    this.webUrl,
   });
+
+  bool get isWeb => webUrl != null && webUrl!.isNotEmpty;
 }
 
 class LibraryBookItem {
@@ -153,14 +157,21 @@ class LibraryBookItem {
     this.webUrl,
   });
 
-  bool get isWeb => webUrl != null && webUrl!.isNotEmpty;
+  bool get isWeb =>
+      (webUrl != null && webUrl!.isNotEmpty) ||
+      (volumes != null &&
+          volumes!.isNotEmpty &&
+          volumes!.every((v) => v.isWeb));
 
   bool get isSeries => volumes != null && volumes!.isNotEmpty;
 
   List<String> get allAssetPaths {
     if (isSeries && volumes != null) {
-      return volumes!.map((v) => v.assetPath).toList();
-    } else if (defaultAssetPath != null) {
+      return volumes!
+          .map((v) => v.assetPath)
+          .where((p) => p.isNotEmpty)
+          .toList();
+    } else if (defaultAssetPath != null && defaultAssetPath!.isNotEmpty) {
       return [defaultAssetPath!];
     }
     return const [];
@@ -175,6 +186,7 @@ class LibraryBookItem {
   }
 
   static bool matchesAssetExact(String candidatePath, String query) {
+    if (candidatePath.isEmpty || query.isEmpty) return false;
     if (candidatePath == query ||
         candidatePath.endsWith('/$query') ||
         candidatePath.endsWith('/$query.json')) {
@@ -187,7 +199,7 @@ class LibraryBookItem {
     String candidatePath,
     String query,
   ) {
-    if (query.isEmpty) return false;
+    if (candidatePath.isEmpty || query.isEmpty) return false;
     int start = 0;
     while (true) {
       final idx = candidatePath.indexOf(query, start);
@@ -223,12 +235,14 @@ class LibraryBookItem {
     }
     if (assetPath != null && assetPath.isNotEmpty) {
       for (final v in volumes!) {
-        if (matchesAssetExact(v.assetPath, assetPath)) {
+        if (v.assetPath.isNotEmpty &&
+            matchesAssetExact(v.assetPath, assetPath)) {
           return v;
         }
       }
       for (final v in volumes!) {
-        if (matchesAssetBoundarySubstring(v.assetPath, assetPath)) {
+        if (v.assetPath.isNotEmpty &&
+            matchesAssetBoundarySubstring(v.assetPath, assetPath)) {
           return v;
         }
       }
@@ -244,13 +258,17 @@ class ResolvedLibraryTarget {
   final BaltimoreVolume? volume;
   final String? volumeKey;
   final String? assetPath;
+  final String? webUrl;
 
   const ResolvedLibraryTarget({
     required this.book,
     this.volume,
     this.volumeKey,
     this.assetPath,
+    this.webUrl,
   });
+
+  bool get isWeb => webUrl != null && webUrl!.isNotEmpty;
 }
 
 class BookSearchResult {

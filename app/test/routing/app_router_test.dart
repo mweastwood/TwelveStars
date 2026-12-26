@@ -494,12 +494,13 @@ void main() {
     );
 
     testWidgets(
-      '/library/web renders WebsiteViewerScreen with valid url and redirects to /library when missing',
+      '/library/web renders WebsiteViewerScreen with valid url, forwards paragraph query, and redirects to /library when missing',
       (tester) async {
         final router = createAppRouter(
           initialLocation: AppRoutes.libraryWebPath(
-            'https://example.com',
-            title: 'Example',
+            'https://www.vatican.va/archive/ENG0015/__P1K.HTM',
+            title: 'Catechism of the Catholic Church (§ 552)',
+            paragraph: '552',
           ),
         );
         addTearDown(router.dispose);
@@ -509,6 +510,26 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
 
         expect(find.byType(WebsiteViewerScreen), findsOneWidget);
+        final viewer = tester.widget<WebsiteViewerScreen>(
+          find.byType(WebsiteViewerScreen),
+        );
+        expect(viewer.scrollToParagraph, equals('552'));
+
+        // Multi-document web series route redirects directly to the volume's official URL
+        router.go(
+          AppRoutes.libraryBookPath(
+            'vatican_ii_documents',
+            volumeKey: 'lumen_gentium',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(WebsiteViewerScreen), findsOneWidget);
+        final v2Viewer = tester.widget<WebsiteViewerScreen>(
+          find.byType(WebsiteViewerScreen),
+        );
+        expect(v2Viewer.url, contains('lumen-gentium_en.html'));
+        expect(v2Viewer.title, contains('Lumen Gentium'));
 
         router.go(AppRoutes.libraryWeb);
         await tester.pump();

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reverse_citation_service.dart';
@@ -1132,6 +1135,200 @@ void main() {
           expect(
             batchResults['path_2.json']!.map((c) => c.citation.bookName),
             containsAll(['Genesis', 'Matthew']),
+          );
+        },
+      );
+    });
+
+    group('Web Reverse Citations & Magisterium Expansion', () {
+      test(
+        'registers all 16 offline PD Magisterium JSON assets in catalogPaths and omits web-only volumes',
+        () {
+          const expectedPdPaths = [
+            'assets/catechism/json/council_nicaea_1.json',
+            'assets/catechism/json/council_constantinople_1.json',
+            'assets/catechism/json/council_ephesus.json',
+            'assets/catechism/json/council_chalcedon.json',
+            'assets/catechism/json/council_constantinople_2.json',
+            'assets/catechism/json/council_constantinople_3.json',
+            'assets/catechism/json/council_nicaea_2.json',
+            'assets/catechism/json/council_of_trent_canons.json',
+            'assets/catechism/json/vatican_i_constitutions.json',
+            'assets/catechism/json/encyclical_aeterni_patris.json',
+            'assets/catechism/json/encyclical_rerum_novarum.json',
+            'assets/catechism/json/encyclical_providentissimus_deus.json',
+            'assets/catechism/json/encyclical_satis_cognitum.json',
+            'assets/catechism/json/encyclical_pascendi.json',
+            'assets/catechism/json/encyclical_quas_primas.json',
+            'assets/catechism/json/encyclical_casti_connubii.json',
+          ];
+
+          for (final path in expectedPdPaths) {
+            expect(
+              ReverseCitationService.catalogPaths.contains(path),
+              isTrue,
+              reason: '$path should be registered in catalogPaths',
+            );
+          }
+
+          // Multi-document web series must have empty allAssetPaths and isWeb == true
+          final vaticanII = LibraryHelper.getCatalog().firstWhere(
+            (b) => b.id == 'vatican_ii_documents',
+          );
+          expect(vaticanII.isWeb, isTrue);
+          expect(vaticanII.allAssetPaths, isEmpty);
+
+          final modernEncyclicals = LibraryHelper.getCatalog().firstWhere(
+            (b) => b.id == 'modern_papal_encyclicals',
+          );
+          expect(modernEncyclicals.isWeb, isTrue);
+          expect(modernEncyclicals.allAssetPaths, isEmpty);
+
+          // Target resolution resolves per-volume official vatican.va URLs
+          final lumenTarget = LibraryHelper.resolveTarget(
+            bookId: 'vatican_ii_documents',
+            volumeKey: 'lumen_gentium',
+          );
+          expect(lumenTarget, isNotNull);
+          expect(lumenTarget!.isWeb, isTrue);
+          expect(lumenTarget.assetPath, isNull);
+          expect(lumenTarget.webUrl, contains('lumen-gentium_en.html'));
+        },
+      );
+
+      test(
+        'ensureIndexed loads real web_reverse_citations.json.gz with CCC, Vatican II, and Modern Encyclicals pointers and zero prose',
+        () async {
+          await ReverseCitationService.ensureIndexed();
+
+          expect(ReverseCitationService.isWebIndexLoaded, isTrue);
+          expect(ReverseCitationService.webCitationsCount, greaterThan(5000));
+
+          // Matthew 16:18 (book 49) -> CCC § 552
+          final matt16v18 = ReverseCitationService.getVerseCitations(
+            49,
+            16,
+            18,
+          );
+          final ccc552 = matt16v18.where(
+            (c) =>
+                c.isWeb &&
+                c.sourceBookId == 'ccc_usccb' &&
+                c.scrollToParagraph == '552',
+          );
+          expect(ccc552, isNotEmpty);
+          expect(ccc552.first.snippet, isEmpty);
+          expect(ccc552.first.paragraphLabel, equals('§ 552'));
+          expect(ccc552.first.webUrl, startsWith('https://www.vatican.va/'));
+
+          // John 6:51 (book 52) -> CCC + Ecclesia de Eucharistia
+          final john6v51 = ReverseCitationService.getVerseCitations(52, 6, 51);
+          expect(
+            john6v51.any((c) => c.isWeb && c.sourceBookId == 'ccc_usccb'),
+            isTrue,
+          );
+          expect(
+            john6v51.any(
+              (c) =>
+                  c.isWeb &&
+                  c.sourceBookId == 'modern_papal_encyclicals' &&
+                  c.volumeKey == 'ecclesia_de_eucharistia',
+            ),
+            isTrue,
+          );
+
+          // Luke 1:28 (book 51) -> Lumen Gentium
+          final luke1v28 = ReverseCitationService.getVerseCitations(51, 1, 28);
+          expect(
+            luke1v28.any(
+              (c) =>
+                  c.isWeb &&
+                  c.sourceBookId == 'vatican_ii_documents' &&
+                  c.volumeKey == 'lumen_gentium',
+            ),
+            isTrue,
+          );
+
+          // Ensure every web citation across these lookups carries zero prose snippet
+          for (final c in [...matt16v18, ...john6v51, ...luke1v28]) {
+            if (c.isWeb) {
+              expect(c.snippet, isEmpty);
+            }
+          }
+        },
+      );
+
+      test(
+        'indexWebCitationsBytes maps modern Psalm coordinates to Vulgate and survives offline LRU eviction',
+        () {
+          final payloadJson = '''
+{
+  "version": 1,
+  "sources": [
+    {
+      "bookId": "ccc_usccb",
+      "bookTitle": "Catechism of the Catholic Church",
+      "docTitle": "Catechism of the Catholic Church",
+      "author": "St. John Paul II",
+      "volumeKey": ""
+    }
+  ],
+  "urls": ["https://www.vatican.va/archive/ENG0015/__P1K.HTM"],
+  "headings": ["Christ's Church — Peter"],
+  "citations": [
+    [0, 0, 0, "§ 552", "552", 49, 16, 18, null, "modern", "Matthew 16:18"],
+    [0, 0, 0, "§ 2657", "2657", 21, 23, 1, null, "modern", "Psalms 23:1"]
+  ]
+}
+''';
+          final gzipped = Uint8List.fromList(
+            const GZipEncoder().encode(utf8.encode(payloadJson)),
+          );
+          ReverseCitationService.indexWebCitationsBytes(gzipped);
+
+          expect(ReverseCitationService.isWebIndexLoaded, isTrue);
+          expect(ReverseCitationService.webCitationsCount, equals(2));
+
+          // Modern Psalm 23:1 resolves to Vulgate Psalm 22:1
+          final ps22v1 = ReverseCitationService.getVerseCitations(21, 22, 1);
+          expect(
+            ps22v1.any((c) => c.isWeb && c.scrollToParagraph == '2657'),
+            isTrue,
+          );
+
+          // Trigger offline LRU eviction — web citations must remain intact!
+          for (
+            int i = 0;
+            i <= ReverseCitationService.maxIndexedSources + 2;
+            i++
+          ) {
+            final bookData = ParsedBookData(
+              bookId: 'lru_evict_$i',
+              title: 'Evict $i',
+              subtitle: '',
+              author: '',
+              toc: [],
+              sections: [
+                BookSection(
+                  id: 's1',
+                  title: 'S1',
+                  subtitle: '',
+                  content: [ContentItem(type: 'text', text: 'See Gen 1:1.')],
+                ),
+              ],
+            );
+            ReverseCitationService.indexBookData('lru_src_$i', bookData);
+          }
+
+          expect(ReverseCitationService.isWebIndexLoaded, isTrue);
+          final mattAfterEvict = ReverseCitationService.getVerseCitations(
+            49,
+            16,
+            18,
+          );
+          expect(
+            mattAfterEvict.any((c) => c.isWeb && c.scrollToParagraph == '552'),
+            isTrue,
           );
         },
       );

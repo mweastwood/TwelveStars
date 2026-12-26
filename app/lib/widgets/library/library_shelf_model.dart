@@ -9,6 +9,10 @@ import 'package:twelve_stars/logic/library_database.dart';
 enum LibraryShelf {
   spiritualClassics('Spiritual Classics', Icons.self_improvement_rounded),
   catechisms('Catechisms', Icons.menu_book_rounded),
+  councilsAndMagisterium(
+    'Councils & Magisterium',
+    Icons.account_balance_rounded,
+  ),
   churchFathers('Church Fathers', Icons.church_rounded),
   doctorsOfTheChurch('Doctors of the Church', Icons.school_rounded);
 
@@ -22,6 +26,10 @@ enum LibraryShelf {
     switch (book.category) {
       case 'Catechisms':
         return LibraryShelf.catechisms;
+      case 'Ecumenical Councils':
+      case 'Papal Encyclicals':
+      case 'Magisterium':
+        return LibraryShelf.councilsAndMagisterium;
       case 'Spiritual Classics':
       case 'Marian & Spiritual Classics':
       case 'Monastic & Spiritual Classics':
@@ -118,11 +126,48 @@ class LibraryBookStyles {
       height: 126,
     ),
     'council_of_trent': (
-      shortTitle: 'Council\nof Trent',
+      shortTitle: 'Roman\nCatechism',
       color: _burgundy,
       height: 132,
     ),
     'ccc_usccb': (shortTitle: 'Catechism\n(CCC)', color: _walnut, height: 128),
+
+    // Councils & Magisterium
+    'seven_ecumenical_councils': (
+      shortTitle: 'Seven\nCouncils',
+      color: _royalPlum,
+      height: 132,
+    ),
+    'council_of_trent_canons': (
+      shortTitle: 'Trent\nCanons',
+      color: _burgundy,
+      height: 128,
+    ),
+    'vatican_i_constitutions': (
+      shortTitle: 'Vatican\nCouncil I',
+      color: _marianNavy,
+      height: 122,
+    ),
+    'vatican_ii_documents': (
+      shortTitle: 'Vatican\nCouncil II',
+      color: _vellum,
+      height: 130,
+    ),
+    'classic_papal_encyclicals': (
+      shortTitle: 'Classic\nEncyclicals',
+      color: _crimson,
+      height: 126,
+    ),
+    'modern_papal_encyclicals': (
+      shortTitle: 'Modern\nEncyclicals',
+      color: _slateIndigo,
+      height: 128,
+    ),
+    'code_of_canon_law': (
+      shortTitle: 'Canon\nLaw (1983)',
+      color: _monasticGreen,
+      height: 124,
+    ),
 
     // Spiritual Classics
     'john_cross_ascent_mount_carmel': (
