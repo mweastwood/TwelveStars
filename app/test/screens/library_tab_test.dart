@@ -24,11 +24,6 @@ Future<void> _openBookDetailSheet(WidgetTester tester, String bookId) async {
   expect(find.byKey(const Key('library_book_detail_sheet')), findsOneWidget);
 }
 
-Future<void> _switchToTopicsTab(WidgetTester tester) async {
-  await tester.tap(find.text('Topics'));
-  await tester.pumpAndSettle();
-}
-
 Future<void> _tapInlineVolumeChip(WidgetTester tester, String shortName) async {
   final chip = find.widgetWithText(ActionChip, shortName);
   await tester.ensureVisible(chip);
@@ -136,8 +131,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await _switchToTopicsTab(tester);
-
       await screenMatchesGolden(tester, 'library_tab_category_filter_golden');
     });
 
@@ -179,15 +172,7 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      await _switchToTopicsTab(tester);
-
-      final moreBtn = find.byTooltip('More from this theme');
-      await tester.scrollUntilVisible(
-        moreBtn,
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(moreBtn);
+      await tester.tap(find.byKey(const Key('library_daily_folio_banner')));
       await tester.pumpAndSettle();
 
       await screenMatchesGolden(
@@ -308,9 +293,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
-      expect(find.text('Bookshelves'), findsOneWidget);
-      expect(find.text('Topics'), findsOneWidget);
+      expect(find.byType(SegmentedButton), findsNothing);
+      expect(find.byKey(const Key('library_mode_toggle')), findsNothing);
+      expect(
+        find.byKey(const Key('library_daily_folio_banner')),
+        findsOneWidget,
+      );
 
       // Verify all 4 consolidated bookshelf headers render
       expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
@@ -1022,14 +1010,17 @@ void main() {
       expect(find.text('No saved Library notes yet.'), findsOneWidget);
     });
 
-    testWidgets('category filter chips filter books correctly', (tester) async {
+    testWidgets('consolidated bookshelf groupings render all books cleanly', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         buildTestableWidget(child: const Scaffold(body: LibraryTab())),
       );
       await tester.pumpAndSettle();
 
-      // Initially Bookshelves mode is active with all 4 consolidated shelves
-      expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
+      // Unified canvas: zero segmented button, all 4 consolidated shelves visible immediately
+      expect(find.byType(SegmentedButton), findsNothing);
+      expect(find.byKey(const Key('library_mode_toggle')), findsNothing);
       expect(
         find.byKey(const ValueKey('library_shelf_spiritualClassics')),
         findsOneWidget,
@@ -1082,33 +1073,6 @@ void main() {
         ),
         findsOneWidget,
       );
-
-      // Switch to Topics mode
-      await _switchToTopicsTab(tester);
-
-      expect(
-        find.byKey(const ValueKey('library_shelf_catechisms')),
-        findsNothing,
-      );
-      expect(find.text('EXPLORE BY THEME'), findsOneWidget);
-
-      // Switch back to Bookshelves mode
-      await tester.tap(find.text('Bookshelves'));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('library_shelf_catechisms')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('book_spine_baltimore_catechism')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('book_spine_didache_lightfoot')),
-        findsOneWidget,
-      );
-      expect(find.text('EXPLORE BY THEME'), findsNothing);
     });
 
     testWidgets('renders continue reading hero card and resumes reading', (
@@ -3177,7 +3141,7 @@ void main() {
     );
 
     testWidgets(
-      'renders today\'s thematic reflection card with quote, author, and actions',
+      'renders Today\'s Passage folio banner above bookshelves without segmented button or theme chips',
       (tester) async {
         await tester.runAsync(() async {
           await ThematicHelper.loadAllPassages();
@@ -3187,62 +3151,24 @@ void main() {
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
-        await _switchToTopicsTab(tester);
 
-        expect(find.text("TODAY'S SPARK"), findsOneWidget);
-        expect(find.byTooltip('More from this theme'), findsOneWidget);
-        expect(find.byTooltip('Read in context'), findsOneWidget);
-        expect(find.byTooltip('Bookmark reflection'), findsOneWidget);
-        expect(find.byTooltip('Shuffle reflection'), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'renders explore by theme shelf with category pillars and quick chips',
-      (tester) async {
-        await tester.pumpWidget(
-          buildTestableWidget(child: const Scaffold(body: LibraryTab())),
+        expect(find.byType(SegmentedButton), findsNothing);
+        expect(find.byKey(const Key('library_mode_toggle')), findsNothing);
+        expect(
+          find.byKey(const Key('library_daily_folio_banner')),
+          findsOneWidget,
         );
-        await tester.pumpAndSettle();
-        await _switchToTopicsTab(tester);
-
-        expect(find.text('EXPLORE BY THEME'), findsOneWidget);
-        expect(find.text('The Seven Sacraments'), findsOneWidget);
-        expect(find.text('God & Sacred Dogma'), findsOneWidget);
-        expect(find.text('🕊️ Eucharist'), findsOneWidget);
-        expect(find.text('🕯️ Mental Prayer'), findsOneWidget);
-        expect(find.text('⚔️ Spiritual Warfare'), findsOneWidget);
+        expect(find.text("TODAY'S PASSAGE"), findsOneWidget);
+        expect(find.text('Swipe Passages'), findsOneWidget);
+        // Clean layout: no theme chip strip below the banner
+        expect(find.text('EXPLORE BY THEME'), findsNothing);
+        // Bookshelves remain immediately visible on the same unified canvas
+        expect(find.text('SPIRITUAL CLASSICS'), findsOneWidget);
       },
     );
 
-    testWidgets('tapping quick topic chip opens ThematicQuoteBrowserScreen', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        await ThematicHelper.loadAllPassages();
-      });
-
-      await tester.pumpWidget(
-        buildTestableWidget(child: const Scaffold(body: LibraryTab())),
-      );
-      await tester.pumpAndSettle();
-      await _switchToTopicsTab(tester);
-
-      final chip = find.widgetWithText(ActionChip, '🕊️ Eucharist');
-      await tester.scrollUntilVisible(
-        chip,
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
-      expect(find.text('The Most Holy Eucharist & The Mass'), findsWidgets);
-    });
-
     testWidgets(
-      'tapping More on daily quote card opens ThematicQuoteBrowserScreen',
+      'tapping Today\'s Passage banner opens Illuminated Folio reader pinned on that passage',
       (tester) async {
         await tester.runAsync(() async {
           await ThematicHelper.loadAllPassages();
@@ -3252,23 +3178,41 @@ void main() {
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
-        await _switchToTopicsTab(tester);
 
-        final moreBtn = find.byTooltip('More from this theme');
-        await tester.scrollUntilVisible(
-          moreBtn,
-          100,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(moreBtn);
+        await tester.tap(find.byKey(const Key('library_daily_folio_banner')));
         await tester.pumpAndSettle();
 
         expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
+        expect(find.text('All Passages'), findsOneWidget);
+        expect(find.textContaining('1 / '), findsOneWidget);
       },
     );
 
     testWidgets(
-      'tapping Read in context on daily quote card opens LibraryReaderScreen',
+      'LibraryTabController.openPassagesScreen launches Illuminated Folio reader',
+      (tester) async {
+        await tester.runAsync(() async {
+          await ThematicHelper.loadAllPassages();
+        });
+
+        final controller = LibraryTabController();
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: Scaffold(body: LibraryTab(controller: controller)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        controller.openPassagesScreen();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
+        expect(find.text('All Passages'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'tapping Read in Context from launched passage browser opens LibraryReaderScreen',
       (tester) async {
         await tester.runAsync(() async {
           await ThematicHelper.loadAllPassages();
@@ -3278,15 +3222,11 @@ void main() {
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
-        await _switchToTopicsTab(tester);
 
-        final readBtn = find.byTooltip('Read in context');
-        await tester.scrollUntilVisible(
-          readBtn,
-          100,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(readBtn);
+        await tester.tap(find.byKey(const Key('library_daily_folio_banner')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('folio_read_context_button')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
@@ -3294,82 +3234,59 @@ void main() {
       },
     );
 
-    testWidgets('tapping bookmark on daily quote toggles favorite status', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        await ThematicHelper.loadAllPassages();
-      });
+    testWidgets(
+      'Today\'s Passage banner uses date seeding for deterministic daily passage selection',
+      (tester) async {
+        late final List<ThematicPassage> passages;
+        await tester.runAsync(() async {
+          passages = await ThematicHelper.loadAllPassages();
+        });
 
-      await tester.pumpWidget(
-        buildTestableWidget(child: const Scaffold(body: LibraryTab())),
-      );
-      await tester.pumpAndSettle();
-      await _switchToTopicsTab(tester);
+        final dateA = DateTime(2026, 9, 15);
+        final seedA = dateA.year * 10000 + dateA.month * 100 + dateA.day;
+        final expectedPassageA =
+            passages[Random(seedA).nextInt(passages.length)];
 
-      final bookmarkBtn = find.byTooltip('Bookmark reflection');
-      expect(bookmarkBtn, findsOneWidget);
-      await tester.tap(bookmarkBtn);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Saved to bookmarks ❤️'), findsOneWidget);
-      expect(find.byTooltip('Remove bookmark'), findsOneWidget);
-    });
-
-    testWidgets('Today\'s spark uses date seeding for passage selection', (
-      tester,
-    ) async {
-      late final List<ThematicPassage> passages;
-      await tester.runAsync(() async {
-        passages = await ThematicHelper.loadAllPassages();
-      });
-
-      final dateA = DateTime(2026, 9, 15);
-      final seedA = dateA.year * 10000 + dateA.month * 100 + dateA.day;
-      final expectedPassageA = passages[Random(seedA).nextInt(passages.length)];
-
-      ThematicHelper.mockRandom = null;
-      LibraryTab.mockNow = dateA;
-      addTearDown(() {
         ThematicHelper.mockRandom = null;
-        LibraryTab.mockNow = null;
-      });
+        LibraryTab.mockNow = dateA;
+        addTearDown(() {
+          ThematicHelper.mockRandom = null;
+          LibraryTab.mockNow = null;
+        });
 
-      await tester.pumpWidget(
-        buildTestableWidget(
-          child: const Scaffold(body: LibraryTab(key: ValueKey('day-a'))),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await _switchToTopicsTab(tester);
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: const Scaffold(body: LibraryTab(key: ValueKey('day-a'))),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text("TODAY'S SPARK"), findsOneWidget);
-      final expectedQuoteA = expectedPassageA.keyExcerpt.isNotEmpty
-          ? expectedPassageA.keyExcerpt
-          : expectedPassageA.fullText;
-      expect(find.text(expectedQuoteA), findsOneWidget);
-      expect(find.text('— ${expectedPassageA.author}'), findsOneWidget);
+        expect(find.text("TODAY'S PASSAGE"), findsOneWidget);
+        final expectedQuoteA = expectedPassageA.keyExcerpt.isNotEmpty
+            ? expectedPassageA.keyExcerpt
+            : expectedPassageA.fullText;
+        expect(find.text('“$expectedQuoteA”'), findsOneWidget);
 
-      final dateB = DateTime(2026, 9, 16);
-      final seedB = dateB.year * 10000 + dateB.month * 100 + dateB.day;
-      final expectedPassageB = passages[Random(seedB).nextInt(passages.length)];
-      final expectedQuoteB = expectedPassageB.keyExcerpt.isNotEmpty
-          ? expectedPassageB.keyExcerpt
-          : expectedPassageB.fullText;
-      expect(expectedQuoteA, isNot(expectedQuoteB));
+        final dateB = DateTime(2026, 9, 16);
+        final seedB = dateB.year * 10000 + dateB.month * 100 + dateB.day;
+        final expectedPassageB =
+            passages[Random(seedB).nextInt(passages.length)];
+        final expectedQuoteB = expectedPassageB.keyExcerpt.isNotEmpty
+            ? expectedPassageB.keyExcerpt
+            : expectedPassageB.fullText;
+        expect(expectedQuoteA, isNot(expectedQuoteB));
 
-      LibraryTab.mockNow = dateB;
-      await tester.pumpWidget(
-        buildTestableWidget(
-          child: const Scaffold(body: LibraryTab(key: ValueKey('day-b'))),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await _switchToTopicsTab(tester);
+        LibraryTab.mockNow = dateB;
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: const Scaffold(body: LibraryTab(key: ValueKey('day-b'))),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text(expectedQuoteB), findsOneWidget);
-      expect(find.text('— ${expectedPassageB.author}'), findsOneWidget);
-    });
+        expect(find.text('“$expectedQuoteB”'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'LibraryReaderScreen closes in-book search on back navigation without popping reader',
@@ -3461,7 +3378,7 @@ void main() {
     );
 
     testWidgets(
-      'bookmarking featured quote on multi-volume book saves canonical bookId and resolved sectionIndex',
+      'starring featured passage on multi-volume book saves canonical bookId and resolved sectionIndex',
       (tester) async {
         await tester.runAsync(() async {
           await LibraryHelper.loadBookData(
@@ -3493,11 +3410,13 @@ void main() {
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
-        await _switchToTopicsTab(tester);
 
-        final bookmarkBtn = find.byTooltip('Bookmark reflection');
-        expect(bookmarkBtn, findsOneWidget);
-        await tester.tap(bookmarkBtn);
+        await tester.tap(find.byKey(const Key('library_daily_folio_banner')));
+        await tester.pumpAndSettle();
+
+        final starBtn = find.byKey(const Key('folio_rail_star_button'));
+        expect(starBtn, findsOneWidget);
+        await tester.tap(starBtn);
         await tester.pumpAndSettle();
 
         final saved = await testDb.getLibraryBookmarks();

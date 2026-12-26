@@ -71,11 +71,13 @@ class ThematicPassage {
 }
 
 class ThematicCategoryGroup {
+  final String id;
   final String name;
   final String icon;
   final Map<String, String> themes;
 
   const ThematicCategoryGroup({
+    required this.id,
     required this.name,
     required this.icon,
     required this.themes,
@@ -85,6 +87,7 @@ class ThematicCategoryGroup {
 class ThematicTaxonomyData {
   static const List<ThematicCategoryGroup> categoryGroups = [
     ThematicCategoryGroup(
+      id: 'sacraments',
       name: 'The Seven Sacraments',
       icon: '🕊️',
       themes: {
@@ -99,6 +102,7 @@ class ThematicTaxonomyData {
       },
     ),
     ThematicCategoryGroup(
+      id: 'theology',
       name: 'God & Sacred Dogma',
       icon: '🏛️',
       themes: {
@@ -111,6 +115,7 @@ class ThematicTaxonomyData {
       },
     ),
     ThematicCategoryGroup(
+      id: 'prayer',
       name: 'Prayer & Mystical Life',
       icon: '🕯️',
       themes: {
@@ -121,6 +126,7 @@ class ThematicTaxonomyData {
       },
     ),
     ThematicCategoryGroup(
+      id: 'combat',
       name: 'Spiritual Combat & Ascetics',
       icon: '⚔️',
       themes: {
@@ -132,6 +138,7 @@ class ThematicTaxonomyData {
       },
     ),
     ThematicCategoryGroup(
+      id: 'virtues',
       name: 'Moral Virtues & Christian Living',
       icon: '🌿',
       themes: {
@@ -145,6 +152,7 @@ class ThematicTaxonomyData {
       },
     ),
     ThematicCategoryGroup(
+      id: 'ecclesiology',
       name: 'The Church & Authority',
       icon: '⛪',
       themes: {
@@ -154,6 +162,7 @@ class ThematicTaxonomyData {
       },
     ),
     ThematicCategoryGroup(
+      id: 'devotion_eschatology',
       name: 'Our Lady, Saints & Eternity',
       icon: '👑',
       themes: {
@@ -176,6 +185,20 @@ class ThematicTaxonomyData {
   });
 
   static String getThemeTitle(String themeId) => allThemes[themeId] ?? themeId;
+
+  static ThematicCategoryGroup? getCategoryGroupById(String groupId) {
+    for (final group in categoryGroups) {
+      if (group.id == groupId) return group;
+    }
+    return null;
+  }
+
+  static ThematicCategoryGroup? getCategoryGroupForTheme(String themeId) {
+    for (final group in categoryGroups) {
+      if (group.themes.containsKey(themeId)) return group;
+    }
+    return null;
+  }
 
   static bool isValidTheme(String themeId) => allThemes.containsKey(themeId);
 

@@ -8,9 +8,6 @@ import 'package:twelve_stars/widgets/library/library_book_spine.dart';
 import 'package:twelve_stars/widgets/library/library_bookshelf_row.dart';
 import 'package:twelve_stars/widgets/library/library_shelf_model.dart';
 
-/// Top-level browsing mode within [LibraryCatalogView].
-enum LibraryBrowseMode { shelves, topics }
-
 class LibraryCatalogView extends StatefulWidget {
   final List<LibraryBookItem>? catalog;
   final BookReadingPosition? latestReadingPosition;
@@ -19,9 +16,10 @@ class LibraryCatalogView extends StatefulWidget {
   final Map<String, List<LibraryRibbon>> ribbonsByBook;
   final FutureOr<void> Function(LibraryBookItem book, bool addToDesk)?
   onToggleDesk;
+  final Future<bool> Function(LibraryBookItem book)? hasPassagesForBook;
+  final ValueChanged<LibraryBookItem>? onSwipeBookPassages;
   final Widget? trailingAction;
   final Widget? header;
-  final Widget? topicsContent;
   final void Function(
     LibraryBookItem book, {
     String? volumeKey,
@@ -42,9 +40,10 @@ class LibraryCatalogView extends StatefulWidget {
     this.readingPositionsByBook = const {},
     this.ribbonsByBook = const {},
     this.onToggleDesk,
+    this.hasPassagesForBook,
+    this.onSwipeBookPassages,
     this.trailingAction,
     this.header,
-    this.topicsContent,
     required this.onOpenReader,
   });
 
@@ -53,13 +52,10 @@ class LibraryCatalogView extends StatefulWidget {
 }
 
 class _LibraryCatalogViewState extends State<LibraryCatalogView> {
-  LibraryBrowseMode _browseMode = LibraryBrowseMode.shelves;
   bool _isOpeningBookSheet = false;
 
   List<LibraryBookItem> get _catalog =>
       widget.catalog ?? LibraryHelper.getCatalog();
-
-  Widget? get _effectiveTopicsContent => widget.topicsContent ?? widget.header;
 
   BookReadingPosition? _readingPositionFor(String bookId) {
     final fromMap = widget.readingPositionsByBook[bookId];
@@ -78,6 +74,19 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
     _isOpeningBookSheet = true;
     final isOnDesk = widget.deskBooks.any((d) => d.bookId == bookItem.id);
     try {
+      var canSwipeBook = false;
+      if (widget.onSwipeBookPassages != null && !bookItem.isWeb) {
+        if (widget.hasPassagesForBook != null) {
+          try {
+            canSwipeBook = await widget.hasPassagesForBook!(bookItem);
+          } catch (_) {
+            canSwipeBook = false;
+          }
+        } else {
+          canSwipeBook = true;
+        }
+      }
+      if (!context.mounted) return;
       await LibraryBookDetailSheet.show(
         context,
         bookItem: bookItem,
@@ -86,6 +95,9 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
         ribbons: widget.ribbonsByBook[bookItem.id] ?? const [],
         onToggleDesk: widget.onToggleDesk != null
             ? (addToDesk) => widget.onToggleDesk!(bookItem, addToDesk)
+            : null,
+        onSwipePassages: canSwipeBook
+            ? () => widget.onSwipeBookPassages!(bookItem)
             : null,
         onOpenReader: (book, {volumeKey, assetPath, sectionId, sectionIndex}) =>
             widget.onOpenReader(
@@ -118,7 +130,6 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
   @override
   Widget build(BuildContext context) {
     final catalog = _catalog;
-    final topicsWidget = _effectiveTopicsContent;
     final deskItems = _resolveDeskBookItems(catalog);
     final groupedShelves = LibraryShelf.groupCatalog(catalog);
 
@@ -127,51 +138,7 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Bookshelves | Topics segmented toggle + Saved action
-          if (topicsWidget != null) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: SegmentedButton<LibraryBrowseMode>(
-                    key: const Key('library_mode_toggle'),
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment<LibraryBrowseMode>(
-                        value: LibraryBrowseMode.shelves,
-                        icon: Icon(Icons.shelves, size: 18),
-                        label: Text(
-                          'Bookshelves',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      ButtonSegment<LibraryBrowseMode>(
-                        value: LibraryBrowseMode.topics,
-                        icon: Icon(Icons.explore_outlined, size: 18),
-                        label: Text(
-                          'Topics',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                    selected: {_browseMode},
-                    onSelectionChanged: (selection) {
-                      if (selection.isEmpty) return;
-                      setState(() {
-                        _browseMode = selection.first;
-                      });
-                    },
-                  ),
-                ),
-                if (widget.trailingAction != null) ...[
-                  const SizedBox(width: 8),
-                  widget.trailingAction!,
-                ],
-              ],
-            ),
-            const SizedBox(height: 16),
-          ] else if (widget.trailingAction != null) ...[
+          if (widget.trailingAction != null) ...[
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: widget.trailingAction!,
@@ -179,54 +146,54 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
             const SizedBox(height: 12),
           ],
 
-          if (_browseMode == LibraryBrowseMode.topics &&
-              topicsWidget != null) ...[
-            topicsWidget,
-            const SizedBox(height: 80),
-          ] else ...[
-            // "On Your Desk" face-out cover shelf (explicitly controlled, hidden when empty)
-            if (deskItems.isNotEmpty) ...[
-              LibraryBookshelfRow(
-                key: const Key('library_reading_desk_shelf'),
-                title: 'On Your Desk',
-                icon: Icons.auto_stories_rounded,
-                emphasizeHeader: true,
-                countLabel:
-                    '${deskItems.length} ${deskItems.length == 1 ? 'BOOK' : 'BOOKS'}',
-                itemSpacing: 12.0,
-                children: deskItems.map((book) {
-                  return LibraryBookCover(
-                    bookItem: book,
-                    readingPosition: _readingPositionFor(book.id),
-                    ribbons: widget.ribbonsByBook[book.id] ?? const [],
-                    onTap: () => _openBookSheet(context, book),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 22),
-            ],
-
-            // 4 Consolidated Horizontal Wooden Bookshelves
-            for (final entry in groupedShelves.entries) ...[
-              LibraryBookshelfRow(
-                key: ValueKey('library_shelf_${entry.key.name}'),
-                title: entry.key.title,
-                icon: entry.key.icon,
-                countLabel:
-                    '${entry.value.length} ${entry.value.length == 1 ? 'WORK' : 'WORKS'}',
-                itemSpacing: 4.0,
-                children: entry.value.map((book) {
-                  return LibraryBookSpine(
-                    bookItem: book,
-                    ribbons: widget.ribbonsByBook[book.id] ?? const [],
-                    onTap: () => _openBookSheet(context, book),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 22),
-            ],
-            const SizedBox(height: 58),
+          // Clean Daily Folio Banner (Option 1 — no segmented button, no theme chips)
+          if (widget.header != null) ...[
+            widget.header!,
+            const SizedBox(height: 20),
           ],
+
+          // "On Your Desk" face-out cover shelf (explicitly controlled, hidden when empty)
+          if (deskItems.isNotEmpty) ...[
+            LibraryBookshelfRow(
+              key: const Key('library_reading_desk_shelf'),
+              title: 'On Your Desk',
+              icon: Icons.auto_stories_rounded,
+              emphasizeHeader: true,
+              countLabel:
+                  '${deskItems.length} ${deskItems.length == 1 ? 'BOOK' : 'BOOKS'}',
+              itemSpacing: 12.0,
+              children: deskItems.map((book) {
+                return LibraryBookCover(
+                  bookItem: book,
+                  readingPosition: _readingPositionFor(book.id),
+                  ribbons: widget.ribbonsByBook[book.id] ?? const [],
+                  onTap: () => _openBookSheet(context, book),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 22),
+          ],
+
+          // 4 Consolidated Horizontal Wooden Bookshelves
+          for (final entry in groupedShelves.entries) ...[
+            LibraryBookshelfRow(
+              key: ValueKey('library_shelf_${entry.key.name}'),
+              title: entry.key.title,
+              icon: entry.key.icon,
+              countLabel:
+                  '${entry.value.length} ${entry.value.length == 1 ? 'WORK' : 'WORKS'}',
+              itemSpacing: 4.0,
+              children: entry.value.map((book) {
+                return LibraryBookSpine(
+                  bookItem: book,
+                  ribbons: widget.ribbonsByBook[book.id] ?? const [],
+                  onTap: () => _openBookSheet(context, book),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 22),
+          ],
+          const SizedBox(height: 58),
         ],
       ),
     );

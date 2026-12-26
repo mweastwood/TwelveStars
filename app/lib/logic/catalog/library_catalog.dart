@@ -332,4 +332,23 @@ class LibraryCatalog {
 
     return ResolvedLibraryTarget(book: fallbackBook, assetPath: assetPath);
   }
+
+  /// Returns all SQLite `thematic_passages.book_id` identifiers belonging to
+  /// [book], covering both its canonical [LibraryBookItem.id] and every
+  /// volume/default asset filename stem (avoiding generic `volumeKey` values
+  /// such as `'book1'` that could collide across series).
+  static Set<String> thematicBookIdsFor(LibraryBookItem book) {
+    final ids = <String>{book.id};
+    if (book.defaultAssetPath != null && book.defaultAssetPath!.isNotEmpty) {
+      ids.add(LibraryBookItem.assetStem(book.defaultAssetPath!));
+    }
+    if (book.volumes != null) {
+      for (final vol in book.volumes!) {
+        if (vol.assetPath.isNotEmpty) {
+          ids.add(LibraryBookItem.assetStem(vol.assetPath));
+        }
+      }
+    }
+    return ids;
+  }
 }

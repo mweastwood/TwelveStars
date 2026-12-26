@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/widgets/thematic_quote_card.dart';
 
@@ -9,7 +9,7 @@ void main() {
   final testPassage = ThematicPassage(
     bookId: 'aquinas_catechetical_sacraments',
     bookTitle: 'The Catechetical Instructions: Part II',
-    author: 'St. Thomas Aquinas',
+    author: 'St. Thomas Aquinas (Trans. Joseph B. Collins)',
     authorSaintId: 'thomas-aquinas',
     sectionId: 'sec_aquinas_catechetical_sacraments_1',
     sectionTitle: 'Chapter 1: The Sacraments of the Church',
@@ -23,8 +23,8 @@ void main() {
     fullText: 'Full text of the sacrament definition.',
   );
 
-  group('ThematicQuoteCard Widget Tests', () {
-    testWidgets('renders all passage metadata, quote, and summary correctly', (
+  group('ThematicQuoteCard Widget Tests (Illuminated Folio)', () {
+    testWidgets('renders folio metadata, illuminated quote, reflection, and rail', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -36,45 +36,53 @@ void main() {
               onToggleBookmark: () {},
               onOpenReaderContext: () {},
               onShowSaintDetails: (_) {},
+              onOpenBookSheet: () {},
+              onOpenNotes: () {},
+              onShare: () {},
+              onSelectTheme: (_) {},
             ),
           ),
         ),
       );
 
-      // Book title should be uppercase
+      // Section header uppercase
       expect(
-        find.text('THE CATECHETICAL INSTRUCTIONS: PART II'),
+        find.text('CHAPTER 1: THE SACRAMENTS OF THE CHURCH'),
         findsOneWidget,
       );
-      // Section title
-      expect(
-        find.text('Chapter 1: The Sacraments of the Church'),
-        findsOneWidget,
-      );
-      // Quote excerpt
+      // Quote text (Text.rich with illuminated initial concatenates to full excerpt)
       expect(
         find.text(
           'A sacrament is a visible sign of invisible grace, instituted by Jesus Christ.',
         ),
         findsOneWidget,
       );
-      // Summary
+      // Reflection insight
+      expect(find.text('REFLECTION'), findsOneWidget);
       expect(
         find.text(
           'St. Thomas defines a sacrament as an efficacious outward sign.',
         ),
         findsOneWidget,
       );
-      // Author
+      // Book title and cleaned author (without parenthetical translator clutter)
+      expect(
+        find.text('The Catechetical Instructions: Part II'),
+        findsOneWidget,
+      );
       expect(find.text('St. Thomas Aquinas'), findsOneWidget);
       final authorText = tester.widget<Text>(find.text('St. Thomas Aquinas'));
       expect(authorText.style?.decoration, TextDecoration.underline);
-      // Read in Context button
+      // Read in Context CTA
       expect(find.text('Read in Context'), findsOneWidget);
-      // Unfavorited icon
-      expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.favorite_rounded), findsNothing);
+      // Unified Star icon (not legacy heart)
+      expect(find.byIcon(Icons.star_border_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
       expect(find.byTooltip('Save to favorites'), findsOneWidget);
+      // Right rail actions: mini cover, Note, Copy
+      expect(find.byKey(const Key('folio_rail_book_cover')), findsOneWidget);
+      expect(find.byKey(const Key('folio_rail_note_button')), findsOneWidget);
+      expect(find.byKey(const Key('folio_rail_share_button')), findsOneWidget);
     });
 
     testWidgets('falls back to fullText when keyExcerpt is empty', (
@@ -112,7 +120,7 @@ void main() {
       );
     });
 
-    testWidgets('toggles bookmark callback on heart icon tap', (tester) async {
+    testWidgets('toggles bookmark callback on star icon tap', (tester) async {
       bool toggleCalled = false;
 
       await tester.pumpWidget(
@@ -128,16 +136,131 @@ void main() {
         ),
       );
 
-      // Bookmarked state should show filled favorite icon
-      expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.favorite_border_rounded), findsNothing);
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.star_border_rounded), findsNothing);
       expect(find.byTooltip('Remove from favorites'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.favorite_rounded));
+      await tester.tap(find.byIcon(Icons.star_rounded));
       await tester.pump();
 
       expect(toggleCalled, isTrue);
     });
+
+    testWidgets('double-tapping unstarred card triggers bookmark toggle', (
+      tester,
+    ) async {
+      var toggleCount = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ThematicQuoteCard(
+              passage: testPassage,
+              isBookmarked: false,
+              onToggleBookmark: () => toggleCount++,
+              onOpenReaderContext: () {},
+            ),
+          ),
+        ),
+      );
+
+      final quoteFinder = find.text(
+        'A sacrament is a visible sign of invisible grace, instituted by Jesus Christ.',
+      );
+      await tester.tap(quoteFinder);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(quoteFinder);
+      await tester.pumpAndSettle();
+
+      expect(toggleCount, equals(1));
+    });
+
+    testWidgets('reflection section collapses and expands on tap', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ThematicQuoteCard(
+              passage: testPassage,
+              isBookmarked: false,
+              onToggleBookmark: () {},
+              onOpenReaderContext: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.text(
+          'St. Thomas defines a sacrament as an efficacious outward sign.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('folio_reflection_toggle')));
+      await tester.pump();
+
+      expect(
+        find.text(
+          'St. Thomas defines a sacrament as an efficacious outward sign.',
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const Key('folio_reflection_toggle')));
+      await tester.pump();
+
+      expect(
+        find.text(
+          'St. Thomas defines a sacrament as an efficacious outward sign.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'triggers rail callbacks (book cover, note, share, theme chip) and shows On Desk / note count',
+      (tester) async {
+        var openedBookSheet = false;
+        var openedNotes = false;
+        var shared = false;
+        String? selectedTheme;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ThematicQuoteCard(
+                passage: testPassage,
+                isBookmarked: false,
+                isOnDesk: true,
+                noteCount: 2,
+                onToggleBookmark: () {},
+                onOpenReaderContext: () {},
+                onOpenBookSheet: () => openedBookSheet = true,
+                onOpenNotes: () => openedNotes = true,
+                onShare: () => shared = true,
+                onSelectTheme: (id) => selectedTheme = id,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('On Desk'), findsOneWidget);
+        expect(find.text('2 Notes'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('folio_rail_book_cover')));
+        await tester.tap(find.byKey(const Key('folio_rail_note_button')));
+        await tester.tap(find.byKey(const Key('folio_rail_share_button')));
+        await tester.tap(find.textContaining('#Holy Spirit'));
+        await tester.pump();
+
+        expect(openedBookSheet, isTrue);
+        expect(openedNotes, isTrue);
+        expect(shared, isTrue);
+        expect(selectedTheme, equals('theology.holy_spirit_grace'));
+      },
+    );
 
     testWidgets('triggers onShowSaintDetails callback when saint is tapped', (
       tester,

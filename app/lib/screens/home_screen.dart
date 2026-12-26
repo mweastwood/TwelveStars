@@ -577,6 +577,14 @@ class _HomeScreenState extends State<HomeScreen>
               ),
           ] else if (_currentTab == 3) ...[
             IconButton(
+              key: const Key('library_passages_appbar_button'),
+              icon: const Icon(Icons.auto_awesome_outlined),
+              tooltip: 'Swipe Passages',
+              onPressed: () {
+                _libraryTabController.openPassagesScreen();
+              },
+            ),
+            IconButton(
               key: const Key('library_saved_appbar_button'),
               icon: const Icon(Icons.edit_note_rounded),
               tooltip: 'Notes & Favorites',

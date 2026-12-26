@@ -404,4 +404,88 @@ class SearchDatabase {
         .get();
     return rows.map(_rowToThematicPassage).toList();
   }
+
+  /// Fast total count of curated thematic passages without scanning full text.
+  static Future<int> getTotalThematicPassageCount() async {
+    final db = await _getDb();
+    final row = await db
+        .customSelect('SELECT COUNT(*) AS cnt FROM thematic_passages')
+        .getSingle();
+    return row.read<int>('cnt');
+  }
+
+  /// Fast indexed query across multiple [themeIds] (e.g., an entire Pillar).
+  static Future<List<ThematicPassage>> getThematicPassagesForThemes(
+    List<String> themeIds,
+  ) async {
+    if (themeIds.isEmpty) return const [];
+    final db = await _getDb();
+    final placeholders = List.filled(themeIds.length, '?').join(', ');
+    final rows = await db
+        .customSelect(
+          '''
+          SELECT DISTINCT
+            tp.id,
+            tp.book_id, tp.book_title, tp.author, tp.section_id,
+            tp.section_title, tp.item_index, tp.question_number,
+            tp.primary_theme, tp.secondary_themes, tp.key_excerpt,
+            tp.one_sentence_summary, tp.fallback_full_text,
+            tp.author_saint_id,
+            d.body AS doc_body
+          FROM thematic_passage_themes tpt
+          JOIN thematic_passages tp ON tp.id = tpt.passage_id
+          LEFT JOIN docs d ON d.doc_id = tp.doc_id
+          WHERE tpt.theme_id IN ($placeholders)
+          ORDER BY tp.id ASC
+          ''',
+          variables: [for (final id in themeIds) Variable.withString(id)],
+        )
+        .get();
+    return rows.map(_rowToThematicPassage).toList();
+  }
+
+  /// Fast query for passages belonging to any `book_id` in [bookIds]
+  /// (used for single-book feeds and the "On Your Desk" stream).
+  static Future<List<ThematicPassage>> getThematicPassagesForBooks(
+    List<String> bookIds,
+  ) async {
+    if (bookIds.isEmpty) return const [];
+    final db = await _getDb();
+    final placeholders = List.filled(bookIds.length, '?').join(', ');
+    final rows = await db
+        .customSelect(
+          '''
+          SELECT
+            tp.book_id, tp.book_title, tp.author, tp.section_id,
+            tp.section_title, tp.item_index, tp.question_number,
+            tp.primary_theme, tp.secondary_themes, tp.key_excerpt,
+            tp.one_sentence_summary, tp.fallback_full_text,
+            tp.author_saint_id,
+            d.body AS doc_body
+          FROM thematic_passages tp
+          LEFT JOIN docs d ON d.doc_id = tp.doc_id
+          WHERE tp.book_id IN ($placeholders)
+          ORDER BY tp.id ASC
+          ''',
+          variables: [for (final id in bookIds) Variable.withString(id)],
+        )
+        .get();
+    return rows.map(_rowToThematicPassage).toList();
+  }
+
+  /// Fast count of thematic passages belonging to any `book_id` in [bookIds].
+  static Future<int> getThematicPassageCountForBooks(
+    List<String> bookIds,
+  ) async {
+    if (bookIds.isEmpty) return 0;
+    final db = await _getDb();
+    final placeholders = List.filled(bookIds.length, '?').join(', ');
+    final row = await db
+        .customSelect(
+          'SELECT COUNT(*) AS cnt FROM thematic_passages WHERE book_id IN ($placeholders)',
+          variables: [for (final id in bookIds) Variable.withString(id)],
+        )
+        .getSingle();
+    return row.read<int>('cnt');
+  }
 }

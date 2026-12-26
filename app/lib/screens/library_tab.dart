@@ -1,6 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/thematic_bookmark_helper.dart';
@@ -11,14 +11,18 @@ import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/library/library_catalog_view.dart';
-import 'package:twelve_stars/widgets/library/library_thematic_shelf.dart';
-import 'package:twelve_stars/widgets/library/library_thematic_spark_card.dart';
+import 'package:twelve_stars/widgets/library/library_daily_folio_banner.dart';
 
 class LibraryTabController {
   VoidCallback? _onOpenNotes;
+  VoidCallback? _onOpenPassages;
 
   void openNotesScreen() {
     _onOpenNotes?.call();
+  }
+
+  void openPassagesScreen() {
+    _onOpenPassages?.call();
   }
 
   /// Legacy alias for [openNotesScreen].
@@ -26,12 +30,17 @@ class LibraryTabController {
     openNotesScreen();
   }
 
-  void attach({required VoidCallback onOpenNotes}) {
+  void attach({
+    required VoidCallback onOpenNotes,
+    VoidCallback? onOpenPassages,
+  }) {
     _onOpenNotes = onOpenNotes;
+    _onOpenPassages = onOpenPassages;
   }
 
   void detach() {
     _onOpenNotes = null;
+    _onOpenPassages = null;
   }
 }
 
@@ -56,8 +65,6 @@ class LibraryTab extends StatefulWidget {
 }
 
 class _LibraryTabState extends State<LibraryTab> {
-  List<LibraryBookmark> _favorites = [];
-
   BookReadingPosition? _latestReadingPosition;
   Map<String, BookReadingPosition> _readingPositionsByBook = const {};
   List<LibraryDeskBook> _deskBooks = const [];
@@ -72,8 +79,13 @@ class _LibraryTabState extends State<LibraryTab> {
   @override
   void initState() {
     super.initState();
-    widget.controller?.attach(onOpenNotes: _openNotesScreen);
-    _loadFavorites();
+    widget.controller?.attach(
+      onOpenNotes: _openNotesScreen,
+      onOpenPassages: () => _openThemeBrowser(
+        themeId: ThematicHelper.allPassagesStreamId,
+        initialPassage: _featuredPassage,
+      ),
+    );
     _loadLatestReadingPosition();
     _loadDeskBooks();
     _loadAllRibbons();
@@ -85,7 +97,13 @@ class _LibraryTabState extends State<LibraryTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?.detach();
-      widget.controller?.attach(onOpenNotes: _openNotesScreen);
+      widget.controller?.attach(
+        onOpenNotes: _openNotesScreen,
+        onOpenPassages: () => _openThemeBrowser(
+          themeId: ThematicHelper.allPassagesStreamId,
+          initialPassage: _featuredPassage,
+        ),
+      );
     }
   }
 
@@ -110,41 +128,6 @@ class _LibraryTabState extends State<LibraryTab> {
           }
         });
       }
-    } catch (_) {}
-  }
-
-  bool _isPassageBookmarked(ThematicPassage passage) {
-    return ThematicBookmarkHelper.isPassageBookmarked(
-      passage,
-      _favorites,
-      catalog: _catalog,
-    );
-  }
-
-  Future<void> _toggleFeaturedBookmark(ThematicPassage passage) async {
-    try {
-      final result = await ThematicBookmarkHelper.togglePassageBookmark(
-        passage: passage,
-        currentBookmarks: _favorites,
-        catalog: _catalog,
-      );
-      if (result.isNowBookmarked) {
-        HapticFeedback.lightImpact();
-      }
-      if (!mounted) return;
-      setState(() {
-        _favorites = result.updatedBookmarks;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result.isNowBookmarked
-                ? 'Saved to bookmarks ❤️'
-                : 'Removed from saved bookmarks',
-          ),
-          duration: const Duration(seconds: 1),
-        ),
-      );
     } catch (_) {}
   }
 
@@ -200,58 +183,36 @@ class _LibraryTabState extends State<LibraryTab> {
     await _loadDeskBooks();
   }
 
-  Future<void> _loadFavorites() async {
-    if (!mounted) return;
-    try {
-      final favs = await BibleDatabaseHelper.db.getLibraryBookmarks();
-      if (mounted) {
-        setState(() {
-          _favorites = favs;
-        });
-      }
-    } catch (_) {}
-  }
-
-  void _openThemeBrowser({String? themeId}) {
+  void _openThemeBrowser({String? themeId, ThematicPassage? initialPassage}) {
+    final effectiveThemeId = themeId ?? ThematicHelper.allPassagesStreamId;
     final router = GoRouter.maybeOf(context);
     final Future<Object?> navFuture = router != null
         ? router.push(
-            AppRoutes.libraryThemePath(themeId ?? 'sacraments.eucharist'),
+            AppRoutes.libraryThemePath(effectiveThemeId),
+            extra: initialPassage != null
+                ? ThematicBrowserRouteExtra(initialPassage: initialPassage)
+                : null,
           )
         : Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) =>
-                  ThematicQuoteBrowserScreen(initialThemeId: themeId),
+              builder: (context) => ThematicQuoteBrowserScreen(
+                initialThemeId: effectiveThemeId,
+                initialPassage: initialPassage,
+              ),
             ),
           );
     navFuture.then((_) {
       if (!mounted) return;
-      _loadFavorites();
       _loadLatestReadingPosition();
       _loadDeskBooks();
       _loadAllRibbons();
     });
   }
 
-  void _openReaderForPassage(ThematicPassage passage) {
-    final target = ThematicBookmarkHelper.resolveReaderLaunchTarget(
-      passage,
-      catalog: _catalog,
-    );
-
-    if (target != null) {
-      _openReader(
-        context,
-        target.bookItem,
-        volumeKey: target.initialVolume?.volumeKey,
-        assetPath:
-            target.initialVolume?.assetPath ?? target.bookItem.defaultAssetPath,
-        sectionId: target.initialSectionId,
-        itemIndex: passage.itemIndex,
-        questionNumber: target.initialQuestionNumber,
-      );
-    }
+  Future<bool> _hasPassagesForBook(LibraryBookItem book) async {
+    final count = await ThematicHelper.getPassageCountForBook(book);
+    return count > 0;
   }
 
   Future<void> _openReader(
@@ -339,7 +300,6 @@ class _LibraryTabState extends State<LibraryTab> {
               initialItemIndex: itemIndex,
               initialSubIndex: subIndex,
               navigationSessionId: sessionId,
-              onFavoriteSaved: _loadFavorites,
             ),
           )
         : Navigator.push(
@@ -355,13 +315,11 @@ class _LibraryTabState extends State<LibraryTab> {
                 initialItemIndex: itemIndex,
                 initialSubIndex: subIndex,
                 navigationSessionId: sessionId,
-                onFavoriteSaved: _loadFavorites,
               ),
             ),
           );
     navFuture.then((_) {
       if (!mounted) return;
-      _loadFavorites();
       _loadLatestReadingPosition();
       _loadDeskBooks();
       _loadAllRibbons();
@@ -409,7 +367,6 @@ class _LibraryTabState extends State<LibraryTab> {
               onSelectFavorite: widget.onSelectBibleFavorite,
               onSelectComment: widget.onSelectBibleComment,
               onSelectLibraryAnnotation: onSelectLibrary,
-              onFavoritesOrCommentsChanged: _loadFavorites,
             ),
           )
         : Navigator.push(
@@ -421,13 +378,11 @@ class _LibraryTabState extends State<LibraryTab> {
                 onSelectFavorite: widget.onSelectBibleFavorite,
                 onSelectComment: widget.onSelectBibleComment,
                 onSelectLibraryAnnotation: onSelectLibrary,
-                onFavoritesOrCommentsChanged: _loadFavorites,
               ),
             ),
           );
     navFuture.then((_) {
       if (!mounted) return;
-      _loadFavorites();
       _loadLatestReadingPosition();
       _loadDeskBooks();
       _loadAllRibbons();
@@ -443,25 +398,19 @@ class _LibraryTabState extends State<LibraryTab> {
       readingPositionsByBook: _readingPositionsByBook,
       ribbonsByBook: _ribbonsByBook,
       onToggleDesk: _toggleDeskBook,
-      topicsContent: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_featuredPassage != null) ...[
-            LibraryThematicSparkCard(
+      hasPassagesForBook: _hasPassagesForBook,
+      onSwipeBookPassages: (book) =>
+          _openThemeBrowser(themeId: ThematicHelper.bookStreamId(book.id)),
+      header: _featuredPassage != null
+          ? LibraryDailyFolioBanner(
               passage: _featuredPassage!,
-              isBookmarked: _isPassageBookmarked(_featuredPassage!),
-              onToggleBookmark: () =>
-                  _toggleFeaturedBookmark(_featuredPassage!),
-              onOpenTheme: (themeId) => _openThemeBrowser(themeId: themeId),
-              onOpenReader: () => _openReaderForPassage(_featuredPassage!),
-            ),
-            const SizedBox(height: 20),
-          ],
-          LibraryThematicShelf(
-            onOpenTheme: (themeId) => _openThemeBrowser(themeId: themeId),
-          ),
-        ],
-      ),
+              catalog: widget.catalog,
+              onOpenPassages: () => _openThemeBrowser(
+                themeId: ThematicHelper.allPassagesStreamId,
+                initialPassage: _featuredPassage,
+              ),
+            )
+          : null,
       onOpenReader:
           (
             book, {

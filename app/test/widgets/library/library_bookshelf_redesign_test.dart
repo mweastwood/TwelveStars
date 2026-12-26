@@ -443,7 +443,7 @@ void main() {
     );
 
     testWidgets(
-      'LibraryTab omits search bar and renders Bookshelves | Topics + Saved button cleanly at 320px with 2.0x text scale',
+      'LibraryTab omits search bar and segmented button and renders Daily Folio Banner cleanly at 320px with 2.0x text scale',
       (tester) async {
         tester.view.physicalSize = const Size(320, 640);
         tester.view.devicePixelRatio = 1.0;
@@ -467,21 +467,24 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byType(TextField), findsNothing);
-        expect(find.byKey(const Key('library_mode_toggle')), findsOneWidget);
-        expect(find.byKey(const Key('library_saved_button')), findsNothing);
+        expect(find.byType(SegmentedButton), findsNothing);
+        expect(find.byKey(const Key('library_mode_toggle')), findsNothing);
+        expect(
+          find.byKey(const Key('library_daily_folio_banner')),
+          findsOneWidget,
+        );
 
-        // Verify Topics toggle works cleanly at standard mobile width too
+        // Verify tapping the Daily Folio Banner launches the Illuminated Folio reader cleanly
         tester.view.physicalSize = const Size(412, 844);
         await tester.pumpWidget(
           buildTestableWidget(child: const Scaffold(body: LibraryTab())),
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Topics'));
+        await tester.tap(find.byKey(const Key('library_daily_folio_banner')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.byType(TextField), findsNothing);
-        expect(find.text('EXPLORE BY THEME'), findsOneWidget);
+        expect(find.text('All Passages'), findsOneWidget);
       },
     );
   });
