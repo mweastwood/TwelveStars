@@ -63,15 +63,22 @@ _SMALL_WORDS = {
     "unto", "up", "upon", "via", "with", "within", "without",
 }
 
+_NON_ROMAN_WORDS = frozenset({
+    "MIX", "CIVIL", "MILD", "DIM", "MID", "DID", "LID", "ILL", "LIVID",
+})
+
 _ROMAN_RE = re.compile(
     r"^(?:M{0,3})(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$"
 )
 
-_DROP_CAP_WORD_RE = re.compile(r"^([A-Z]{2,})([,;:]?\s+[a-z])")
+_DOTTED_INITIALISM_RE = re.compile(r"^(?:[A-Z]\.){2,}$")
+_DROP_CAP_WORD_RE = re.compile(r"^([A-Z]{2,}(?:[’'][A-Z]+)?)([,;:]?\s+[A-Za-z])")
 _INLINE_FN_REF_RE = re.compile(r"\[\d+\]")
 _PAGE_REF_RE = re.compile(r"\(\s*p\.\s*\d+\s*\);?\s*", re.I)
+_INLINE_PP_REF_RE = re.compile(r",\s*pp?\.\s*\d+(?:\s*[-–,]\s*\d+)*", re.I)
 _BRACKET_PG_RE = re.compile(r"\[Pg\s*\d+\]\s*", re.I)
 _UNDERSCORE_RULE_RE = re.compile(r"\s*_{3,}\s*")
+_DOT_LEADER_RE = re.compile(r"\s*\.{4,}\s*")
 _STRAY_ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]")
 _TRIPLE_DASH_RE = re.compile(r"\s*---\s*")
 _DOUBLE_DASH_RE = re.compile(r"\s*--\s*")
@@ -79,25 +86,33 @@ _DOUBLE_DASH_RE = re.compile(r"\s*--\s*")
 
 def is_roman_numeral(token: str) -> bool:
     clean = token.strip(".,;:()[]—–-").upper()
-    return bool(clean) and bool(_ROMAN_RE.match(clean))
+    if not clean or clean in _NON_ROMAN_WORDS:
+        return False
+    return bool(_ROMAN_RE.match(clean))
+
+
+def _is_shouting(text: str, *, min_letters: int = 1) -> bool:
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) < min_letters:
+        return False
+    return sum(1 for c in letters if c.isupper()) / len(letters) > 0.70
 
 
 def smart_title_case(text: str) -> str:
-    """Convert ALL-CAPS or mixed headings to clean title case preserving Roman numerals."""
+    """Convert ALL-CAPS headings to clean title case preserving Roman numerals & initialisms."""
     s = re.sub(r"\s+", " ", text).strip()
     if not s:
         return s
-    letters = [c for c in s if c.isalpha()]
-    if not letters:
-        return s
-    # Only rewrite if shouting (>70% uppercase)
-    if sum(1 for c in letters if c.isupper()) / len(letters) <= 0.70:
+    if not _is_shouting(s):
         return s
 
     words = s.split(" ")
     out: List[str] = []
     for idx, w in enumerate(words):
-        if is_roman_numeral(w) and w.strip(".,;:()[]—–-") != "A":
+        if _DOTTED_INITIALISM_RE.match(w.upper()):
+            out.append(w.upper())
+            continue
+        if is_roman_numeral(w):
             out.append(w.upper())
             continue
         low = w.lower()
@@ -105,26 +120,52 @@ def smart_title_case(text: str) -> str:
         if idx > 0 and idx < len(words) - 1 and not prev_ends_colon and low in _SMALL_WORDS:
             out.append(low)
         else:
-            # Handle hyphenated words and leading quotes/parens
             m = re.match(r'^(["\'(\[]*)(.+)$', low)
             if m:
                 prefix, rest = m.group(1), m.group(2)
                 titled = "-".join(
-                    (part.upper() if is_roman_numeral(part) and part != "a" else (part[:1].upper() + part[1:]))
+                    (part.upper() if is_roman_numeral(part) else (part[:1].upper() + part[1:]))
                     for part in rest.split("-")
                 )
                 out.append(prefix + titled)
             else:
                 out.append(low[:1].upper() + low[1:])
     res = " ".join(out)
-    # Restore canonical Catholic proper spellings
-    res = re.sub(r"\bSoeur\b", "Sœur", res)
-    res = re.sub(r"\bTherese\b", "Thérèse", res)
-    res = re.sub(r"\bMarie Francoise\b", "Marie Françoise", res)
-    return res
+    return _normalize_french_catholic_names(res)
 
 
-def clean_prose(raw: str, *, fix_drop_cap: bool = False) -> str:
+def _normalize_french_catholic_names(text: str) -> str:
+    s = re.sub(r"\bSoeur\b", "Sœur", text)
+    s = re.sub(r"\bTherese\b", "Thérèse", s)
+    s = re.sub(r"\bCeline\b", "Céline", s)
+    s = re.sub(r"\bAlencon\b", "Alençon", s)
+    s = re.sub(r"\bZelie\b", "Zélie", s)
+    s = re.sub(r"\bLeonie\b", "Léonie", s)
+    s = re.sub(r"\bGuerin\b", "Guérin", s)
+    s = re.sub(r"\bFrancoise\b", "Françoise", s)
+    return s
+
+
+def _fix_drop_cap_word(s: str) -> str:
+    """Convert an ALL-CAPS opening drop-cap word (e.g. `ACCORDING to`, `GOD’S love`, `IF Wisdom`)."""
+    m = _DROP_CAP_WORD_RE.match(s)
+    if not m:
+        return s
+    word = m.group(1)
+    base = re.split(r"[’']", word)[0]
+    if is_roman_numeral(base) and base not in ("I",):
+        return s
+    # Lowercase everything after the first letter (preserving apostrophe + lowercase s)
+    fixed = word[0] + word[1:].lower()
+    return fixed + s[len(word):]
+
+
+def clean_prose(
+    raw: str,
+    *,
+    fix_drop_cap: bool = False,
+    preserve_newlines: bool = False,
+) -> str:
     """Normalize whitespace, dashes, zero-width spaces, and footnote markers."""
     if not raw:
         return ""
@@ -136,16 +177,41 @@ def clean_prose(raw: str, *, fix_drop_cap: bool = False) -> str:
     s = _UNDERSCORE_RULE_RE.sub(" ", s)
     s = _TRIPLE_DASH_RE.sub("—", s)
     s = _DOUBLE_DASH_RE.sub("—", s)
-    s = re.sub(r"\s+", " ", s).strip()
-    s = re.sub(r"\s+([,;:.?!\)])", r"\1", s)
-    s = re.sub(r"\(\s+", "(", s)
+
+    if preserve_newlines:
+        lines: List[str] = []
+        for ln in s.splitlines():
+            ln = re.sub(r"[ \t]+", " ", ln).strip()
+            ln = re.sub(r"\s+([,;:.?!\)])", r"\1", ln)
+            ln = _DOT_LEADER_RE.sub(" ", ln).strip()
+            ln = re.sub(r"\(\s+", "(", ln)
+            if ln:
+                lines.append(ln)
+        s = "\n".join(lines).strip()
+    else:
+        s = re.sub(r"\s+", " ", s).strip()
+        s = re.sub(r"\s+([,;:.?!\)])", r"\1", s)
+        s = re.sub(r"\(\s+", "(", s)
+
     if fix_drop_cap:
-        # Convert small-caps opening word like `ACCORDING to` or `LO, these` -> `According to` / `Lo, these`
-        m = _DROP_CAP_WORD_RE.match(s)
-        if m and m.group(1) not in ("GOD", "LORD", "CHRIST") and not is_roman_numeral(m.group(1)):
-            word = m.group(1)
-            s = word[0] + word[1:].lower() + s[len(word):]
+        s = _fix_drop_cap_word(s)
     return s.strip()
+
+
+def _truncate_rubric(text: str, max_len: int = 105) -> Tuple[str, bool]:
+    """Truncate a verbose medieval chapter rubric cleanly at a clause or word boundary."""
+    clean = re.sub(r"\s+", " ", text).strip().rstrip(".")
+    if len(clean) <= max_len:
+        return clean, False
+    # Prefer cutting at a semicolon or comma if within a natural window
+    for sep in (";", ","):
+        idx = clean.rfind(sep, 45, max_len)
+        if idx > 0:
+            return clean[:idx].rstrip(" ,;:") + "…", True
+    cut = clean.rfind(" ", 45, max_len)
+    if cut <= 0:
+        cut = max_len
+    return clean[:cut].rstrip(" ,;:") + "…", True
 
 
 def thml_text(el: ET.Element) -> str:
@@ -210,7 +276,7 @@ class _BlockExtractor(HTMLParser):
 
     def __init__(self, *, skip_classes: Tuple[str, ...] = (), root_id: Optional[str] = None):
         super().__init__(convert_charrefs=True)
-        self.skip_classes = skip_classes
+        self.skip_classes = frozenset(skip_classes)
         self.root_id = root_id
         self.in_root = root_id is None
         self.root_depth = 0
@@ -225,7 +291,7 @@ class _BlockExtractor(HTMLParser):
         if not cls or not self.skip_classes:
             return False
         tokens = set(cls.split())
-        return any(sc in tokens or sc in cls for sc in self.skip_classes)
+        return bool(tokens & self.skip_classes)
 
     def handle_startendtag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
         if tag == "br" and self.in_root and self.skip_depth == 0 and self._active_tag:
@@ -312,6 +378,7 @@ def _finalize_book(
     subtitle: str,
     author: str,
     sections: List[Dict[str, Any]],
+    verse_system: str = "vulgate",
 ) -> Dict[str, Any]:
     cleaned_sections = [s for s in sections if s["content"]]
     toc = [{"id": s["id"], "title": s["title"]} for s in cleaned_sections]
@@ -320,7 +387,7 @@ def _finalize_book(
         "title": title,
         "subtitle": subtitle,
         "author": author,
-        "verseSystem": "vulgate",
+        "verseSystem": verse_system,
         "toc": toc,
         "sections": cleaned_sections,
     }
@@ -334,11 +401,9 @@ def build_story_of_a_soul(cache_dir: str) -> List[Tuple[str, Dict[str, Any], boo
     with open(os.path.join(cache_dir, "story_of_a_soul.html"), "r", encoding="utf-8", errors="replace") as f:
         raw = _strip_gutenberg_chrome(f.read())
 
-    # Remove <section class="pg-boilerplate"> if any remains
     ext = _BlockExtractor(skip_classes=("pg-boilerplate", "pagenum", "footnote"))
     ext.feed(raw)
 
-    # Start at the body Prologue (after TOC)
     blocks = ext.blocks
     start_idx = 0
     for i, (tag, _, text) in enumerate(blocks):
@@ -351,11 +416,13 @@ def build_story_of_a_soul(cache_dir: str) -> List[Tuple[str, Dict[str, Any], boo
     writings_sections: List[Dict[str, Any]] = []
     current_target = auto_sections
     current_sec: Optional[Dict[str, Any]] = None
+    in_poems = False
     sec_counter = 0
 
-    def start_section(sec_title: str, subtitle: str = "") -> None:
-        nonlocal current_sec, sec_counter
+    def start_section(sec_title: str, subtitle: str = "", *, poems: bool = False) -> None:
+        nonlocal current_sec, sec_counter, in_poems
         sec_counter += 1
+        in_poems = poems
         current_sec = {
             "id": f"sec_{sec_counter}",
             "title": sec_title,
@@ -364,13 +431,16 @@ def build_story_of_a_soul(cache_dir: str) -> List[Tuple[str, Dict[str, Any], boo
         }
         current_target.append(current_sec)
 
-    # Filter footnote paragraphs like `[1] The baptismal entry...`
     fn_para_re = re.compile(r"^\[\d+\]\s+")
     ch_heading_re = re.compile(r"^(CHAPTER\s+[IVX]+)\s+(.+)$")
 
     for tag, _, raw_text in blocks[start_idx:]:
-        t = clean_prose(raw_text)
-        if not t or len(t) <= 1:
+        t = clean_prose(raw_text, preserve_newlines=(in_poems and tag not in ("h3", "h4", "h5")))
+        if not t:
+            continue
+        is_heading_tag = tag in ("h3", "h4", "h5")
+        # Preserve single-char Roman numeral letter headings (`I`, `V`, `X`), drop stray punctuation
+        if len(t) <= 1 and not (is_heading_tag and is_roman_numeral(t)):
             continue
         if fn_para_re.match(raw_text.strip()):
             continue
@@ -387,9 +457,7 @@ def build_story_of_a_soul(cache_dir: str) -> List[Tuple[str, Dict[str, Any], boo
 
         m_ch = ch_heading_re.match(t)
         if m_ch and tag in ("h4", "h5"):
-            ch_num = m_ch.group(1).title()
-            # Keep Roman numeral uppercase
-            parts = ch_num.split()
+            parts = m_ch.group(1).split()
             ch_label = f"Chapter {parts[1].upper()}"
             ch_name = smart_title_case(m_ch.group(2))
             start_section(f"{ch_label} — {ch_name}", "The Autobiography")
@@ -427,22 +495,30 @@ def build_story_of_a_soul(cache_dir: str) -> List[Tuple[str, Dict[str, Any], boo
             start_section("Prayers of St. Thérèse", "Prayers & Act of Oblation")
             continue
         if t.startswith("SELECTED POEMS OF SOEUR THERESE") and tag == "h4":
-            start_section("Selected Poems", "Canticle of Love")
+            start_section("Selected Poems", "Canticle of Love", poems=True)
             continue
 
         if current_sec is None:
             continue
 
-        if tag in ("h3", "h4", "h5"):
+        if is_heading_tag:
             heading_txt = smart_title_case(t)
             if is_roman_numeral(heading_txt):
                 heading_txt = f"Letter {heading_txt.upper()}"
+            # Balance stray unmatched double quotes in Epilogue subheadings
+            if heading_txt.count('"') % 2 == 1:
+                heading_txt = heading_txt.strip('"').strip()
+            heading_txt = _normalize_french_catholic_names(heading_txt)
             current_sec["content"].append({"type": "heading", "text": heading_txt})
         else:
-            # Skip decorative rules or single-word illustration captions
             if set(t) <= {"_", "-", "*", " ", "."}:
                 continue
-            current_sec["content"].append({"type": "text", "text": t})
+            body_txt = _normalize_french_catholic_names(t)
+            # Known OCR typos in Project Gutenberg #16772
+            body_txt = body_txt.replace("littleless", "littleness")
+            if body_txt == "March 12, 1899.":
+                body_txt = "March 12, 1889."
+            current_sec["content"].append({"type": "text", "text": body_txt})
 
     vol1 = _finalize_book(
         book_id="therese_story_of_a_soul_autobiography",
@@ -468,6 +544,12 @@ def build_story_of_a_soul(cache_dir: str) -> List[Tuple[str, Dict[str, Any], boo
 # 2. St. Catherine of Siena — The Dialogue (Thorold, 1896)
 # ---------------------------------------------------------------------------
 
+def _clean_catherine_text(text: str) -> str:
+    s = re.sub(r"\bGOD\b", "God", text)
+    s = s.replace("eternal lift", "eternal life")
+    return s
+
+
 def build_catherine_dialogue(cache_dir: str) -> List[Tuple[str, Dict[str, Any], bool]]:
     tree = ET.parse(os.path.join(cache_dir, "catherine_dialog.xml"))
     body = tree.find(".//ThML.body")
@@ -486,20 +568,23 @@ def build_catherine_dialogue(cache_dir: str) -> List[Tuple[str, Dict[str, Any], 
         assert d2 is not None, f"Missing {div2_id} in catherine_dialog.xml"
         sections: List[Dict[str, Any]] = []
         for idx, d3 in enumerate(d2.findall("div3"), start=1):
-            raw_title = clean_prose(d3.attrib.get("title", ""))
-            # Truncate overly verbose medieval chapter rubrics cleanly for TOC while preserving meaning
-            sec_title = f"Chapter {idx} — {raw_title.rstrip('.')}" if raw_title else f"Chapter {idx}"
+            raw_title = _clean_catherine_text(clean_prose(d3.attrib.get("title", "")))
+            full_rubric = raw_title.rstrip(".")
+            short_rubric, was_truncated = _truncate_rubric(full_rubric, max_len=105)
+            sec_title = f"Chapter {idx} — {short_rubric}" if short_rubric else f"Chapter {idx}"
             content: List[Dict[str, Any]] = []
+            if was_truncated and full_rubric:
+                content.append({"type": "heading", "text": full_rubric})
             for child in d3:
                 if child.tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
                     continue
                 if child.tag == "verse":
-                    lines = [clean_prose(thml_text(l)) for l in child.findall("l")]
-                    verse_txt = " ".join(x for x in lines if x)
+                    lines = [_clean_catherine_text(clean_prose(thml_text(l))) for l in child.findall("l")]
+                    verse_txt = "\n".join(x for x in lines if x)
                     if verse_txt:
                         content.append({"type": "text", "text": verse_txt})
                 else:
-                    txt = clean_prose(thml_text(child))
+                    txt = _clean_catherine_text(clean_prose(thml_text(child)))
                     if txt:
                         content.append({"type": "text", "text": txt})
             if content:
@@ -526,34 +611,126 @@ def build_catherine_dialogue(cache_dir: str) -> List[Tuple[str, Dict[str, Any], 
 # 3. St. Ignatius of Loyola — The Spiritual Exercises (Mullan, 1914)
 # ---------------------------------------------------------------------------
 
+_EXAMEN_DAYS = [
+    ("Sunday", "G ————————————"),
+    ("Monday", "G ——————————"),
+    ("Tuesday", "G ————————"),
+    ("Wednesday", "G ——————"),
+    ("Thursday", "G —————"),
+    ("Friday", "G ————"),
+    ("Saturday", "G ———"),
+]
+
+
+def _norm_heading_key(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+def _clean_ignatius_page_refs(text: str) -> str:
+    s = _PAGE_REF_RE.sub("", text)
+    s = _INLINE_PP_REF_RE.sub("", s)
+    s = re.sub(r"\s+([,;:.?!\)])", r"\1", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
 def build_spiritual_exercises(cache_dir: str) -> List[Tuple[str, Dict[str, Any], bool]]:
     tree = ET.parse(os.path.join(cache_dir, "ignatius_exercises.xml"))
     body = tree.find(".//ThML.body")
     assert body is not None
 
-    def extract_div_items(node: ET.Element, *, skip_first_heading: bool = True) -> List[Dict[str, Any]]:
+    def extract_div_items(
+        node: ET.Element,
+        *,
+        parent_title: str = "",
+        is_particular_examen: bool = False,
+        strip_page_refs: bool = False,
+    ) -> List[Dict[str, Any]]:
         items: List[Dict[str, Any]] = []
-        skipped_h = False
+        heading_buf: List[str] = []
+        parent_key = _norm_heading_key(parent_title)
+        saw_examen_chart = False
+
+        def flush_headings() -> None:
+            nonlocal heading_buf
+            if not heading_buf:
+                return
+            merged = smart_title_case(" ".join(heading_buf))
+            heading_buf = []
+            merged_key = _norm_heading_key(merged)
+            if not merged_key:
+                return
+            # Skip duplicate of enclosing section/div title
+            if parent_key and merged_key == parent_key and not items:
+                return
+            # Skip consecutive duplicate heading
+            if items and items[-1]["type"] == "heading" and _norm_heading_key(items[-1]["text"]) == merged_key:
+                return
+            items.append({"type": "heading", "text": merged})
+
         for child in node:
             tag = child.tag
             if tag in ("pb", "note", "insertIndex"):
                 continue
             if tag in ("div2", "div3"):
+                flush_headings()
                 sub_title = smart_title_case(clean_prose(child.attrib.get("title", "")))
-                if sub_title:
+                sub_key = _norm_heading_key(sub_title)
+                if sub_title and not (
+                    items and items[-1]["type"] == "heading" and _norm_heading_key(items[-1]["text"]) == sub_key
+                ):
                     items.append({"type": "heading", "text": sub_title})
-                items.extend(extract_div_items(child, skip_first_heading=True))
+                sub_items = extract_div_items(
+                    child,
+                    parent_title=sub_title,
+                    is_particular_examen=is_particular_examen,
+                    strip_page_refs=strip_page_refs,
+                )
+                # Guard against sub-item first heading duplicating sub_title
+                if sub_items and sub_items[0]["type"] == "heading" and _norm_heading_key(sub_items[0]["text"]) == sub_key:
+                    sub_items = sub_items[1:]
+                items.extend(sub_items)
                 continue
-            txt = _PAGE_REF_RE.sub("", clean_prose(thml_text(child))).strip()
+
+            txt = clean_prose(thml_text(child))
+            if strip_page_refs:
+                if re.match(r"^Consolation and desolation are spoken of on p\.", txt, re.I):
+                    continue
+                txt = _clean_ignatius_page_refs(txt)
+            else:
+                txt = _PAGE_REF_RE.sub("", txt).strip()
+
             if not txt:
                 continue
+
             if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
-                if skip_first_heading and not skipped_h and tag == "h1":
-                    skipped_h = True
+                # Coalesce consecutive heading fragments (`It Is On` + `The Incarnation` + ...)
+                # Skip exact repeat of the parent heading at the start of a div
+                if not items and not heading_buf and parent_key and _norm_heading_key(txt) == parent_key:
                     continue
-                items.append({"type": "heading", "text": smart_title_case(txt)})
-            else:
-                items.append({"type": "text", "text": txt})
+                heading_buf.append(txt)
+                continue
+
+            flush_headings()
+
+            # Replace bare `"G"` Particular Examen chart paragraphs with a clean 7-day chart
+            if is_particular_examen and txt == "G":
+                if not saw_examen_chart:
+                    saw_examen_chart = True
+                    chart_lines = "\n".join(f"{day}: {bar}" for day, bar in _EXAMEN_DAYS)
+                    items.append({"type": "text", "text": chart_lines})
+                continue
+
+            # Convert ALL-CAPS rubric paragraphs into clean title-cased headings
+            if _is_shouting(txt, min_letters=20):
+                rubric = smart_title_case(txt)
+                if not (items and items[-1]["type"] == "heading" and _norm_heading_key(items[-1]["text"]) == _norm_heading_key(rubric)):
+                    items.append({"type": "heading", "text": rubric})
+                continue
+
+            items.append({"type": "text", "text": txt})
+
+        flush_headings()
         return items
 
     sections: List[Dict[str, Any]] = []
@@ -575,11 +752,23 @@ def build_spiritual_exercises(cache_dir: str) -> List[Tuple[str, Dict[str, Any],
     d_ann = body.find("div1[@id='ix']")
     d_pre = body.find("div1[@id='xi']")
     if d_ann is not None:
-        add_section("Annotations", "Introductory Guidelines", extract_div_items(d_ann))
+        add_section(
+            "Annotations",
+            "Introductory Guidelines",
+            extract_div_items(d_ann, parent_title="Annotations", strip_page_refs=True),
+        )
     if d_pre is not None:
-        add_section("Presupposition", "Introductory Guidelines", extract_div_items(d_pre))
+        add_section(
+            "Presupposition",
+            "Introductory Guidelines",
+            extract_div_items(d_pre, parent_title="Presupposition"),
+        )
 
-    # First, Second, Third Weeks (each div2 becomes a clean section)
+    # First, Second, Third Weeks
+    second_week_overrides = {
+        "xiii.v": "Fourth Day: Meditation on Two Standards",
+        "xiii.vi": "Fourth Day: Three Classes of Men & Days 5–12",
+    }
     for d1_id, week_label in [
         ("xii", "First Week"),
         ("xiii", "Second Week"),
@@ -589,36 +778,44 @@ def build_spiritual_exercises(cache_dir: str) -> List[Tuple[str, Dict[str, Any],
         if d1 is None:
             continue
         for d2 in d1.findall("div2"):
-            d2_title = smart_title_case(clean_prose(d2.attrib.get("title", "")))
-            if d2_title == "The Same Fourth Day Let Meditation Be Made On":
-                d2_title = "Meditation on Two Standards & Three Classes of Men"
-            items = extract_div_items(d2)
+            d2_id = d2.attrib.get("id", "")
+            raw_d2_title = smart_title_case(clean_prose(d2.attrib.get("title", "")))
+            d2_title = second_week_overrides.get(d2_id, raw_d2_title)
+            items = extract_div_items(
+                d2,
+                parent_title=raw_d2_title,
+                is_particular_examen=(d2_id == "xii.ii"),
+            )
             add_section(f"{week_label} — {d2_title}", week_label, items)
 
     # Fourth Week & Contemplation to Gain Love
-    for d1_id, title, sub in [
-        ("xv", "Fourth Week — Contemplations on the Risen Christ", "Fourth Week"),
-        ("xvi", "Contemplation to Gain Love", "Fourth Week"),
+    for d1_id, title, sub, ptitle in [
+        ("xv", "Fourth Week — Contemplations on the Risen Christ", "Fourth Week", "Fourth Week"),
+        ("xvi", "Contemplation to Gain Love", "Fourth Week", "Contemplation to Gain Love"),
     ]:
         d1 = body.find(f"div1[@id='{d1_id}']")
         if d1 is not None:
-            add_section(title, sub, extract_div_items(d1))
+            add_section(title, sub, extract_div_items(d1, parent_title=ptitle))
 
     # Three Methods of Prayer
     d_pray = body.find("div1[@id='xvii']")
     if d_pray is not None:
-        add_section("Three Methods of Prayer", "Methods of Prayer", extract_div_items(d_pray))
+        add_section(
+            "Three Methods of Prayer",
+            "Methods of Prayer",
+            extract_div_items(d_pray, parent_title="Three Methods of Prayer"),
+        )
 
-    # Mysteries of the Life of Christ Our Lord (grouped into one navigable section with 50 headings)
+    # Mysteries of the Life of Christ Our Lord
     d_myst = body.find("div1[@id='xviii']")
     if d_myst is not None:
         add_section(
             "Mysteries of the Life of Christ Our Lord",
             "Gospel Contemplations",
-            extract_div_items(d_myst),
+            extract_div_items(d_myst, parent_title="The Mysteries of the Life of Christ Our Lord"),
         )
 
-    # Rules (5 distinct rule sets: Discernment I & II, Alms, Scruples, Thinking with the Church)
+    # Rules (5 rule sets)
     d_rules = body.find("div1[@id='xix']")
     if d_rules is not None:
         rule_titles = {
@@ -630,8 +827,9 @@ def build_spiritual_exercises(cache_dir: str) -> List[Tuple[str, Dict[str, Any],
         }
         for d2 in d_rules.findall("div2"):
             rid = d2.attrib.get("id", "")
-            rtitle = rule_titles.get(rid) or smart_title_case(clean_prose(d2.attrib.get("title", "")))
-            add_section(rtitle, "Rules of St. Ignatius", extract_div_items(d2))
+            raw_rtitle = smart_title_case(clean_prose(d2.attrib.get("title", "")))
+            rtitle = rule_titles.get(rid) or raw_rtitle
+            add_section(rtitle, "Rules of St. Ignatius", extract_div_items(d2, parent_title=rtitle))
 
     payload = _finalize_book(
         book_id="ignatius_spiritual_exercises",
@@ -646,6 +844,73 @@ def build_spiritual_exercises(cache_dir: str) -> List[Tuple[str, Dict[str, Any],
 # ---------------------------------------------------------------------------
 # 4. St. Thomas Aquinas — Summa Contra Gentiles (Rickaby, 1905)
 # ---------------------------------------------------------------------------
+
+def _int_to_roman(n: int) -> str:
+    vals = [
+        (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+        (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
+    ]
+    out: List[str] = []
+    for v, sym in vals:
+        while n >= v:
+            out.append(sym)
+            n -= v
+    return "".join(out)
+
+
+def _normalize_scg_title(raw_title: str, *, book_num: int) -> str:
+    t = re.sub(r"\s+", " ", raw_title).strip().rstrip(".")
+    # Fix known CCEL typos in Rickaby's SCG XML
+    t = re.sub(r"^Chapter\s+Chapter\b", "Chapter", t, flags=re.I)
+    t = re.sub(r"^Chapt(?:e|r)\b", "Chapter", t, flags=re.I)
+    if book_num == 4:
+        t = re.sub(r"^CHAPTER\s+CXVI\b", "Chapter XCVI", t, flags=re.I)
+        t = re.sub(r"^CHAPTER\s+12\b", "Chapter XII", t, flags=re.I)
+
+    # Convert `CHAPTER I—The Function...` / `CHAPTERS LI, LII—...` / `LXX. How...`
+    m = re.match(
+        r"^(?:(Chapters?)\s+)?([IVXLCDM]+(?:\s*[,–-]\s*[IVXLCDM]+)*|\d+)\s*[—–.\-]+\s*(.+)$",
+        t,
+        flags=re.I,
+    )
+    if m:
+        label_word = m.group(1)
+        num_part = m.group(2).strip()
+        rest = m.group(3).strip().rstrip(".")
+        if num_part.isdigit():
+            num_part = _int_to_roman(int(num_part))
+        else:
+            num_part = num_part.upper()
+        if label_word:
+            prefix = "Chapters" if label_word.lower().endswith("s") or ("," in num_part or "–" in num_part or "-" in num_part) else "Chapter"
+        else:
+            prefix = "Chapter"
+        t = f"{prefix} {num_part} — {rest}"
+
+    t = re.sub(r"\bGOD\b", "God", t)
+    return t
+
+
+def _clean_scg_body(text: str) -> str:
+    # Strip leaked inline `CHAPTER 101—` or `CHAP. XVI.` prefixes before fixing drop-cap
+    s = re.sub(r"^CHAPTER\s+\d+\s*[—–-]\s*", "", text)
+    s = re.sub(r"^CHAP\.\s*[IVXLCDM]+\.?\s*[—–-]?\s*", "", s)
+    s = _fix_drop_cap_word(s)
+    # Fix Rickaby unclosed paren + print page refs
+    s = s.replace("(Chap. LXVIII, and note, p. 154, that", "(Chap. LXVIII) that")
+    s = _INLINE_PP_REF_RE.sub("", s)
+    s = re.sub(r"\s*\[\s*See\s+p\.\s*\d+\.?\]?", "", s, flags=re.I)
+    # Fix spacing & OCR glitches
+    s = s.replace("mention.But", "mention. But")
+    s = s.replace("Chapp.CXLI", "Chapp. CXLI")
+    s = s.replace("knowedge", "knowledge")
+    s = s.replace("canse", "cause")
+    s = s.replace("supperadded", "superadded")
+    s = re.sub(r"\bGOD\b", "God", s)
+    s = re.sub(r"\s+([,;:.?!\)])", r"\1", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
 
 def build_summa_contra_gentiles(cache_dir: str) -> List[Tuple[str, Dict[str, Any], bool]]:
     tree = ET.parse(os.path.join(cache_dir, "aquinas_gentiles.xml"))
@@ -664,14 +929,16 @@ def build_summa_contra_gentiles(cache_dir: str) -> List[Tuple[str, Dict[str, Any
         d1 = body.find(f"div1[@id='{div1_id}']")
         assert d1 is not None, f"Missing {div1_id} in aquinas_gentiles.xml"
         sections: List[Dict[str, Any]] = []
-        for ch_idx, d2 in enumerate(d1.findall("div2"), start=1):
-            raw_title = clean_prose(d2.attrib.get("title", ""))
-            # Normalize `Chapter I. The Function of the Wise Man` -> `Chapter I — The Function of the Wise Man`
-            m_t = re.match(r"^(Chapter\s+[IVXLCDM]+)\.\s*(.+)$", raw_title, re.I)
-            if m_t:
-                sec_title = f"{m_t.group(1)} — {m_t.group(2).rstrip('.')}"
-            else:
-                sec_title = raw_title.rstrip(".") or f"Chapter {ch_idx}"
+        for d2 in d1.findall("div2"):
+            # Prefer `<p class="chaptertitle">` (skipping <note>) as primary title source
+            # because several CCEL `div2/@title` attributes are truncated stubs or typos.
+            ch_title_p = d2.find("p[@class='chaptertitle']")
+            raw_title = (
+                clean_prose(thml_text(ch_title_p))
+                if ch_title_p is not None and clean_prose(thml_text(ch_title_p))
+                else clean_prose(d2.attrib.get("title", ""))
+            )
+            sec_title = _normalize_scg_title(raw_title, book_num=book_num)
 
             content: List[Dict[str, Any]] = []
             for child in d2:
@@ -683,33 +950,36 @@ def build_summa_contra_gentiles(cache_dir: str) -> List[Tuple[str, Dict[str, Any
                     continue
                 if tag in ("ul", "ol"):
                     for li in child.findall("li"):
-                        li_txt = clean_prose(thml_text(li))
+                        li_txt = _clean_scg_body(clean_prose(thml_text(li)))
                         if li_txt:
                             content.append({"type": "text", "text": li_txt})
                     continue
                 if tag == "blockquote":
-                    bq_txt = clean_prose(thml_text(child))
+                    bq_txt = _clean_scg_body(clean_prose(thml_text(child)))
                     if bq_txt:
                         content.append({"type": "text", "text": bq_txt})
                     continue
                 if tag == "verse":
-                    lines = [clean_prose(thml_text(l)) for l in child.findall("l")]
-                    vtxt = " ".join(x for x in lines if x)
+                    lines = [_clean_scg_body(clean_prose(thml_text(l))) for l in child.findall("l")]
+                    vtxt = "\n".join(x for x in lines if x)
                     if vtxt:
                         content.append({"type": "text", "text": vtxt})
                     continue
                 txt = clean_prose(thml_text(child), fix_drop_cap=True)
                 if not txt:
                     continue
-                # Skip duplicate chapter heading paragraph if class wasn't set
-                if re.match(r"^CHAPTER\s+[IVXLCDM]+\s*[—–-]", txt):
+                # Skip pure duplicate chapter-title paragraph
+                if re.match(r"^CHAPTERS?\s+[IVXLCDM,\s–-]+\s*[—–-]", txt) and len(txt) < 180 and "." not in txt[15:]:
                     continue
-                content.append({"type": "text", "text": txt})
+                txt = _clean_scg_body(txt)
+                if txt:
+                    content.append({"type": "text", "text": txt})
 
             if content:
+                sec_idx = len(sections) + 1
                 sections.append({
-                    "id": f"b{book_num}_ch_{ch_idx}",
-                    "title": sec_title,
+                    "id": f"b{book_num}_ch_{sec_idx}",
+                    "title": sec_title or f"Chapter {sec_idx}",
                     "subtitle": book_name,
                     "content": content,
                 })
@@ -730,11 +1000,21 @@ def build_summa_contra_gentiles(cache_dir: str) -> List[Tuple[str, Dict[str, Any
 # 5. Dom Lorenzo Scupoli — The Spiritual Combat & Interior Peace (1875)
 # ---------------------------------------------------------------------------
 
+def _clean_scupoli_ocr(text: str) -> str:
+    s = text.replace("Baruch x. 25", "Baruch iv. 25")
+    s = s.replace("invites you. to", "invites you to")
+    s = s.replace("subtle serpent. demands", "subtle serpent demands")
+    s = s.replace("GoodPleasure", "Good Pleasure")
+    s = s.replace("should- be", "should be")
+    s = s.replace("every. thing", "everything")
+    s = s.replace("want of preception", "want of perception")
+    return s
+
+
 def _parse_scupoli_wikisource(html_path: str, *, book_id: str, title: str, subtitle: str) -> Dict[str, Any]:
     with open(html_path, "r", encoding="utf-8", errors="replace") as f:
         raw = f.read()
 
-    # Slice inside mw-parser-output so navigation chrome is excluded
     m_start = re.search(r'<div[^>]*class="[^"]*\bmw-parser-output\b[^"]*"[^>]*>', raw)
     if m_start:
         raw = raw[m_start.end():]
@@ -764,10 +1044,9 @@ def _parse_scupoli_wikisource(html_path: str, *, book_id: str, title: str, subti
     ch_num_idx = 0
 
     for tag, _, raw_text in ext.blocks:
-        t = clean_prose(raw_text, fix_drop_cap=True)
+        t = _clean_scupoli_ocr(clean_prose(raw_text, fix_drop_cap=True))
         if not t:
             continue
-        # Skip Wikisource license / header boilerplate before CHAPTER I.
         m_ch = ch_re.match(t)
         if m_ch:
             ch_num_idx += 1
@@ -786,13 +1065,11 @@ def _parse_scupoli_wikisource(html_path: str, *, book_id: str, title: str, subti
             continue
 
         if awaiting_subtitle:
-            # The centered blackletter rubric right after `CHAPTER I.`
             rubric = t.rstrip(".")
             current_sec["title"] = f"{current_sec['title']} — {rubric}"
             awaiting_subtitle = False
             continue
 
-        # Skip stray page-header echoes or 1875 printer colophon
         up = t.upper()
         if up in (
             "THE SPIRITUAL COMBAT.",
@@ -809,6 +1086,7 @@ def _parse_scupoli_wikisource(html_path: str, *, book_id: str, title: str, subti
         subtitle=subtitle,
         author="Dom Lorenzo Scupoli",
         sections=sections,
+        verse_system="modern",
     )
 
 
@@ -820,9 +1098,7 @@ def build_spiritual_combat(cache_dir: str) -> List[Tuple[str, Dict[str, Any], bo
         subtitle="Library of Spiritual Works for English Catholics (1875)",
     )
     vol2 = _parse_scupoli_wikisource(
-        os.path.join(cache_dir, "scupoli_interior_peace.html")
-        if os.path.exists(os.path.join(cache_dir, "scupoli_interior_peace.html"))
-        else os.path.join(cache_dir, "scupoli_peace.html"),
+        os.path.join(cache_dir, "scupoli_peace.html"),
         book_id="scupoli_interior_peace",
         title="The Path of Paradise — On Interior Peace",
         subtitle="Companion Treatise to The Spiritual Combat (1875)",

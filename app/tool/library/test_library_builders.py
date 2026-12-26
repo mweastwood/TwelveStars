@@ -465,6 +465,7 @@ class TestLibraryBuilders(unittest.TestCase):
                         0.72,
                         f"ALL-CAPS title in {fname}: {sec['title']}",
                     )
+                prev_heading_key = None
                 for item in sec["content"]:
                     txt = item.get("text", "")
                     low = txt.lower()
@@ -474,6 +475,73 @@ class TestLibraryBuilders(unittest.TestCase):
                         re.search(r"\[\d+\]", txt),
                         f"Leaked footnote marker in {fname} {sec['id']}: {txt[:80]}",
                     )
+                    if item.get("type") == "heading":
+                        hkey = re.sub(r"[^a-z0-9]+", "", low)
+                        self.assertNotEqual(
+                            hkey,
+                            prev_heading_key,
+                            f"Consecutive duplicate heading in {fname} {sec['id']}: {txt}",
+                        )
+                        prev_heading_key = hkey
+                    else:
+                        prev_heading_key = None
+
+        # Story of a Soul: Letter I/V/X restored, J.M.J.T. preserved, poem newlines kept, no dot leaders
+        writ = loaded["therese_story_of_a_soul_writings.json"]
+        celine_headings = [it["text"] for it in writ["sections"][1]["content"] if it["type"] == "heading"]
+        for expected_h in ("Letter I", "J.M.J.T.", "Letter V", "Letter X"):
+            self.assertIn(expected_h, celine_headings)
+        poems = writ["sections"][-1]["content"]
+        self.assertGreater(sum(1 for it in poems if "\n" in it["text"]), 20)
+        self.assertFalse(any("...." in it["text"] for it in poems))
+        self.assertFalse(any("1899" in it["text"] for s in writ["sections"] for it in s["content"]))
+
+        # Spiritual Exercises: no bare "G", no leaked page refs, accurate sec_17/sec_18 titles
+        ign = loaded["ignatius_spiritual_exercises.json"]
+        self.assertEqual(ign["sections"][16]["title"], "Second Week — Fourth Day: Meditation on Two Standards")
+        self.assertEqual(ign["sections"][17]["title"], "Second Week — Fourth Day: Three Classes of Men & Days 5–12")
+        for s in ign["sections"]:
+            for it in s["content"]:
+                self.assertNotEqual(it["text"].strip(), "G")
+                self.assertIsNone(re.search(r"\bpp?\.\s*\d+", it["text"]))
+
+        # Summa Contra Gentiles: clean titles, contiguous IDs, no inline CHAPTER 101 / CHAP. / GOD shouting
+        for b in range(1, 5):
+            scg = loaded[f"summa_contra_gentiles_{b}.json.gz"]
+            for idx, s in enumerate(scg["sections"], 1):
+                self.assertEqual(s["id"], f"b{b}_ch_{idx}")
+                self.assertIn(" — ", s["title"])
+                self.assertNotIn("Chapte ", s["title"])
+                self.assertNotIn("Chaptr ", s["title"])
+                self.assertNotIn("Chapter Chapter", s["title"])
+                self.assertIsNone(re.search(r"\bGOD\b", s["title"]))
+                for it in s["content"]:
+                    self.assertIsNone(re.match(r"^(?:CHAPTER\s+\d+|CHAP\.)", it["text"]))
+                    self.assertIsNone(re.search(r"\bGOD\b", it["text"]))
+        scg4_titles = [s["title"] for s in loaded["summa_contra_gentiles_4.json.gz"]["sections"]]
+        self.assertIn("Chapter XCVI — Of the Last Judgement", scg4_titles)
+        self.assertNotIn("Chapter CXVI — Of the Last Judgement", scg4_titles)
+
+        # Dialogue of St. Catherine: capped TOC titles, no GOD shouting, fixed OCR typo
+        for part in ("providence", "discretion", "prayer", "obedience"):
+            cath = loaded[f"catherine_dialogue_{part}.json"]
+            for s in cath["sections"]:
+                self.assertLessEqual(len(s["title"]), 125)
+                self.assertIsNone(re.search(r"\bGOD\b", s["title"]))
+                self.assertNotIn("eternal lift", s["title"])
+                for it in s["content"]:
+                    self.assertIsNone(re.search(r"\bGOD\b", it["text"]))
+
+        # Scupoli: modern verseSystem, fixed drop-caps, fixed Baruch iv. 25 OCR
+        for fname in ("scupoli_spiritual_combat.json", "scupoli_interior_peace.json"):
+            scup = loaded[fname]
+            self.assertEqual(scup["verseSystem"], "modern")
+            for s in scup["sections"]:
+                self.assertIsNone(re.match(r"^[A-Z]{2,}\s+[A-Za-z]", s["content"][0]["text"]))
+                for it in s["content"]:
+                    self.assertNotIn("Baruch x. 25", it["text"])
+                    self.assertNotIn("GoodPleasure", it["text"])
+                    self.assertNotIn("preception", it["text"])
 
         # Spot-check iconic content and Part II / Appendix II ordering
         em_titles = [s["title"] for s in loaded["chesterton_everlasting_man.json"]["sections"]]
@@ -495,6 +563,11 @@ class TestLibraryBuilders(unittest.TestCase):
             classics_bld.clean_prose("LO, these things [1] --- test", fix_drop_cap=True),
             "Lo, these things—test",
         )
+        self.assertEqual(
+            classics_bld.clean_prose("OUR Enemy is strong.", fix_drop_cap=True),
+            "Our Enemy is strong.",
+        )
+        self.assertEqual(classics_bld.smart_title_case("J.M.J.T."), "J.M.J.T.")
 
 
 if __name__ == "__main__":

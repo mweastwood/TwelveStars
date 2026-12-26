@@ -10,6 +10,7 @@ import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/library_tab.dart';
+import 'package:twelve_stars/widgets/library/library_book_card.dart';
 import 'package:twelve_stars/widgets/library/library_book_cover.dart';
 import 'package:twelve_stars/widgets/library/library_book_detail_sheet.dart';
 import 'package:twelve_stars/widgets/library/library_book_spine.dart';
@@ -115,6 +116,10 @@ void main() {
       expect(LibraryBookStyles.toRomanNumeral(4), equals('IV'));
       expect(LibraryBookStyles.toRomanNumeral(13), equals('XIII'));
       expect(LibraryBookStyles.toRomanNumeral(22), equals('XXII'));
+      expect(
+        LibraryCategoryIcons.forCategory('Catholic Apologetics'),
+        equals(Icons.shield_outlined),
+      );
     });
 
     testWidgets(

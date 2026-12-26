@@ -740,6 +740,48 @@ void main() {
         );
         expect(story.sections.length, equals(13));
         expect(story.author, equals('St. Thérèse of Lisieux'));
+
+        // Scupoli uses modern verseSystem (1875 Rivingtons numbering)
+        final scupoliCatalog = LibraryCatalog.findBookById(
+          'scupoli_spiritual_combat',
+        )!;
+        expect(scupoliCatalog.verseSystem, equals('modern'));
+        final scupoliBook = await LibraryHelper.loadBookData(
+          'assets/catechism/json/scupoli_spiritual_combat.json',
+        );
+        expect(scupoliBook.verseSystem, equals('modern'));
+
+        // Fallback category inference must NOT misclassify Ignatius of Loyola as Apostolic Father
+        final ignatiusFallback = LibraryCatalog.buildFallbackTarget(
+          bookId: 'ignatius_spiritual_exercises',
+          bookTitle: 'The Spiritual Exercises',
+          author: 'St. Ignatius of Loyola',
+        );
+        expect(
+          ignatiusFallback.book.category,
+          isNot(equals('Apostolic Fathers')),
+        );
+        final antiochFallback = LibraryCatalog.buildFallbackTarget(
+          bookId: 'ignatius_epistles_custom',
+          bookTitle: 'Epistles',
+          author: 'St. Ignatius of Antioch',
+        );
+        expect(antiochFallback.book.category, equals('Apostolic Fathers'));
+        final thereseFallback = LibraryCatalog.buildFallbackTarget(
+          bookId: 'therese_custom',
+          bookTitle: 'Custom Work',
+          author: 'St. Thérèse of Lisieux',
+        );
+        expect(thereseFallback.book.category, equals('Doctor of the Church'));
+        final chestertonFallback = LibraryCatalog.buildFallbackTarget(
+          bookId: 'chesterton_heretics',
+          bookTitle: 'Heretics',
+          author: 'G. K. Chesterton',
+        );
+        expect(
+          chestertonFallback.book.category,
+          equals('Catholic Apologetics'),
+        );
       },
     );
   });

@@ -12,6 +12,7 @@ class LibraryCategoryIcons {
       case 'Apostolic Fathers':
         return Icons.history_edu_rounded;
       case 'Early Apologists':
+      case 'Catholic Apologetics':
         return Icons.shield_outlined;
       case 'Church Fathers':
         return Icons.church_rounded;

@@ -318,7 +318,8 @@ class LibraryCatalog {
     } else if (lowerAuthor.contains('apostolic') ||
         lowerId.contains('didache') ||
         lowerId.contains('clement') ||
-        lowerId.contains('ignatius') ||
+        lowerId.contains('ignatius_epistle') ||
+        lowerAuthor.contains('antioch') ||
         lowerId.contains('polycarp') ||
         lowerId.contains('diognetus')) {
       inferredCategory = 'Apostolic Fathers';
@@ -339,9 +340,15 @@ class LibraryCatalog {
         lowerAuthor.contains('anselm') ||
         lowerAuthor.contains('bonaventure') ||
         lowerAuthor.contains('teresa') ||
+        lowerAuthor.contains('therese') ||
+        lowerAuthor.contains('thérèse') ||
+        lowerAuthor.contains('catherine of siena') ||
         lowerAuthor.contains('john of the cross') ||
         lowerAuthor.contains('francis de sales')) {
       inferredCategory = 'Doctor of the Church';
+    } else if (lowerAuthor.contains('chesterton') ||
+        lowerId.contains('chesterton')) {
+      inferredCategory = 'Catholic Apologetics';
     }
 
     String assetPath = bookId;

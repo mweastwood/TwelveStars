@@ -2110,6 +2110,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Published in 1589 and carried daily by St. Francis de Sales for eighteen years. A practical, battle-tested handbook of spiritual warfare grounded in distrust of self, unbounded trust in God, disciplined combat, and prayer, paired with Scupoli\'s treatise On Interior Peace.',
     volumes: kSpiritualCombatVolumes,
+    verseSystem: 'modern',
   ),
   LibraryBookItem(
     id: 'chesterton_orthodoxy',
