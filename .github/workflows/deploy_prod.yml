@@ -61,6 +61,9 @@ jobs:
       - name: Build Web App
         run: flutter build web --release --target lib/main_prod.dart --build-name=$VERSION_NAME --build-number=$VERSION_CODE --dart-define=APP_VERSION=v$VERSION_NAME --dart-define=GIT_HASH=${{ github.sha }}
 
+      - name: Assemble Marketing Site & Web App Hosting Bundle
+        run: python3 ../marketing/build_marketing_assets.py --assemble-web build/web
+
       - name: Prune Old Firebase Hosting Versions
         run: dart run bin/prune_hosting_versions.dart --site twelve-stars-prod --keep 5
         env:

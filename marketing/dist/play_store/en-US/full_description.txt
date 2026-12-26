@@ -1,0 +1,34 @@
+Twelve Stars is a free, open-source, offline-first Catholic companion for daily Mass, Scripture study, traditional prayer, and reading the Church Fathers—on Android, Wear OS, and the web at twelvestars.app.
+
+DAILY ROMAN MISSAL
+• Follow the complete liturgical calendar with seasonal colors, solemnities, and saint feast days.
+• Read the full Mass Ordinary and daily readings side by side in English, Latin, and additional languages.
+• Jump straight from any Mass reading into its full chapter in the Bible reader with a single tap.
+
+CATHOLIC BIBLE (SIDE-BY-SIDE TRANSLATIONS)
+• Read and compare bundled Catholic translations verse by verse, including the Latin Vulgate, Douay-Rheims, CPDV, Greek Septuagint, and more.
+• Save favorites, mark your place with four liturgical bookmark ribbons, and write personal study notes on any verse.
+• See where Church Fathers and Catechisms cite the chapter you are reading.
+
+CATHOLIC LIBRARY
+• Study Catechisms (Baltimore Catechism, Council of Trent), Apostolic and Church Fathers (The Didache, St. Ignatius, St. Athanasius, St. Ambrose, St. Augustine, St. John Chrysostom, St. Thomas Aquinas), and Spiritual Classics (St. Benedict, St. Teresa of Ávila, St. John of the Cross, St. Francis de Sales).
+• Numbered passages, four per-book bookmark ribbons, clickable Scripture citations, and a personal Reading Desk keep long works effortless to read.
+
+UNIFIED OFFLINE SEARCH
+• Search instantaneously across the Bible, Catholic Library, traditional prayers, saints, and your personal notes and favorites—completely offline.
+• Look up single or multiple Bible references (e.g., "John 6:54; Rom 8:28") with instant verse cards and citing Church Fathers.
+• Filter by source or historical era, expand Catholic synonyms, and sort results chronologically.
+
+PRAYERS, ROSARY & SAINTS
+• Read classic Catholic prayers side by side across languages, with tap-to-match phrases and historical background.
+• Follow a guided, bead-by-bead Rosary with daily mysteries selected automatically, visual progress, and optional daily reminders.
+• Browse saint biographies and feast days, plus a Confirmation Saint Discernment guide.
+
+WEAR OS COMPANION & WATCH FACE
+• Glance at the liturgical season, feast day, daily Gospel reference, daily Rosary mystery, moon phase, and weather right on your wrist.
+• Read today's Gospel and pray the Rosary directly on Wear OS—completely offline.
+
+OFFLINE, PRIVATE & OPEN SOURCE
+• Every text, translation, and search index lives locally on your device.
+• No account required, no subscriptions, no paywalls, and no ads.
+• Open source on GitHub and available in any browser at https://twelvestars.app.

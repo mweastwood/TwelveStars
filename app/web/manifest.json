@@ -1,11 +1,11 @@
 {
     "name": "Twelve Stars",
     "short_name": "Twelve Stars",
-    "start_url": ".",
+    "start_url": "/missal",
     "display": "standalone",
-    "background_color": "#ffffff",
-    "theme_color": "#1e3a8a",
-    "description": "A new Flutter project.",
+    "background_color": "#faf6ee",
+    "theme_color": "#1e3a6d",
+    "description": "Offline Catholic Missal, Bible, Church Fathers, Rosary & Wear OS — free forever.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
