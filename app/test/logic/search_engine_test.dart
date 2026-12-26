@@ -307,12 +307,43 @@ void main() {
         expect(qOnly!.articleNumber, isNull);
         expect(qOnly.displayLabel, equals('ST I, q. 2'));
 
-        // Out-of-bounds question & non-Summa queries return null
+        // Mixed Latin forms and trailing periods
+        for (final query in [
+          'ST Ia-II, q. 94, a. 2',
+          'ST I-IIae, q. 94, a. 2.',
+        ]) {
+          final parsed = SearchQueryParser.parseSummaReference(query);
+          expect(parsed, isNotNull, reason: 'Expected match for "$query"');
+          expect(parsed!.volumeKey, equals('prima_secundae'));
+          expect(parsed.questionNumber, equals(94));
+          expect(parsed.articleNumber, equals(2));
+        }
+        for (final query in [
+          'ST IIa-II, q. 23, a. 1',
+          'ST II-IIae, q. 23, a. 1.',
+        ]) {
+          final parsed = SearchQueryParser.parseSummaReference(query);
+          expect(parsed, isNotNull, reason: 'Expected match for "$query"');
+          expect(parsed!.volumeKey, equals('secunda_secundae'));
+          expect(parsed.questionNumber, equals(23));
+          expect(parsed.articleNumber, equals(1));
+        }
+        final trailingDot = SearchQueryParser.parseSummaReference(
+          'ST I, q. 2, a. 3.',
+        );
+        expect(trailingDot, isNotNull);
+        expect(trailingDot!.articleNumber, equals(3));
+
+        // Out-of-bounds question & non-Summa / ambiguous numeric queries return null
         expect(
           SearchQueryParser.parseSummaReference('ST I, q. 999, a. 1'),
           isNull,
         );
         expect(SearchQueryParser.parseSummaReference('John 3:16'), isNull);
+        expect(SearchQueryParser.parseSummaReference('Summa 12'), isNull);
+        expect(SearchQueryParser.parseSummaReference('ST 105'), isNull);
+        expect(SearchQueryParser.parseSummaReference('St. 3:16'), isNull);
+        expect(SearchQueryParser.parseSummaReference('ST 3:16'), isNull);
       },
     );
 
@@ -330,7 +361,23 @@ void main() {
         expect(box.reference.sectionId, equals('q_2'));
         expect(box.articleTitle, contains('Whether God exists'));
         expect(box.previewText.toLowerCase(), contains('five ways'));
+        // Multi-paragraph Respondeo preview includes the first way, not just the 1-sentence intro
+        expect(
+          box.previewText.toLowerCase(),
+          contains('first and more manifest way'),
+        );
         expect(box.itemIndex, greaterThan(0));
+
+        // Restored II-II article (missing <div4> in source XML) resolves cleanly
+        final restoredResp = await SearchEngine.search(
+          query: 'ST II-II, q. 64, a. 8',
+          includePersonalNotes: false,
+        );
+        expect(restoredResp.summaOneBox, hasLength(1));
+        expect(
+          restoredResp.summaOneBox.first.articleTitle?.toLowerCase(),
+          contains('by chance'),
+        );
 
         // Question-only jump
         final qOnlyResp = await SearchEngine.search(

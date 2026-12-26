@@ -267,8 +267,13 @@ class SearchDatabase {
     }
     if (headingRowIdx == null) return null;
 
-    // Prefer the `I answer that,` (Respondeo) paragraph inside this article
-    String preview = '';
+    // Prefer the `I answer...` (Respondeo) paragraphs inside this article,
+    // concatenating consecutive Respondeo paragraphs until hitting a Reply,
+    // Objection, next Article heading, or sufficient preview length.
+    final respondeoParts = <String>[];
+    var respondeoChars = 0;
+    var inRespondeo = false;
+    String onTheContrary = '';
     String fallback = '';
     for (int i = headingRowIdx + 1; i < rows.length; i++) {
       final nextQNum = rows[i].readNullable<int>('question_number');
@@ -276,21 +281,36 @@ class SearchDatabase {
       final body = rows[i].read<String>('body').trim();
       if (body.isEmpty) continue;
       if (fallback.isEmpty) fallback = body;
-      if (body.startsWith('I answer that') ||
-          body.startsWith('On the contrary')) {
-        if (body.startsWith('I answer that')) {
-          preview = body;
+      if (inRespondeo) {
+        if (body.startsWith('Reply') ||
+            body.startsWith('Replies') ||
+            body.startsWith('Objection')) {
           break;
         }
-        if (preview.isEmpty) preview = body;
+        respondeoParts.add(body);
+        respondeoChars += body.length + 1;
+        if (respondeoChars >= 300) break;
+        continue;
+      }
+      if (body.startsWith('I answer')) {
+        inRespondeo = true;
+        respondeoParts.add(body);
+        respondeoChars = body.length;
+        if (respondeoChars >= 300) break;
+      } else if (onTheContrary.isEmpty && body.startsWith('On the contrary')) {
+        onTheContrary = body;
       }
     }
+
+    final preview = respondeoParts.isNotEmpty
+        ? respondeoParts.join(' ')
+        : (onTheContrary.isNotEmpty ? onTheContrary : fallback);
 
     return SummaOneBoxResult(
       reference: ref,
       questionTitle: questionTitle,
       articleTitle: articleTitle,
-      previewText: _truncatePreview(preview.isNotEmpty ? preview : fallback),
+      previewText: _truncatePreview(preview),
       itemIndex: targetItemIndex,
     );
   }

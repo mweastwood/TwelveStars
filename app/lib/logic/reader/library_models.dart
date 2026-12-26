@@ -15,6 +15,7 @@ class TocEntry {
 class ContentItem {
   final String type; // 'qa', 'text', or 'heading'
   final int? questionNumber;
+  final int? articleNumber;
   final int? crossRefQNum;
   final String? question;
   final String? answer;
@@ -24,6 +25,7 @@ class ContentItem {
   ContentItem({
     required this.type,
     this.questionNumber,
+    this.articleNumber,
     this.crossRefQNum,
     this.question,
     this.answer,
@@ -35,6 +37,7 @@ class ContentItem {
     return ContentItem(
       type: json['type'] as String? ?? 'text',
       questionNumber: json['questionNumber'] as int?,
+      articleNumber: json['articleNumber'] as int?,
       crossRefQNum: json['crossRefQNum'] as int?,
       question: json['question'] as String?,
       answer: json['answer'] as String?,

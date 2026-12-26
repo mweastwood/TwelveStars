@@ -339,7 +339,7 @@ class LibraryCatalog {
 
     String assetPath = bookId;
     if (!assetPath.startsWith('assets/')) {
-      if (!assetPath.endsWith('.json')) {
+      if (!assetPath.endsWith('.json') && !assetPath.endsWith('.json.gz')) {
         assetPath = 'assets/catechism/json/$assetPath.json';
       } else {
         assetPath = 'assets/catechism/json/$assetPath';

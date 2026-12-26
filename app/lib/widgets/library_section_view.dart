@@ -757,7 +757,7 @@ class LibrarySectionView extends StatelessWidget {
   }
 
   static final RegExp _scholasticLeadInRegex = RegExp(
-    r'^(Objection\s+\d+:|Reply\s+to\s+Objection(?:\s+\d+)?:|On\s+the\s+contrary,|I\s+answer\s+that,)\s*',
+    r'^(Objection\s+\d+:|Reply\s+to\s+Objections?(?:\s+[^:]{1,32})?:|On\s+the\s+contrary,?|I\s+answer(?:\s+that|,?\s+(?:then|therefore)(?:,?\s+that)?|\s+with\s+[A-Z][a-zA-Z]+(?:\s+that)?),?)\s*',
   );
 
   Widget _buildInteractiveTextWithCitations(

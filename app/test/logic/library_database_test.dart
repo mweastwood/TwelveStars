@@ -672,9 +672,20 @@ void main() {
 
         final q2 = book.sections.firstWhere((s) => s.id == 'q_2');
         final art3 = q2.content.firstWhere(
-          (item) => item.type == 'heading' && item.questionNumber == 3,
+          (item) => item.type == 'heading' && item.articleNumber == 3,
         );
+        expect(art3.questionNumber, isNull);
         expect(art3.text, contains('Whether God exists'));
+
+        final gzFallback = LibraryCatalog.buildFallbackTarget(
+          bookId: 'summa_custom.json.gz',
+          bookTitle: 'Summa Custom',
+          author: 'St. Thomas Aquinas',
+        );
+        expect(
+          gzFallback.assetPath,
+          equals('assets/catechism/json/summa_custom.json.gz'),
+        );
       },
     );
   });

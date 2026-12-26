@@ -441,7 +441,9 @@ class LibraryReaderAdapter implements ReaderAdapter {
     int? maxPassage;
     for (int i = clampedStart; i <= clampedEnd; i++) {
       final row = segmentedSection.rows[i];
-      final q = row.sourceItem.questionNumber;
+      final q = row.kind == LibraryDisplayRowKind.qa
+          ? row.sourceItem.questionNumber
+          : null;
       if (q != null) {
         minQuestion = minQuestion == null ? q : min(minQuestion, q);
         maxQuestion = maxQuestion == null ? q : max(maxQuestion, q);
@@ -520,16 +522,18 @@ class LibraryReaderAdapter implements ReaderAdapter {
     final lastItem = section.content[clampedEnd];
 
     String citation = baseCitation;
-    if (firstItem.questionNumber != null && lastItem.questionNumber != null) {
-      if (firstItem.questionNumber == lastItem.questionNumber) {
-        citation = '$baseCitation, Q. ${firstItem.questionNumber}';
+    final firstQ = firstItem.type == 'qa' ? firstItem.questionNumber : null;
+    final lastQ = lastItem.type == 'qa' ? lastItem.questionNumber : null;
+    if (firstQ != null && lastQ != null) {
+      if (firstQ == lastQ) {
+        citation = '$baseCitation, Q. $firstQ';
       } else {
-        final qMin = min(firstItem.questionNumber!, lastItem.questionNumber!);
-        final qMax = max(firstItem.questionNumber!, lastItem.questionNumber!);
+        final qMin = min(firstQ, lastQ);
+        final qMax = max(firstQ, lastQ);
         citation = '$baseCitation, QQ. $qMin-$qMax';
       }
-    } else if (clampedStart == clampedEnd && firstItem.questionNumber != null) {
-      citation = '$baseCitation, Q. ${firstItem.questionNumber}';
+    } else if (clampedStart == clampedEnd && firstQ != null) {
+      citation = '$baseCitation, Q. $firstQ';
     }
 
     final parts = <String>[];
@@ -665,7 +669,9 @@ class LibraryReaderAdapter implements ReaderAdapter {
           ),
           nodeType: nodeType,
           primaryText: item.text,
-          questionNumber: item.questionNumber?.toString(),
+          questionNumber: item.type == 'qa'
+              ? item.questionNumber?.toString()
+              : null,
           question: item.question,
           answer: item.answer,
           explanation: item.explanation,

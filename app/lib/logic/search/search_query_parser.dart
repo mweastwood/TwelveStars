@@ -60,11 +60,10 @@ class SearchQueryParser {
     r'^\s*(?:S\.?\s*T\.?|Summa(?:\s+Theologi(?:ae|ca))?)\s+'
     r'(I{1,2}a?\s*[-–—]\s*II(?:ae)?|1\s*[-–—]\s*2|2\s*[-–—]\s*2|'
     r'Prima\s+Secundae|Secunda\s+Secundae|Prima\s+Pars|Tertia\s+Pars|'
-    r'Suppl(?:ement(?:um)?)?\.?|Supp\.?|XP|FP|FS|SS|TP|IIIa?|Ia?|1|3)'
-    r'[\s,.:]*'
-    r'(?:(?:q(?:uestion)?\.?\s*)(\d{1,3})|(\d{1,3}))'
+    r'Suppl(?:ement(?:um)?)?|Supp|XP|FP|FS|SS|TP|IIIa?|Ia?|1|3)'
+    r'(?:[\s,.:]+q(?:uestion)?\.?\s*(\d{1,3})|[\s,.]+(\d{1,3}))'
     r'(?:[\s,.:]+(?:(?:art(?:icle)?|a)\.?\s*)?(\d{1,2}))?'
-    r'\s*$',
+    r'\.?\s*$',
     caseSensitive: false,
   );
 
@@ -104,6 +103,8 @@ class SearchQueryParser {
 
     if (normPart == 'i-ii' ||
         normPart == 'ia-iiae' ||
+        normPart == 'ia-ii' ||
+        normPart == 'i-iiae' ||
         normPart == '1-2' ||
         normPart == 'fs' ||
         normPart == 'prima-secundae') {
@@ -114,6 +115,8 @@ class SearchQueryParser {
       maxQ = 114;
     } else if (normPart == 'ii-ii' ||
         normPart == 'iia-iiae' ||
+        normPart == 'iia-ii' ||
+        normPart == 'ii-iiae' ||
         normPart == '2-2' ||
         normPart == 'ss' ||
         normPart == 'secunda-secundae') {

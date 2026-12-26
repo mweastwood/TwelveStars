@@ -543,6 +543,75 @@ void main() {
         expect(openedItemIndex, equals(25));
       },
     );
+
+    testWidgets(
+      'SummaOneBoxCard renders cleanly without overflow at 320px width and 2.0x text scale',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.light(useMaterial3: true),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(2.0)),
+              child: child!,
+            ),
+            home: SearchScreen(
+              initialQuery: 'ST II-II, q. 189, a. 10',
+              autofocus: false,
+              searchRunnerOverride:
+                  ({
+                    required String query,
+                    SearchCorpus? corpusFilter,
+                    SearchEra? eraFilter,
+                    String? bookIdFilter,
+                    SearchSortMode sortMode = SearchSortMode.relevance,
+                    String activeBibleTranslation = 'cpdv',
+                    String activePrayerLanguage = 'english',
+                    String verseSystem = 'vulgate',
+                    bool includePersonalNotes = true,
+                  }) async => const SearchResponse(
+                    query: 'ST II-II, q. 189, a. 10',
+                    isPureSummaRefQuery: true,
+                    summaOneBox: [
+                      SummaOneBoxResult(
+                        reference: SummaReference(
+                          partCode: 'II–II',
+                          partName: 'Secunda Secundae',
+                          volumeKey: 'secunda_secundae',
+                          assetPath:
+                              'assets/catechism/json/summa_theologiae_ii_ii.json.gz',
+                          questionNumber: 189,
+                          articleNumber: 10,
+                        ),
+                        questionTitle:
+                            'Question 189 — The Entrance into Religious Life',
+                        articleTitle:
+                            'Article 10 — Whether it is praiseworthy to enter religion without taking counsel of many, and previously deliberating for a long time?',
+                        previewText:
+                            'I answer that, Long deliberation and the advice of many are required in great matters of doubt.',
+                        itemIndex: 90,
+                      ),
+                    ],
+                  ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const Key('summa_onebox_secunda_secundae_189_10')),
+          findsOneWidget,
+        );
+        expect(find.text('Secunda Secundae'), findsOneWidget);
+      },
+    );
   });
 
   group('SearchScreen Golden Tests', () {

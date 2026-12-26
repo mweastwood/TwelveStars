@@ -196,7 +196,9 @@ List<ReverseCitation> _extractCitationsFromBookData(
                   sourceAuthor: bookData.author,
                   sectionId: sec.id,
                   sectionTitle: sec.title,
-                  questionNumber: item.questionNumber,
+                  questionNumber: item.type == 'qa'
+                      ? item.questionNumber
+                      : null,
                   itemIndex: itemIdx,
                   snippet: snippet,
                   citation: seg.citation!,

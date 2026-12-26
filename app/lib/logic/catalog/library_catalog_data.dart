@@ -743,7 +743,7 @@ const List<BaltimoreVolume> kSummaTheologiaeVolumes = [
     name: 'Secunda Secundae (II–II) — Faith, Hope, Charity & Cardinal Virtues',
     shortName: 'Secunda Secundae (II–II)',
     description:
-        'Questions 1–189 (914 Articles): Theological Virtues (Faith, Hope, Charity), Cardinal Virtues (Prudence, Justice, Fortitude, Temperance), Charisms, and States of Life.',
+        'Questions 1–189 (917 Articles): Theological Virtues (Faith, Hope, Charity), Cardinal Virtues (Prudence, Justice, Fortitude, Temperance), Charisms, and States of Life.',
     assetPath: 'assets/catechism/json/summa_theologiae_ii_ii.json.gz',
   ),
   BaltimoreVolume(
@@ -1822,7 +1822,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     authorSaintId: 'thomas-aquinas',
     era: '1265–1274 AD',
     description:
-        'Written 1265–1274 by the Angelic Doctor. The monumental five-part synthesis of Catholic theology (Prima Pars, Prima Secundae, Secunda Secundae, Tertia Pars, and Supplementum) spanning 611 questions and 3,120 scholastic articles on God, Creation, Grace, Virtue, Christ, and the Sacraments.',
+        'Written 1265–1274 by the Angelic Doctor. The monumental five-part synthesis of Catholic theology (Prima Pars, Prima Secundae, Secunda Secundae, Tertia Pars, and Supplementum) spanning 611 questions and 3,123 scholastic articles on God, Creation, Grace, Virtue, Christ, and the Sacraments.',
     volumes: kSummaTheologiaeVolumes,
   ),
   LibraryBookItem(

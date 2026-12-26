@@ -300,10 +300,14 @@ class LibraryHelper {
         data.offsetInBytes,
         data.lengthInBytes,
       );
-      items = await compute(_parseGzippedSearchableItemsInBackground, bytes);
+      items = Zone.current == Zone.root
+          ? await compute(_parseGzippedSearchableItemsInBackground, bytes)
+          : _parseGzippedSearchableItemsInBackground(bytes);
     } else {
       final rawString = await rootBundle.loadString(assetPath);
-      items = await compute(_parseSearchableItemsInBackground, rawString);
+      items = Zone.current == Zone.root
+          ? await compute(_parseSearchableItemsInBackground, rawString)
+          : _parseSearchableItemsInBackground(rawString);
     }
     _putSearchIndex(assetPath, items);
     return items;

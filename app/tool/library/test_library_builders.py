@@ -4,6 +4,7 @@
 import gzip
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -335,6 +336,8 @@ class TestLibraryBuilders(unittest.TestCase):
             total_sections += len(data["sections"])
             for sec in data["sections"]:
                 self.assertTrue(sec.get("content"), f"Empty section {sec.get('id')} in {fname}")
+                self.assertNotIn("[*", sec["title"], f"Inline footnote in title: {sec['title']}")
+                self.assertNotIn("*", sec["title"], f"Stray asterisk in title: {sec['title']}")
                 # Ensure no raw ALL-CAPS shouting question titles
                 letters = [c for c in sec["title"] if c.isalpha()]
                 if letters:
@@ -343,16 +346,36 @@ class TestLibraryBuilders(unittest.TestCase):
                         0.72,
                         f"ALL-CAPS title in {fname}: {sec['title']}",
                     )
+                art_nums = []
                 for item in sec["content"]:
+                    if item.get("type") != "qa":
+                        self.assertNotIn(
+                            "questionNumber",
+                            item,
+                            f"Non-QA item must not set questionNumber in {fname} {sec.get('id')}",
+                        )
                     txt = item.get("text", "")
                     self.assertNotIn("Q[", txt, f"Raw CCEL Q[] token leaked in {fname}")
                     self.assertNotIn("A[", txt, f"Raw CCEL A[] token leaked in {fname}")
+                    self.assertNotIn("OBJ[", txt.upper(), f"Raw CCEL OBJ[] token leaked in {fname}")
                     self.assertNotIn("---", txt, f"Raw triple-dash leaked in {fname}")
+                    self.assertIsNone(
+                        re.search(r"\b(FP|FS|SS|TP|XP)\b", txt),
+                        f"Bare CCEL part code leaked in {fname} {sec.get('id')}: {txt[:120]}",
+                    )
                     if item.get("type") == "heading":
+                        self.assertIn("articleNumber", item)
+                        art_nums.append(item["articleNumber"])
                         total_articles += 1
+                if art_nums:
+                    self.assertEqual(
+                        art_nums,
+                        list(range(1, len(art_nums) + 1)),
+                        f"Non-sequential article numbers in {fname} {sec.get('id')}: {art_nums}",
+                    )
 
         self.assertEqual(total_sections, 615)
-        self.assertEqual(total_articles, 3120)
+        self.assertEqual(total_articles, 3123)
 
         # Spot-check Prima Pars Q. 2, Art. 3 (The Five Ways)
         with gzip.open(os.path.join(json_dir, "summa_theologiae_i.json.gz"), "rt", encoding="utf-8") as gz:
@@ -360,17 +383,40 @@ class TestLibraryBuilders(unittest.TestCase):
         q2 = next(s for s in prima["sections"] if s["id"] == "q_2")
         art3 = next(
             it for it in q2["content"]
-            if it.get("type") == "heading" and it.get("questionNumber") == 3
+            if it.get("type") == "heading" and it.get("articleNumber") == 3
         )
         self.assertIn("Whether God exists", art3["text"])
         full_q2 = " ".join(it.get("text", "") for it in q2["content"])
         self.assertIn("five ways", full_q2.lower())
         self.assertIn("Ex. 3:14", full_q2)
 
+        # Spot-check the 3 II-II articles where CCEL omitted <div4> tags
+        with gzip.open(os.path.join(json_dir, "summa_theologiae_ii_ii.json.gz"), "rt", encoding="utf-8") as gz:
+            sec_sec = json.load(gz)
+        by_id = {s["id"]: s for s in sec_sec["sections"]}
+        for q_id, expected_art, phrase in [
+            ("q_64", 8, "Whether one is guilty of murder through killing someone by chance"),
+            ("q_66", 6, "Whether theft is a mortal sin"),
+            ("q_123", 11, "Whether fortitude is a cardinal virtue"),
+        ]:
+            heading = next(
+                it for it in by_id[q_id]["content"]
+                if it.get("type") == "heading" and it.get("articleNumber") == expected_art
+            )
+            self.assertIn(phrase.lower(), heading["text"].lower())
+
         # Verify smart_title_case and clean_ccel_text helpers
         self.assertEqual(
             summa_bld.clean_ccel_text("See FP, Q[1], A[9] and QQ[2-26] --- cf. FS, Q[94], A[2]."),
             "See I, Q. 1, Art. 9 and QQ. 2–26—cf. I–II, Q. 94, Art. 2.",
+        )
+        self.assertEqual(
+            summa_bld.clean_ccel_text("See XP/Q[12]/A[3]/OBJ[1] and in the TP."),
+            "See Suppl., Q. 12, Art. 3, Obj. 1 and in the III.",
+        )
+        self.assertEqual(
+            summa_bld.clean_ccel_text("Reply OBJ 2 and 3: These reasons refer to grace."),
+            "Reply to Objections 2 and 3: These reasons refer to grace.",
         )
 
 

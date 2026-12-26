@@ -540,7 +540,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             WHERE corpus = 'bible';
 
         CREATE INDEX idx_docs_summa_ref
-            ON docs(book_id, volume_key, section_id, question_number, verse)
+            ON docs(book_id, volume_key, section_id, verse, question_number)
             WHERE corpus = 'library' AND book_id = 'summa_theologiae';
 
         CREATE VIRTUAL TABLE docs_fts USING fts5(
@@ -857,7 +857,11 @@ def build_search_index(
                 sec_title = sec.get("title", "")
                 for item_idx, item in enumerate(sec.get("content", [])):
                     item_type = item.get("type", "paragraph")
-                    q_num = item.get("questionNumber")
+                    q_num = (
+                        item.get("questionNumber")
+                        if item_type == "qa"
+                        else item.get("articleNumber")
+                    )
                     if item_type == "qa":
                         q_text = item.get("question") or ""
                         a_text = item.get("answer") or ""

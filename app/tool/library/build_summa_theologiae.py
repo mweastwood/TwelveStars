@@ -82,8 +82,13 @@ _TRAILING_ARTICLES_RE = re.compile(
     r"\s*\((?:[A-Za-z0-9\-\s]+?\s+)?Articles?(?:\s+In\s+All)?\)\s*\.?$",
     re.I,
 )
+_TRAILING_QQ_RANGE_RE = re.compile(
+    r"\s*\(QQ?\.?\s*\d+\s*[-–—]\s*\d+\)\s*$",
+    re.I,
+)
 _Q_PREFIX_RE = re.compile(r"^Question\.?\s*\d+\s*[-–—:\.]\s*", re.I)
 _A_PREFIX_RE = re.compile(r"^Article\.?\s*\d+\s*[-–—:\.]\s*", re.I)
+_INLINE_FOOTNOTE_RE = re.compile(r"\s*\[\*[^\]]*\]")
 
 # CCEL ASCII cross-reference tokens -> crisp scholarly typography
 _PART_CODE_MAP = {
@@ -145,15 +150,33 @@ def clean_ccel_text(raw: str) -> str:
     s = re.sub(r"\s*---\s*", "—", s)
     s = re.sub(r"\s*--\s*", "—", s)
 
+    # Normalize slash-delimited CCEL paths like `XP/Q[12]/A[3]/OBJ[1]`
+    s = re.sub(
+        r"\b(FP|FS|SS|TP|XP)/(Q\[\d+\])/(A\[\d+\])/(OBJ\[\d+\])",
+        r"\1, \2, \3, \4",
+        s,
+    )
+    s = re.sub(
+        r"\b(FP|FS|SS|TP|XP)/(Q\[\d+\])/(A\[\d+\])",
+        r"\1, \2, \3",
+        s,
+    )
+
     # Normalize CCEL cross-reference tokens:
     #   `FP, Q[1], A[9]` -> `I, Q. 1, Art. 9`
     #   `FS, Q[94], A[2]` -> `I–II, Q. 94, Art. 2`
     #   `QQ[2-26]` -> `QQ. 2–26`
     #   `Q[2], A[3]` -> `Q. 2, Art. 3`
-    #   `AA[1-3]` -> `Arts. 1–3`, `A[1]` -> `Art. 1`
+    #   `AA[1-3]` -> `Arts. 1–3`, `A[1]` -> `Art. 1`, `OBJ[2]` -> `Obj. 2`
+    #   Also bare `(TP).`, `in the TP`, `FS, Art. 1`, `FS, Prolog.`, `FS, 18`
     s = re.sub(
-        r"\b(FP|FS|SS|TP|XP)(?=\s*,\s*Q|\s+Q)",
+        r"\b(FP|FS|SS|TP|XP)(?=\s*[,/\.;:\)]|\s+(?:Q|A|Art|Prolog|\d))",
         lambda m: _PART_CODE_MAP[m.group(1)],
+        s,
+    )
+    s = re.sub(
+        r"\b([Ii]n|[Oo]f|[Tt]o|[Ss]ee|[Cc]f\.|[Tt]he)\s+(FP|FS|SS|TP|XP)\b",
+        lambda m: f"{m.group(1)} {_PART_CODE_MAP[m.group(2)]}",
         s,
     )
     s = re.sub(
@@ -170,6 +193,29 @@ def clean_ccel_text(raw: str) -> str:
     )
     s = re.sub(r"\bAA\[([^\]]+)\]", r"Arts. \1", s)
     s = re.sub(r"\bA\[([^\]]+)\]", r"Art. \1", s)
+    s = re.sub(r"\bOBJ\[([^\]]+)\]", r"Obj. \1", s, flags=re.I)
+
+    # Normalize rare CCEL scholastic lead-in typos so all articles render uniformly
+    s = re.sub(
+        r"^Reply\s+Obj\.?\s*(\d+)\s*:",
+        r"Reply to Objection \1:",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(
+        r"^Repl(?:y|ies)\s+Obj\.?\s*([^:]+):",
+        r"Reply to Objections \1:",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(
+        r"^Reply\s+Obj\.?\s*(\d+)\b",
+        r"Reply to Objection \1",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(r"^Objection\s+(\d+)\.\s+", r"Objection \1: ", s)
+
     # Collapse `Q. 2 , Art. 3` or stray spaces before punctuation
     s = re.sub(r"\s+([,;:.?!\)])", r"\1", s)
     s = re.sub(r"\(\s+", "(", s)
@@ -183,8 +229,14 @@ def clean_ccel_text(raw: str) -> str:
 def clean_question_title(raw_title: str, q_num: Optional[int]) -> str:
     """Clean Question title into `Question N — Topic`."""
     t = clean_ccel_text(raw_title)
+    # Strip inline CCEL translator footnotes `[*...]` and stray footnote asterisks
+    # BEFORE stripping `(FOUR ARTICLES)` and applying `smart_title_case`.
+    t = _INLINE_FOOTNOTE_RE.sub("", t)
+    t = t.replace("*", "")
+    t = re.sub(r"\s+", " ", t).strip()
     t = _Q_PREFIX_RE.sub("", t).strip()
     t = _TRAILING_ARTICLES_RE.sub("", t).strip()
+    t = _TRAILING_QQ_RANGE_RE.sub("", t).strip()
     t = t.rstrip(".")
     t = smart_title_case(t)
     if q_num is not None:
@@ -195,6 +247,9 @@ def clean_question_title(raw_title: str, q_num: Optional[int]) -> str:
 def clean_article_title(raw_title: str, a_num: int) -> str:
     """Clean Article title into `Article N — Whether ...?`."""
     t = clean_ccel_text(raw_title)
+    t = _INLINE_FOOTNOTE_RE.sub("", t)
+    t = t.replace("*", "")
+    t = re.sub(r"\s+", " ", t).strip()
     t = _A_PREFIX_RE.sub("", t).strip()
     t = smart_title_case(t)
     return f"Article {a_num} — {t}" if t else f"Article {a_num}"
@@ -231,6 +286,12 @@ def extract_element_paragraphs(el: ET.Element) -> List[str]:
     return out
 
 
+_EMBEDDED_ARTICLE_TITLE_RE = re.compile(r"^Whether\b.+\?\s*$")
+_ARTICLE_BODY_START_RE = re.compile(
+    r"^(?:Objection\s+1:|On\s+the\s+contrary\b|I\s+answer\b)"
+)
+
+
 def parse_question_div3(
     d3: ET.Element,
     treatise_name: str,
@@ -260,22 +321,18 @@ def parse_question_div3(
         sec_title = clean_question_title(raw_title, q_num)
 
     articles = d3.findall("div4")
-    art_count = len(articles)
-
-    subtitle_parts: List[str] = []
-    if treatise_name:
-        subtitle_parts.append(treatise_name)
-    if art_count > 0:
-        subtitle_parts.append(f"{art_count} {'Article' if art_count == 1 else 'Articles'}")
-    subtitle = " · ".join(subtitle_parts)
-
     content: List[Dict[str, Any]] = []
 
     # Question prologue / overview paragraphs
     for para in extract_element_paragraphs(d3):
         content.append({"type": "text", "text": para})
 
-    # Articles inside this Question
+    # Articles inside this Question.
+    # CCEL's XML omits `<div4>` wrappers around 3 articles in II-II (Q. 64 A. 8,
+    # Q. 66 A. 6, Q. 123 A. 11), placing `<p>Whether ...?</p>` + `<p>Objection 1: ...</p>`
+    # inside the preceding `<div4>`. Detect and split those cleanly so every
+    # article receives its proper sequential heading and `articleNumber`.
+    art_count = 0
     for a_idx, d4 in enumerate(articles, start=1):
         a_id = d4.attrib.get("id", "")
         m_a = re.search(r"_A(\d+)$", a_id)
@@ -284,19 +341,45 @@ def parse_question_div3(
         a_raw_title = d4.attrib.get("title", "")
         h4 = d4.find("h4")
         h4_text = clean_ccel_text("".join(h4.itertext())) if h4 is not None else ""
-        # Prefer `div4@title`, fall back to `<h4>`
         heading_text = clean_article_title(a_raw_title or h4_text, a_num)
 
         content.append(
             {
                 "type": "heading",
-                "questionNumber": a_num,
+                "articleNumber": a_num,
                 "text": heading_text,
             }
         )
+        art_count += 1
 
-        for para in extract_element_paragraphs(d4):
+        paras = extract_element_paragraphs(d4)
+        cur_a_num = a_num
+        for p_idx, para in enumerate(paras):
+            if (
+                p_idx > 0
+                and len(para) < 220
+                and _EMBEDDED_ARTICLE_TITLE_RE.match(para)
+                and p_idx + 1 < len(paras)
+                and _ARTICLE_BODY_START_RE.match(paras[p_idx + 1])
+            ):
+                cur_a_num += 1
+                art_count += 1
+                content.append(
+                    {
+                        "type": "heading",
+                        "articleNumber": cur_a_num,
+                        "text": clean_article_title(para, cur_a_num),
+                    }
+                )
+                continue
             content.append({"type": "text", "text": para})
+
+    subtitle_parts: List[str] = []
+    if treatise_name:
+        subtitle_parts.append(treatise_name)
+    if art_count > 0:
+        subtitle_parts.append(f"{art_count} {'Article' if art_count == 1 else 'Articles'}")
+    subtitle = " · ".join(subtitle_parts)
 
     section = {
         "id": sec_id,
