@@ -539,16 +539,32 @@ def extract_scripture_citations(
     clean = clean.replace("\u00a0", " ")
     clean = re.sub(r"\s+", " ", clean).strip()
     clean = re.sub(r"\s+([.,;:])", r"\1", clean)
+    # Repair Vatican.va 1990s OCR typo where lowercase `l` replaced `1` before numbered books
+    # (e.g. CCC § 221 footnote `l Jn 4:8, 16`, `l Cor 13:12`, `l Pt 3:21`, `l Tim 1:15`).
+    clean = re.sub(
+        r"(?<![A-Za-z0-9])l(?=\s+(?:Jn|John|Cor|Co|Tim|Tm|Pet|Pt|Pe|Thess|Th|Sam|Sm|Kings|Kgs|Kg|Chr|Ch|Mac|Macc|Mc)\b)",
+        "1",
+        clean,
+    )
 
     # Split on semicolons while remembering the previous book for chained `18:18` segments
     segments = [seg.strip() for seg in re.split(r";", clean) if seg.strip()]
     results: List[Tuple[int, int, Optional[int], Optional[int], str]] = []
     seen: Set[Tuple[int, int, Optional[int], Optional[int]]] = set()
 
-    # Verse spec supports single verses, same-chapter ranges, comma lists, AND cross-chapter `13-53:12`
+    # Verse spec supports single verses, same-chapter ranges, comma lists,
+    # cross-chapter `13-53:12`, and comma-chained `ch:v` (`Jn 1:14, 3:16`,
+    # `Acts 4:27, 10:38`) while NEVER swallowing the leading digit of a following
+    # numbered book (`Col 1:15, 1 John 4:8`, `Rom 8:29, 2 Cor 3:18`) or
+    # period-space chapter ref (`Mt 7. 14, 12. 11`).
+    v_item_pat = (
+        r"(?:\d{1,3}\s*:\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3}(?:\s*:\s*\d{1,3})?)?"
+        r"|(?!\d{1,3}\s*:)(?!\d{1,3}\.\s+\d)(?!\d{1,3}\s*(?:St\.\s*|Saint\s*)?[A-Z])"
+        r"\d{1,3}(?:\s*[-–—]\s*\d{1,3}(?:\s*:\s*\d{1,3})?)?)"
+    )
     v_list_pat = (
         r"(\d{1,3}(?:\s*[-–—]\s*\d{1,3}(?:\s*:\s*\d{1,3})?)?"
-        r"(?:\s*,\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3}(?:\s*:\s*\d{1,3})?)?)*)"
+        r"(?:\s*,\s*" + v_item_pat + r")*)"
     )
     # Book prefix matches BibleCitationParser: 1-4 or Roman I-IV + optional St./Saint + book name
     book_pat = (
@@ -621,8 +637,36 @@ def extract_scripture_citations(
         max_ch = max_chapters_for(book_num, meta) if meta else 0
         if not meta or ch < 1 or ch > max_ch:
             return
+        cur_ch = ch
         for part in re.split(r"\s*,\s*", v_spec.strip()):
             part = part.strip()
+            # Handle comma-chained chapter:verse (e.g. `Jn 1:14, 3:16`, `Acts 4:27, 10:38`)
+            m_chv = re.match(
+                r"^(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3})(?:\s*:\s*(\d{1,3}))?)?$",
+                part,
+            )
+            if m_chv:
+                new_ch = int(m_chv.group(1))
+                v1 = int(m_chv.group(2))
+                if 1 <= new_ch <= max_ch:
+                    cur_ch = new_ch
+                    if m_chv.group(4):
+                        ch2 = int(m_chv.group(3))
+                        v2 = int(m_chv.group(4))
+                        if cur_ch < ch2 <= max_ch:
+                            ch1_end = (
+                                max(v1, chapter_max_verses[(book_num, cur_ch)] - 2)
+                                if chapter_max_verses and (book_num, cur_ch) in chapter_max_verses
+                                else v1
+                            )
+                            emit_range(book_num, cur_ch, v1, ch1_end if ch1_end > v1 else None)
+                            emit_range(book_num, ch2, 1, v2)
+                            cur_ch = ch2
+                    else:
+                        v2 = int(m_chv.group(3)) if m_chv.group(3) else None
+                        emit_range(book_num, cur_ch, v1, v2)
+                continue
+
             # Handle cross-chapter span `v1-ch2:v2` (e.g. `Is 52:13-53:12`)
             m_cross = re.match(
                 r"^(\d{1,3})\s*[-–—]\s*(\d{1,3})\s*:\s*(\d{1,3})$", part
@@ -631,13 +675,14 @@ def extract_scripture_citations(
                 v1 = int(m_cross.group(1))
                 ch2 = int(m_cross.group(2))
                 v2 = int(m_cross.group(3))
-                if ch < ch2 <= max_ch:
-                    if chapter_max_verses and (book_num, ch) in chapter_max_verses:
-                        ch1_end = max(v1, chapter_max_verses[(book_num, ch)] - 2)
+                if cur_ch < ch2 <= max_ch:
+                    if chapter_max_verses and (book_num, cur_ch) in chapter_max_verses:
+                        ch1_end = max(v1, chapter_max_verses[(book_num, cur_ch)] - 2)
                     else:
                         ch1_end = v1
-                    emit_range(book_num, ch, v1, ch1_end if ch1_end > v1 else None)
+                    emit_range(book_num, cur_ch, v1, ch1_end if ch1_end > v1 else None)
                     emit_range(book_num, ch2, 1, v2)
+                    cur_ch = ch2
                 continue
 
             m_v = re.match(r"^(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?$", part)
@@ -645,17 +690,30 @@ def extract_scripture_citations(
                 continue
             v1 = int(m_v.group(1))
             v2 = int(m_v.group(2)) if m_v.group(2) else None
-            emit_range(book_num, ch, v1, v2)
+            emit_range(book_num, cur_ch, v1, v2)
 
     for seg in segments:
-        # Skip segments that look purely like Patrologia / Denzinger / AAS / Vatican II refs
-        # unless a valid Scripture ref is explicitly present (not preceded by `In ` / `Hom. in `)
+        # Use an explicit cursor loop matching `BibleCitationParser.parse`:
+        # when a matched prefix is NOT a Bible book (`GS 22, 1 John 4:8`,
+        # `LG 8, 1 Cor 13:4`, `Sess. VI, 1 John 4:8`), retry at `m.start() + 1`
+        # so the non-book prefix never swallows the `1`/`2` of a following book.
         matched_any = False
-        for m in full_ref_re.finditer(seg):
+        pos = 0
+        while pos < len(seg):
+            m = full_ref_re.search(seg, pos)
+            if not m:
+                break
+            raw_book = m.group(1)
+            norm = normalize_book_token(raw_book)
+            book_num = alias_to_num.get(norm)
+            if book_num is None:
+                pos = m.start() + 1
+                continue
+
+            pos = m.end()
             prefix_ctx = seg[max(0, m.start() - 25) : m.start()]
             if PATRISTIC_WORK_PREFIX_RE.search(prefix_ctx):
                 continue
-            raw_book = m.group(1)
             raw_ch = m.group(2)
             sep = m.group(3).strip()
             # Guard: if separator is `,` or `.`, reject if segment is a Patrologia/AAS/Denzinger ref
@@ -667,10 +725,6 @@ def extract_scripture_citations(
             if sep == "," and re.match(r"^\s*:\s*(PL|PG|AAS|DS)", after_ctx):
                 continue
 
-            norm = normalize_book_token(raw_book)
-            book_num = alias_to_num.get(norm)
-            if book_num is None:
-                continue
             ch = parse_chapter(raw_ch)
             if ch is None:
                 continue
@@ -728,6 +782,28 @@ def clean_plain(raw: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+_ROMAN_HEADING_TOKEN_RE = re.compile(
+    r"^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII|XIII|XIV|XV|XVI|XVII|XVIII|XIX|XX)$",
+    re.I,
+)
+
+
+def _smart_title(text: str) -> str:
+    """Title-case an ALL-CAPS heading while preserving Roman numerals and `'s`."""
+    words = text.split()
+    out: List[str] = []
+    for w in words:
+        core = w.strip(".,:;()[]\"'")
+        if core and _ROMAN_HEADING_TOKEN_RE.match(core):
+            out.append(w.upper())
+        else:
+            titled = w.lower().capitalize()
+            # Keep possessive `'s` / `'t` lowercase instead of Python str.title()'s `'S`
+            titled = re.sub(r"(['’])([A-Z])\b", lambda m: m.group(1) + m.group(2).lower(), titled)
+            out.append(titled)
+    return " ".join(out)
+
+
 def clean_heading(raw: str) -> str:
     s = clean_plain(raw)
     if len(s) > 120:
@@ -766,7 +842,7 @@ def index_ccc(
             if parts:
                 heading = parts[-1]
                 if heading.isupper() and len(heading) > 6:
-                    heading = heading.title()
+                    heading = _smart_title(heading)
 
         # Map footnote IDs (`$NH`) -> footnote text
         fn_map: Dict[str, str] = {}
@@ -959,7 +1035,7 @@ def index_single_page_vatican_doc(
         )
         if is_chapter_header:
             current_heading = clean_heading(
-                f"{doc['docTitle']} — {plain.title() if plain.isupper() else plain}"
+                f"{doc['docTitle']} — {_smart_title(plain) if plain.isupper() else plain}"
             )
             continue
 
@@ -984,9 +1060,18 @@ def index_single_page_vatican_doc(
     if cur_notes:
         note_groups.append(cur_notes)
 
+    # Match full <sup>...</sup> and <a href="#_ftnN">...</a> elements atomically
+    # BEFORE bare `(N)` / `[N]` / `#_ftnN` tokens so `<a href="#_ftn1">[1]</a>`
+    # or `<sup><a href="#_ftn1">[1]</a></sup>` never double-fires on the same call.
     fn_call_re = re.compile(
-        r"(?:\((\d{1,3})\)|\[(\d{1,3})\]|<sup>\s*(?:<a[^>]*>)?\s*\(?(\d{1,3})\)?\s*(?:</a>)?\s*</sup>|#(?:_ftn|\$|note)(\d{1,3}))",
-        re.I,
+        r"(?:"
+        r"<sup\b[^>]*>\s*(?:<a\b[^>]*>)?\s*[\(\[]?(\d{1,3})[\)\]]?\s*(?:</a>)?\s*</sup>"
+        r"|<a\b[^>]*href=[\"']?[^\"'>]*#(?:_ftn|\$|note)(\d{1,3})\b[^>]*>.*?</a>"
+        r"|\((\d{1,3})\)"
+        r"|\[(\d{1,3})\]"
+        r"|#(?:_ftn|\$|note)(\d{1,3})\b"
+        r")",
+        re.I | re.S,
     )
 
     # Extract ordered footnote calls per body paragraph and determine whether
@@ -1015,6 +1100,18 @@ def index_single_page_vatican_doc(
     use_grouped_notes = (
         len(note_groups) > 1 and body_group_count == len(note_groups)
     )
+    # Only allow single-group fallback `note_groups[0]` when there is 1 note group
+    # OR 1 sequential body group (e.g. Lumen Gentium 1..304 + appended starred notes).
+    # Never silently reuse Chapter 1's notes across misaligned multi-chapter bodies.
+    use_first_group_only = (
+        len(note_groups) == 1
+        or (len(note_groups) > 1 and body_group_count <= 1)
+    )
+    if len(note_groups) > 1 and not use_grouped_notes and not use_first_group_only:
+        print(
+            f"  WARNING: {doc['sourceId']} footnote group mismatch "
+            f"(body={body_group_count}, notes={len(note_groups)}); skipping endnote mapping"
+        )
 
     # Extract citations from every paragraph (inline parentheticals + aligned endnotes)
     hits: List[Dict[str, Any]] = []
@@ -1034,7 +1131,7 @@ def index_single_page_vatican_doc(
                     cur_max_fn = 1
                 elif n_val > cur_max_fn:
                     cur_max_fn = n_val
-            if note_groups:
+            if note_groups and (use_grouped_notes or use_first_group_only):
                 note_map = note_groups[cur_group_idx] if use_grouped_notes else note_groups[0]
                 if fn_num in note_map:
                     cite_texts.append(note_map[fn_num])
@@ -1239,7 +1336,7 @@ def index_canon_law(
                     plain.upper().startswith(("BOOK ", "PART ", "TITLE ", "CHAPTER "))
                 ):
                     current_heading = clean_heading(
-                        f"Code of Canon Law — {plain.title() if plain.isupper() else plain}"
+                        f"Code of Canon Law — {_smart_title(plain) if plain.isupper() else plain}"
                     )
                     continue
                 cm = re.match(r"^Can\.\s*(\d{1,4})\b", plain)
@@ -1257,7 +1354,7 @@ def index_canon_law(
                 if is_intro
                 else (f"Can. {current_canon}" if current_canon else "Code of Canon Law")
             )
-            scroll_target = "" if is_intro else (f"Can. {current_canon}" if current_canon else "")
+            scroll_target = "" if is_intro else (current_canon or "")
 
             for bnum, ch, v1, v2, label in refs:
                 key = (para_label, bnum, ch, v1, v2)

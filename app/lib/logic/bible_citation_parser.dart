@@ -91,6 +91,7 @@ class BibleCitationParser {
   );
 
   static final RegExp _saintPrefixRegex = RegExp(r'^(?:st|saint)\s+');
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
 
   static String _normalizeRomanBookPrefix(String bookKey) {
     if (bookKey.startsWith('iv ')) return '4 ${bookKey.substring(3)}';
@@ -127,7 +128,7 @@ class BibleCitationParser {
         rawBook
             .toLowerCase()
             .replaceAll(_saintPrefixRegex, '')
-            .replaceAll(RegExp(r'\s+'), ' ')
+            .replaceAll(_whitespaceRegex, ' ')
             .trim(),
       );
       final bookNum = catholicBookAliases[bookKey];

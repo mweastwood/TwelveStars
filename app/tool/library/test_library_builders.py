@@ -91,7 +91,7 @@ class TestLibraryBuilders(unittest.TestCase):
         parity_refs = web_idx.extract_scripture_citations(
             "Apoc. xii. 1; St. Matt. 16:18; Ps. 22 [23]:1; Joel 4:1; "
             "3 Kings 18:21; III Kings 18:21; Isaias 53:5; Hebr. 4:15; "
-            "Ephes. 5:25; I Jn 4:8.",
+            "Ephes. 5:25; I Jn 4:8; l Jn 4:16.",
             self.books_by_num,
             self.alias_to_num,
             self.chapter_max_verses,
@@ -106,7 +106,60 @@ class TestLibraryBuilders(unittest.TestCase):
         self.assertIn((self.alias_to_num["heb"], 4, 15, None), parity_coords)
         self.assertIn((self.alias_to_num["eph"], 5, 25, None), parity_coords)
         self.assertIn((self.alias_to_num["1 jn"], 4, 8, None), parity_coords)
+        self.assertIn((self.alias_to_num["1 jn"], 4, 16, None), parity_coords)
         self.assertNotIn((self.alias_to_num["jn"], 4, 8, None), parity_coords)
+        self.assertNotIn((self.alias_to_num["jn"], 4, 16, None), parity_coords)
+
+        # Comma-separated numbered books & comma-chained ch:v must NOT fabricate phantom verses
+        comma_refs = web_idx.extract_scripture_citations(
+            "Col 1:15, 1 John 4:8; Rom 8:29, 2 Cor 3:18; Mt 16:18, 1 Pet 2:5; "
+            "Jn 1:14, 3:16; Acts 4:27, 10:38.",
+            self.books_by_num,
+            self.alias_to_num,
+            self.chapter_max_verses,
+        )
+        comma_coords = [(r[0], r[1], r[2], r[3]) for r in comma_refs]
+        self.assertEqual(
+            comma_coords,
+            [
+                (self.alias_to_num["col"], 1, 15, None),
+                (self.alias_to_num["1 jn"], 4, 8, None),
+                (self.alias_to_num["rom"], 8, 29, None),
+                (self.alias_to_num["2 cor"], 3, 18, None),
+                (self.alias_to_num["mt"], 16, 18, None),
+                (self.alias_to_num["1 pet"], 2, 5, None),
+                (self.alias_to_num["jn"], 1, 14, None),
+                (self.alias_to_num["jn"], 3, 16, None),
+                (self.alias_to_num["acts"], 4, 27, None),
+                (self.alias_to_num["acts"], 10, 38, None),
+            ],
+        )
+
+        # Non-book prefixes (`GS 22,`, `LG 8,`, `Sess. VI,`, `Art. 1,`) must NOT swallow `1`/`2`
+        prefixed_refs = web_idx.extract_scripture_citations(
+            "GS 22, 1 John 4:8; LG 8, 1 Cor 13:4; Sess. VI, 1 John 4:16; "
+            "Art. 1, 1 Tim 2:4; No. 5, 2 Tim 3:16.",
+            self.books_by_num,
+            self.alias_to_num,
+            self.chapter_max_verses,
+        )
+        prefixed_coords = [(r[0], r[1], r[2], r[3]) for r in prefixed_refs]
+        self.assertEqual(
+            prefixed_coords,
+            [
+                (self.alias_to_num["1 jn"], 4, 8, None),
+                (self.alias_to_num["1 cor"], 13, 4, None),
+                (self.alias_to_num["1 jn"], 4, 16, None),
+                (self.alias_to_num["1 tim"], 2, 4, None),
+                (self.alias_to_num["2 tim"], 3, 16, None),
+            ],
+        )
+
+        # Smart title-casing preserves Roman numerals and possessive apostrophes
+        self.assertEqual(
+            web_idx._smart_title("CHAPTER III — MAN'S RESPONSE TO PART II"),
+            "Chapter III — Man's Response To Part II",
+        )
 
         # Must reject Patrologia / Migne / Denzinger / Patristic commentary work titles
         noisy = web_idx.extract_scripture_citations(
@@ -182,7 +235,7 @@ class TestLibraryBuilders(unittest.TestCase):
         for sid, count in counts_by_src.items():
             self.assertGreater(count, 0, f"Expected >= 1 citation for web source {sid}")
 
-        # Strict zero-prose, official-URL, verse-bound, and zero-duplicate checks
+        # Strict zero-prose, official-URL, verse-bound, heading-case, and zero-duplicate checks
         for u in urls:
             self.assertTrue(
                 u.startswith("https://www.vatican.va/"),
@@ -190,6 +243,8 @@ class TestLibraryBuilders(unittest.TestCase):
             )
         for h in headings:
             self.assertLessEqual(len(h), 120, f"Heading too long (prose leak?): {h}")
+            self.assertNotIn("Chapter Ii", h, f"Mangled Roman numeral in heading: {h}")
+            self.assertNotIn("Part Ii", h, f"Mangled Roman numeral in heading: {h}")
         seen_verse_keys = set()
         for row in citations:
             self.assertEqual(len(row), 11, "Row must contain strictly 11 factual fields")
@@ -226,16 +281,23 @@ class TestLibraryBuilders(unittest.TestCase):
         self.assertTrue(any(s == "ccc_usccb" for s, _, _ in lk128))
         self.assertTrue(any(s == "v2_lumen_gentium" for s, _, _ in lk128))
 
-        # Regression: CCC § 214 cites 1 John 4:8 ("God is love"), NOT Gospel of John 4:8
+        # Regression: CCC § 214 & § 221 cite 1 John 4:8/16 ("God is love"), NOT Gospel of John
         first_jn48 = find_hits(self.alias_to_num["1 jn"], 4, 8)
         self.assertTrue(any(s == "ccc_usccb" and p == "§ 214" for s, p, _ in first_jn48))
+        self.assertTrue(any(s == "ccc_usccb" and p == "§ 221" for s, p, _ in first_jn48))
         gospel_jn48 = find_hits(self.alias_to_num["jn"], 4, 8)
-        self.assertFalse(any(s == "ccc_usccb" and p == "§ 214" for s, p, _ in gospel_jn48))
+        self.assertFalse(any(s == "ccc_usccb" and p in ("§ 214", "§ 221") for s, p, _ in gospel_jn48))
 
         # Regression: Gaudium et Spes per-chapter endnotes align cleanly (Gen 1:26 -> § 12)
         self.assertGreater(counts_by_src["v2_gaudium_et_spes"], 100)
         gen126 = find_hits(1, 1, 26)
         self.assertTrue(any(s == "v2_gaudium_et_spes" and p == "§ 12" for s, p, _ in gen126))
+
+        # Regression: comma-chained ch:v (`Acts 4:27, 10:38` in PO § 2, `Mt 18:18, 28:16-20` in LG § 22)
+        acts1038 = find_hits(self.alias_to_num["acts"], 10, 38)
+        self.assertTrue(any(s == "v2_presbyterorum_ordinis" and p == "§ 2" for s, p, _ in acts1038))
+        mt2819 = find_hits(49, 28, 19)
+        self.assertTrue(any(s == "v2_lumen_gentium" and p == "§ 22" for s, p, _ in mt2819))
 
         # Verify newly added classic-format encyclicals & Code of Canon Law lookups
         mt517 = find_hits(49, 5, 17)
