@@ -22,6 +22,8 @@ class LibraryCatalog {
   static const List<BaltimoreVolume> ambroseVolumes = kAmbroseVolumes;
   static const List<BaltimoreVolume> leoGreatVolumes = kLeoGreatVolumes;
   static const List<BaltimoreVolume> cyprianVolumes = kCyprianVolumes;
+  static const List<BaltimoreVolume> summaTheologiaeVolumes =
+      kSummaTheologiaeVolumes;
   static const List<BaltimoreVolume> aquinasCompendiumVolumes =
       kAquinasCompendiumVolumes;
   static const List<BaltimoreVolume> aquinasCatecheticalVolumes =
@@ -337,7 +339,7 @@ class LibraryCatalog {
 
     String assetPath = bookId;
     if (!assetPath.startsWith('assets/')) {
-      if (!assetPath.endsWith('.json')) {
+      if (!assetPath.endsWith('.json') && !assetPath.endsWith('.json.gz')) {
         assetPath = 'assets/catechism/json/$assetPath.json';
       } else {
         assetPath = 'assets/catechism/json/$assetPath';

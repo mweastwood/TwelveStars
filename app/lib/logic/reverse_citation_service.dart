@@ -147,8 +147,13 @@ List<ReverseCitation> _decodeWebReverseCitationsPayload(
 class CitationParseParams {
   final String sourceKey;
   final String rawJson;
+  final Uint8List? gzippedBytes;
 
-  const CitationParseParams({required this.sourceKey, required this.rawJson});
+  const CitationParseParams({
+    required this.sourceKey,
+    this.rawJson = '',
+    this.gzippedBytes,
+  });
 }
 
 List<ReverseCitation> _extractCitationsFromBookData(
@@ -191,7 +196,9 @@ List<ReverseCitation> _extractCitationsFromBookData(
                   sourceAuthor: bookData.author,
                   sectionId: sec.id,
                   sectionTitle: sec.title,
-                  questionNumber: item.questionNumber,
+                  questionNumber: item.type == 'qa'
+                      ? item.questionNumber
+                      : null,
                   itemIndex: itemIdx,
                   snippet: snippet,
                   citation: seg.citation!,
@@ -236,8 +243,15 @@ List<ReverseCitation> _extractCitationsFromBookData(
 List<ReverseCitation> parseBookCitationsInBackground(
   CitationParseParams params,
 ) {
+  final String jsonText;
+  if (params.gzippedBytes != null) {
+    final decodedBytes = const GZipDecoder().decodeBytes(params.gzippedBytes!);
+    jsonText = utf8.decode(decodedBytes);
+  } else {
+    jsonText = params.rawJson;
+  }
   final Map<String, dynamic> decoded =
-      jsonDecode(params.rawJson) as Map<String, dynamic>;
+      jsonDecode(jsonText) as Map<String, dynamic>;
   final bookData = ParsedBookData.fromJson(decoded);
   return _extractCitationsFromBookData(params.sourceKey, bookData);
 }
@@ -657,11 +671,23 @@ class ReverseCitationService {
         final path = paths[pathIndex];
 
         try {
-          final rawJson = await rootBundle.loadString(path);
-          batchInputs.add((
-            pathIndex: pathIndex,
-            params: CitationParseParams(sourceKey: path, rawJson: rawJson),
-          ));
+          if (path.endsWith('.gz')) {
+            final data = await rootBundle.load(path);
+            final bytes = data.buffer.asUint8List(
+              data.offsetInBytes,
+              data.lengthInBytes,
+            );
+            batchInputs.add((
+              pathIndex: pathIndex,
+              params: CitationParseParams(sourceKey: path, gzippedBytes: bytes),
+            ));
+          } else {
+            final rawJson = await rootBundle.loadString(path);
+            batchInputs.add((
+              pathIndex: pathIndex,
+              params: CitationParseParams(sourceKey: path, rawJson: rawJson),
+            ));
+          }
         } catch (e, stack) {
           debugPrint('Error loading $path for indexing: $e\n$stack');
         }

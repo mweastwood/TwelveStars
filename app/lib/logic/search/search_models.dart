@@ -89,6 +89,49 @@ class BibleOneBoxVerse {
   const BibleOneBoxVerse({required this.verseNumber, required this.text});
 }
 
+/// Parsed scholastic reference into St. Thomas Aquinas's *Summa Theologiae*
+/// (e.g. `ST I, q. 2, a. 3`, `Summa I-II, q. 94, a. 2`, `ST Suppl., q. 71, a. 2`).
+class SummaReference {
+  final String partCode; // 'I', 'I–II', 'II–II', 'III', 'Suppl.'
+  final String partName; // 'Prima Pars', 'Prima Secundae', etc.
+  final String volumeKey; // 'prima_pars', 'prima_secundae', etc.
+  final String assetPath;
+  final int questionNumber;
+  final int? articleNumber;
+
+  const SummaReference({
+    required this.partCode,
+    required this.partName,
+    required this.volumeKey,
+    required this.assetPath,
+    required this.questionNumber,
+    this.articleNumber,
+  });
+
+  String get sectionId => 'q_$questionNumber';
+
+  String get displayLabel => articleNumber != null
+      ? 'ST $partCode, q. $questionNumber, a. $articleNumber'
+      : 'ST $partCode, q. $questionNumber';
+}
+
+/// Instant OneBox jump card for a resolved *Summa Theologiae* reference.
+class SummaOneBoxResult {
+  final SummaReference reference;
+  final String questionTitle;
+  final String? articleTitle;
+  final String previewText;
+  final int itemIndex;
+
+  const SummaOneBoxResult({
+    required this.reference,
+    required this.questionTitle,
+    this.articleTitle,
+    required this.previewText,
+    required this.itemIndex,
+  });
+}
+
 /// Instant OneBox card for a resolved Bible reference (including "Cited in Library").
 class BibleOneBoxResult {
   final BibleCitation citation;
@@ -187,6 +230,7 @@ class SearchResultItem {
 class SearchResponse {
   final String query;
   final List<BibleOneBoxResult> bibleOneBox;
+  final List<SummaOneBoxResult> summaOneBox;
   final List<SearchEntityJump> entityJumps;
   final List<SearchResultItem> results;
   final String? didYouMean;
@@ -194,10 +238,12 @@ class SearchResponse {
   final Map<SearchCorpus, int> countsByCorpus;
   final Map<SearchEra, int> countsByEra;
   final bool isPureBibleRefQuery;
+  final bool isPureSummaRefQuery;
 
   const SearchResponse({
     required this.query,
     this.bibleOneBox = const [],
+    this.summaOneBox = const [],
     this.entityJumps = const [],
     this.results = const [],
     this.didYouMean,
@@ -205,8 +251,12 @@ class SearchResponse {
     this.countsByCorpus = const {},
     this.countsByEra = const {},
     this.isPureBibleRefQuery = false,
+    this.isPureSummaRefQuery = false,
   });
 
   bool get isEmpty =>
-      bibleOneBox.isEmpty && entityJumps.isEmpty && results.isEmpty;
+      bibleOneBox.isEmpty &&
+      summaOneBox.isEmpty &&
+      entityJumps.isEmpty &&
+      results.isEmpty;
 }

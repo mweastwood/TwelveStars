@@ -203,6 +203,125 @@ class SearchDatabase {
     return rows;
   }
 
+  /// Resolves a [SummaReference] (`ST I, q. 2, a. 3` or `ST I, q. 2`) directly
+  /// from the prebuilt FTS5 index, returning the exact article heading index
+  /// and `I answer that` (`Respondeo`) preview.
+  static Future<SummaOneBoxResult?> getSummaOneBox(SummaReference ref) async {
+    final db = await _getDb();
+    final rows = await db
+        .customSelect(
+          '''
+          SELECT verse, question_number, title, body
+          FROM docs
+          WHERE corpus = 'library'
+            AND book_id = 'summa_theologiae'
+            AND volume_key = ?
+            AND section_id = ?
+          ORDER BY verse ASC
+          ''',
+          variables: [
+            Variable.withString(ref.volumeKey),
+            Variable.withString(ref.sectionId),
+          ],
+        )
+        .get();
+
+    if (rows.isEmpty) return null;
+
+    // Extract clean Question title from `Summa Theologiae — Prima Pars (I) — Question 2 — The Existence of God`
+    final rawTitle = rows.first.read<String>('title');
+    final qIdx = rawTitle.indexOf('Question ');
+    final questionTitle = qIdx >= 0 ? rawTitle.substring(qIdx) : rawTitle;
+
+    if (ref.articleNumber == null) {
+      String preview = '';
+      for (final r in rows) {
+        final b = r.read<String>('body').trim();
+        if (b.isNotEmpty && !b.startsWith('Article ')) {
+          preview = b;
+          break;
+        }
+      }
+      if (preview.isEmpty) {
+        preview = rows.first.read<String>('body').trim();
+      }
+      return SummaOneBoxResult(
+        reference: ref,
+        questionTitle: questionTitle,
+        previewText: _truncatePreview(preview),
+        itemIndex: 0,
+      );
+    }
+
+    int? headingRowIdx;
+    int targetItemIndex = 0;
+    String? articleTitle;
+    for (int i = 0; i < rows.length; i++) {
+      final qNum = rows[i].readNullable<int>('question_number');
+      if (qNum == ref.articleNumber) {
+        headingRowIdx = i;
+        targetItemIndex = rows[i].read<int>('verse');
+        articleTitle = rows[i].read<String>('body').trim();
+        break;
+      }
+    }
+    if (headingRowIdx == null) return null;
+
+    // Prefer the `I answer...` (Respondeo) paragraphs inside this article,
+    // concatenating consecutive Respondeo paragraphs until hitting a Reply,
+    // Objection, next Article heading, or sufficient preview length.
+    final respondeoParts = <String>[];
+    var respondeoChars = 0;
+    var inRespondeo = false;
+    String onTheContrary = '';
+    String fallback = '';
+    for (int i = headingRowIdx + 1; i < rows.length; i++) {
+      final nextQNum = rows[i].readNullable<int>('question_number');
+      if (nextQNum != null) break; // reached next Article heading
+      final body = rows[i].read<String>('body').trim();
+      if (body.isEmpty) continue;
+      if (fallback.isEmpty) fallback = body;
+      if (inRespondeo) {
+        if (body.startsWith('Reply') ||
+            body.startsWith('Replies') ||
+            body.startsWith('Objection')) {
+          break;
+        }
+        respondeoParts.add(body);
+        respondeoChars += body.length + 1;
+        if (respondeoChars >= 300) break;
+        continue;
+      }
+      if (body.startsWith('I answer')) {
+        inRespondeo = true;
+        respondeoParts.add(body);
+        respondeoChars = body.length;
+        if (respondeoChars >= 300) break;
+      } else if (onTheContrary.isEmpty && body.startsWith('On the contrary')) {
+        onTheContrary = body;
+      }
+    }
+
+    final preview = respondeoParts.isNotEmpty
+        ? respondeoParts.join(' ')
+        : (onTheContrary.isNotEmpty ? onTheContrary : fallback);
+
+    return SummaOneBoxResult(
+      reference: ref,
+      questionTitle: questionTitle,
+      articleTitle: articleTitle,
+      previewText: _truncatePreview(preview),
+      itemIndex: targetItemIndex,
+    );
+  }
+
+  static String _truncatePreview(String text, {int maxChars = 280}) {
+    final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (clean.length <= maxChars) return clean;
+    final cut = clean.lastIndexOf(' ', maxChars);
+    return '${clean.substring(0, cut > 80 ? cut : maxChars).trimRight()}…';
+  }
+
   /// Finds Library passages citing a given Bible reference ("Cited in Library").
   static Future<({List<QueryRow> rows, int totalCount})> getLibraryCitations({
     required String bookAbbrev,

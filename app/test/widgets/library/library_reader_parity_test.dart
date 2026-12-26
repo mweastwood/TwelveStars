@@ -2,10 +2,12 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_toolkit/golden_toolkit.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:twelve_stars/logic/bible_citation_parser.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
+import 'package:twelve_stars/logic/reader/library_reader_adapter.dart';
 import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
@@ -858,6 +860,127 @@ void main() {
         await tester.tap(find.byKey(const Key('breadcrumb_library')));
         await tester.pumpAndSettle();
         expect(find.text('Confessions only comment'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '12. LibrarySectionView styles scholastic lead-ins, preserves interactive Scripture chips, and omits Q. N on Summa headings',
+      (tester) async {
+        final summaSection = BookSection(
+          id: 'q_2',
+          title: 'Question 2 — The Existence of God',
+          subtitle: 'Treatise on the One God',
+          content: [
+            ContentItem(
+              type: 'heading',
+              articleNumber: 3,
+              text: 'Article 3 — Whether God exists?',
+            ),
+            ContentItem(
+              type: 'text',
+              text: 'Objection 1: It seems that God does not exist.',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  'On the contrary, It is said in the person of God: "I am Who am" (Ex. 3:14).',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  'I answer that, The existence of God can be proved in five ways.',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  'Reply to Objections 1 and 2: As Augustine says, God is supreme good.',
+            ),
+          ],
+        );
+
+        // Selection citation formatting must NOT inject `Q. 3` for Summa headings
+        final secSelection = LibraryReaderAdapter.formatSectionSelection(
+          section: summaSection,
+          startIndex: 0,
+          endIndex: 0,
+          volumeTitle: 'Summa Theologiae (Prima Pars)',
+        );
+        expect(secSelection.citation, isNot(contains('Q. 3')));
+
+        final segmented = LibraryPassageSegmenter.segmentSection(summaSection);
+        final dispSelection = LibraryReaderAdapter.formatDisplayRowSelection(
+          segmentedSection: segmented,
+          startDisplayIndex: 0,
+          endDisplayIndex: 0,
+          volumeTitle: 'Summa Theologiae (Prima Pars)',
+        );
+        expect(dispSelection.citation, isNot(contains('Q. 3')));
+
+        BibleCitation? tappedCitation;
+        final theme = ThemeData.light(useMaterial3: true);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: LibrarySectionView(
+                  section: summaSection,
+                  fontSize: 16,
+                  verseSystem: 'vulgate',
+                  onShowCrossRefModal: (_) {},
+                  onShowScriptureModal: (c) => tappedCitation = c,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Verify bold colored scholastic lead-in TextSpans
+        final richTexts = tester
+            .widgetList<Text>(find.byType(Text))
+            .where((t) => t.textSpan != null)
+            .toList();
+        bool hasLeadIn(String prefix, Color expectedColor) {
+          for (final rt in richTexts) {
+            final root = rt.textSpan;
+            if (root is TextSpan && root.children != null) {
+              for (final child in root.children!) {
+                if (child is TextSpan &&
+                    (child.text ?? '').startsWith(prefix) &&
+                    child.style?.fontWeight == FontWeight.w700 &&
+                    child.style?.color == expectedColor) {
+                  return true;
+                }
+              }
+            }
+          }
+          return false;
+        }
+
+        expect(hasLeadIn('Objection 1:', theme.colorScheme.secondary), isTrue);
+        expect(
+          hasLeadIn('On the contrary,', theme.colorScheme.primary),
+          isTrue,
+        );
+        expect(hasLeadIn('I answer that,', theme.colorScheme.primary), isTrue);
+        expect(
+          hasLeadIn(
+            'Reply to Objections 1 and 2:',
+            theme.colorScheme.secondary,
+          ),
+          isTrue,
+        );
+
+        // Verify inline Scripture chip inside On the contrary is tappable
+        final exChip = find.text('Exodus 3:14');
+        expect(exChip, findsOneWidget);
+        await tester.tap(exChip);
+        await tester.pumpAndSettle();
+        expect(tappedCitation, isNotNull);
+        expect(tappedCitation!.bookName, equals('Exodus'));
+        expect(tappedCitation!.chapter, equals(3));
+        expect(tappedCitation!.verse, equals(14));
       },
     );
   });

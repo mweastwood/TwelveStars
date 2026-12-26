@@ -239,6 +239,23 @@ class SearchIndexPipelineTest(unittest.TestCase):
                 vocab_count = conn.execute("SELECT COUNT(*) FROM vocab").fetchone()[0]
                 self.assertGreater(vocab_count, 3000)
                 self.assertEqual(len(THEME_TITLES), 35)
+
+                # 7. Verify Summa OneBox partial index avoids TEMP B-TREE for ORDER BY verse ASC
+                plan_rows = conn.execute(
+                    """
+                    EXPLAIN QUERY PLAN
+                    SELECT title, body, verse, question_number
+                    FROM docs
+                    WHERE corpus = 'library'
+                      AND book_id = 'summa_theologiae'
+                      AND volume_key = 'prima_pars'
+                      AND section_id = 'q_2'
+                    ORDER BY verse ASC
+                    """
+                ).fetchall()
+                plan_text = " ".join(str(r[-1]) for r in plan_rows)
+                self.assertIn("idx_docs_summa_ref", plan_text)
+                self.assertNotIn("TEMP B-TREE", plan_text.upper())
             finally:
                 conn.close()
 

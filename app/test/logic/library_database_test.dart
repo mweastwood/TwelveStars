@@ -637,5 +637,56 @@ void main() {
         );
       },
     );
+
+    test(
+      'loads gzipped Summa Theologiae JSON assets and resolves .json.gz stems',
+      () async {
+        expect(
+          LibraryBookItem.assetStem(
+            'assets/catechism/json/summa_theologiae_i.json.gz',
+          ),
+          equals('summa_theologiae_i'),
+        );
+        expect(
+          LibraryBookItem.matchesAssetExact(
+            'assets/catechism/json/summa_theologiae_i.json.gz',
+            'summa_theologiae_i',
+          ),
+          isTrue,
+        );
+
+        final target = LibraryCatalog.resolveTarget(
+          bookId: 'summa_theologiae',
+          volumeKey: 'prima_pars',
+        );
+        expect(target, isNotNull);
+        expect(
+          target!.assetPath,
+          equals('assets/catechism/json/summa_theologiae_i.json.gz'),
+        );
+
+        final book = await LibraryHelper.loadBookData(target.assetPath!);
+        expect(book.bookId, equals('summa_theologiae_i'));
+        expect(book.author, equals('St. Thomas Aquinas'));
+        expect(book.sections.length, equals(119));
+
+        final q2 = book.sections.firstWhere((s) => s.id == 'q_2');
+        final art3 = q2.content.firstWhere(
+          (item) => item.type == 'heading' && item.articleNumber == 3,
+        );
+        expect(art3.questionNumber, isNull);
+        expect(art3.text, contains('Whether God exists'));
+
+        final gzFallback = LibraryCatalog.buildFallbackTarget(
+          bookId: 'summa_custom.json.gz',
+          bookTitle: 'Summa Custom',
+          author: 'St. Thomas Aquinas',
+        );
+        expect(
+          gzFallback.assetPath,
+          equals('assets/catechism/json/summa_custom.json.gz'),
+        );
+      },
+    );
   });
 }

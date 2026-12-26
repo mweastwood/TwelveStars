@@ -721,6 +721,49 @@ const List<BaltimoreVolume> kCyprianVolumes = [
   ),
 ];
 
+const List<BaltimoreVolume> kSummaTheologiaeVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'prima_pars',
+    name: 'Prima Pars (I) — God, Trinity & Creation',
+    shortName: 'Prima Pars (I)',
+    description:
+        'Questions 1–119 (582 Articles): Sacred Doctrine, the Existence & Attributes of God (Five Ways), the Most Holy Trinity, Creation, Angels, the Six Days, Man, and Divine Government.',
+    assetPath: 'assets/catechism/json/summa_theologiae_i.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'prima_secundae',
+    name: 'Prima Secundae (I–II) — Man\'s Last End, Virtues, Law & Grace',
+    shortName: 'Prima Secundae (I–II)',
+    description:
+        'Prologue & Questions 1–114 (619 Articles): Beatitude, Human Acts, Passions, Habits & Virtues, Vice & Sin, Eternal & Natural Law, and Sanctifying Grace.',
+    assetPath: 'assets/catechism/json/summa_theologiae_i_ii.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'secunda_secundae',
+    name: 'Secunda Secundae (II–II) — Faith, Hope, Charity & Cardinal Virtues',
+    shortName: 'Secunda Secundae (II–II)',
+    description:
+        'Questions 1–189 (917 Articles): Theological Virtues (Faith, Hope, Charity), Cardinal Virtues (Prudence, Justice, Fortitude, Temperance), Charisms, and States of Life.',
+    assetPath: 'assets/catechism/json/summa_theologiae_ii_ii.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'tertia_pars',
+    name: 'Tertia Pars (III) — Christ the Savior & the Sacraments',
+    shortName: 'Tertia Pars (III)',
+    description:
+        'Questions 1–90 (549 Articles): The Mystery of the Incarnation, the Life, Passion & Resurrection of Christ, and the Sacraments (Baptism, Confirmation, Eucharist, Penance).',
+    assetPath: 'assets/catechism/json/summa_theologiae_iii.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'supplementum',
+    name: 'Supplementum (Suppl.) — Penance, Orders, Matrimony & Last Things',
+    shortName: 'Supplementum',
+    description:
+        'Questions 1–99 & Appendices (456 Articles): Penance, Extreme Unction, Holy Orders, Matrimony, the Resurrection of the Body, Purgatory, and the Beatific Vision.',
+    assetPath: 'assets/catechism/json/summa_theologiae_suppl.json.gz',
+  ),
+];
+
 const List<BaltimoreVolume> kAquinasCompendiumVolumes = [
   BaltimoreVolume(
     volumeKey: 'part1',
@@ -1768,6 +1811,19 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'c. 1584–1586. The companion masterpiece on passive purification of the sensory and spiritual appetites, guiding the soul through dark contemplation and the ten steps of the ladder of divine love into mystical union with God.',
     defaultAssetPath: 'assets/catechism/json/john_cross_dark_night_soul.json',
     verseSystem: 'modern',
+  ),
+  LibraryBookItem(
+    id: 'summa_theologiae',
+    title: 'Summa Theologiae',
+    subtitle:
+        'Complete 5-Part Scholastic Masterpiece (Fathers of the English Dominican Province, 1920)',
+    category: 'Doctors of the Church',
+    author: 'St. Thomas Aquinas',
+    authorSaintId: 'thomas-aquinas',
+    era: '1265–1274 AD',
+    description:
+        'Written 1265–1274 by the Angelic Doctor. The monumental five-part synthesis of Catholic theology (Prima Pars, Prima Secundae, Secunda Secundae, Tertia Pars, and Supplementum) spanning 611 questions and 3,123 scholastic articles on God, Creation, Grace, Virtue, Christ, and the Sacraments.',
+    volumes: kSummaTheologiaeVolumes,
   ),
   LibraryBookItem(
     id: 'aquinas_compendium_of_theology',

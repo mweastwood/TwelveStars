@@ -756,6 +756,10 @@ class LibrarySectionView extends StatelessWidget {
     );
   }
 
+  static final RegExp _scholasticLeadInRegex = RegExp(
+    r'^(Objection\s+\d+:|Reply\s+to\s+Objections?(?:\s+[^:]{1,32})?:|On\s+the\s+contrary,?|I\s+answer(?:\s+that|,?\s+(?:then|therefore)(?:,?\s+that)?|\s+with\s+[A-Z][a-zA-Z]+(?:\s+that)?),?)\s*',
+  );
+
   Widget _buildInteractiveTextWithCitations(
     String text,
     ThemeData theme, {
@@ -763,7 +767,29 @@ class LibrarySectionView extends StatelessWidget {
     required double height,
     Color? color,
   }) {
-    final segments = BibleCitationParser.parse(text, verseSystem: verseSystem);
+    InlineSpan? leadInSpan;
+    var bodyText = text;
+    final leadMatch = _scholasticLeadInRegex.firstMatch(text);
+    if (leadMatch != null) {
+      final label = leadMatch.group(1)!;
+      final isResponse =
+          label.startsWith('I answer') || label.startsWith('On the contrary');
+      leadInSpan = TextSpan(
+        text: leadMatch.group(0)!,
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: isResponse
+              ? theme.colorScheme.primary
+              : theme.colorScheme.secondary,
+        ),
+      );
+      bodyText = text.substring(leadMatch.end);
+    }
+
+    final segments = BibleCitationParser.parse(
+      bodyText,
+      verseSystem: verseSystem,
+    );
 
     return Text.rich(
       TextSpan(
@@ -773,6 +799,7 @@ class LibrarySectionView extends StatelessWidget {
           color: color ?? theme.colorScheme.onSurface,
         ),
         children: [
+          ?leadInSpan,
           for (final seg in segments)
             if (seg.isCitation)
               WidgetSpan(
