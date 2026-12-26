@@ -60,12 +60,17 @@ jobs:
             scripts:
               - 'app/assets/bible/cpdv/scripts/**'
               - 'app/tool/search/**'
+              - 'marketing/**'
               - '.github/workflows/test.yml'
 
       - uses: actions/setup-python@v5
         if: steps.filter.outputs.scripts == 'true'
         with:
           python-version: '3.x'
+
+      - name: Install Python test dependencies
+        if: steps.filter.outputs.scripts == 'true'
+        run: python3 -m pip install --quiet Pillow
 
       - name: Run CPDV generator tests
         if: steps.filter.outputs.scripts == 'true'
@@ -74,6 +79,10 @@ jobs:
       - name: Run Search Indexer tests
         if: steps.filter.outputs.scripts == 'true'
         run: python3 -m unittest discover app/tool/search
+
+      - name: Run Marketing pipeline tests
+        if: steps.filter.outputs.scripts == 'true'
+        run: python3 -m unittest discover marketing
 
   test-wear:
     name: Wear OS Tests & Goldens (Kotlin)

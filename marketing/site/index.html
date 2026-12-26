@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Twelve Stars — Daily Roman Missal, Catholic Bible &amp; Offline Library</title>
+  <meta name="description" content="Daily Missal, 7-translation Bible, 122 Catholic books &amp; Wear OS — offline.">
+  <link rel="canonical" href="https://twelvestars.app/">
+
+  <!-- Open Graph & Social Previews -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://twelvestars.app/">
+  <meta property="og:title" content="Twelve Stars — Daily Roman Missal, Catholic Bible &amp; Library">
+  <meta property="og:description" content="Follow today&#x27;s Mass readings, compare seven Bible translations side by side, study 122 volumes of the Church Fathers and Catechisms, and search 257,000 passages instantaneously—with zero accounts, zero ads, and a matching Wear OS companion.">
+  <meta property="og:image" content="https://twelvestars.app/marketing-assets/og-banner.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Twelve Stars — Catholic Missal, Bible &amp; Library">
+  <meta name="twitter:description" content="Daily Missal, 7-translation Bible, 122 Catholic books &amp; Wear OS — offline.">
+  <meta name="twitter:image" content="https://twelvestars.app/marketing-assets/og-banner.png">
+
+  <meta name="theme-color" content="#faf6ee">
+  <link rel="icon" type="image/png" href="/marketing-assets/favicon.png">
+  <link rel="apple-touch-icon" href="/marketing-assets/icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #faf6ee;
+      --surface: #fffdf8;
+      --surface-warm: #f2eadb;
+      --ink: #181511;
+      --ink-secondary: #4e463b;
+      --ink-muted: #6c6254;
+      --navy: #1e3a6d;
+      --navy-hover: #152b54;
+      --gold: #8f6b24;
+      --border: #e4dac7;
+      --border-strong: #d3c5aa;
+      --serif: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Navigation */
+    .nav-wrap {
+      border-bottom: 1px solid var(--border);
+      background: rgba(250, 246, 238, 0.92);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .nav {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .nav-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .nav-brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+    .nav-links a {
+      color: inherit;
+      text-decoration: none;
+      font-weight: 500;
+      transition: color 0.15s ease;
+    }
+    .nav-links a:hover { color: var(--navy); }
+    .nav-cta {
+      padding: 9px 16px;
+      border-radius: 8px;
+      background: var(--navy);
+      color: var(--bg) !important;
+      font-weight: 600 !important;
+    }
+    .nav-cta:hover { background: var(--navy-hover); }
+
+    /* Hero */
+    .hero {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 68px 24px 44px;
+      text-align: center;
+    }
+    .eyebrow {
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 18px;
+      color: var(--gold);
+      margin-bottom: 14px;
+      letter-spacing: 0.01em;
+    }
+    .hero h1 {
+      font-family: var(--serif);
+      font-size: clamp(40px, 5.4vw, 64px);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin-bottom: 20px;
+    }
+    .hero-lead {
+      font-size: 17px;
+      line-height: 1.65;
+      color: var(--ink-secondary);
+      max-width: 650px;
+      margin: 0 auto 30px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 19px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .cta:hover { transform: translateY(-1px); }
+    .cta svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .cta-primary {
+      background: var(--navy);
+      color: var(--bg);
+      box-shadow: 0 8px 22px rgba(30, 58, 109, 0.2);
+    }
+    .cta-primary:hover { background: var(--navy-hover); }
+    .cta-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+    .cta-secondary:hover { border-color: var(--gold); background: #fff; }
+    .cta-muted {
+      background: transparent;
+      color: var(--ink-secondary);
+      border-color: var(--border);
+    }
+    .cta-muted:hover { border-color: var(--border-strong); color: var(--ink); }
+    .cta-soon {
+      background: var(--surface);
+      color: var(--ink-muted);
+      border-color: var(--border);
+      cursor: default;
+    }
+    .cta-soon:hover { transform: none; }
+    .sub-pill {
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0.72;
+      margin-left: 2px;
+    }
+
+    /* At-a-Glance Corpus Numbers */
+    .metrics {
+      max-width: 980px;
+      margin: 8px auto 40px;
+      padding: 20px 24px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+      text-align: center;
+    }
+    .metric-val {
+      font-family: var(--serif);
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--navy);
+      line-height: 1.05;
+    }
+    .metric-lbl {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+    }
+
+    /* Interactive Real-Screenshot Showcase */
+    .showcase-section {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 24px 72px;
+    }
+    .showcase-frame {
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 32px;
+      align-items: center;
+    }
+    .tab-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tab-item {
+      width: 100%;
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .tab-item:hover { background: rgba(255, 253, 248, 0.7); }
+    .tab-item.active {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      box-shadow: 0 8px 20px rgba(24, 21, 17, 0.06);
+    }
+    .tab-item .t-num {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+    .tab-item h3 {
+      font-family: var(--serif);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.18;
+      margin-bottom: 4px;
+    }
+    .tab-item p {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    /* Real Screenshot Stage */
+    .preview-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 620px;
+      position: sticky;
+      top: 96px;
+      align-self: start;
+    }
+    .device-bezel {
+      width: 100%;
+      max-width: 312px;
+      padding: 10px;
+      border-radius: 34px;
+      background: #1a1d24;
+      border: 1.5px solid #3c414d;
+      box-shadow: 0 28px 54px rgba(24, 21, 17, 0.22), 0 4px 12px rgba(24, 21, 17, 0.1);
+    }
+    .device-bezel img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 24px;
+    }
+    .wear-pair {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 24px;
+      align-items: center;
+    }
+    .wear-bezel {
+      width: 210px;
+      height: 210px;
+      padding: 6px;
+      border-radius: 50%;
+      background: #14171d;
+      border: 2px solid #484239;
+      box-shadow: 0 22px 44px rgba(24, 21, 17, 0.28);
+    }
+    .wear-bezel img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+    }
+    .preview-caption {
+      margin-top: 16px;
+      font-size: 13px;
+      color: var(--ink-muted);
+      text-align: center;
+      max-width: 340px;
+    }
+
+    /* Usage & Capabilities Grid */
+    .usage-section {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 56px 24px 64px;
+      border-top: 1px solid var(--border);
+    }
+    .section-head {
+      max-width: 680px;
+      margin-bottom: 36px;
+    }
+    .section-head .kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+    .section-head h2 {
+      font-family: var(--serif);
+      font-size: clamp(30px, 3.8vw, 42px);
+      line-height: 1.1;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+    .section-head p {
+      font-size: 15.5px;
+      color: var(--ink-secondary);
+    }
+    .usage-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px;
+    }
+    .usage-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .usage-card .roman {
+      font-family: var(--serif);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+    .usage-card h3 {
+      font-family: var(--serif);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 8px;
+      line-height: 1.15;
+    }
+    .usage-card p {
+      font-size: 14.5px;
+      color: var(--ink-secondary);
+      line-height: 1.6;
+    }
+
+    /* Deep-Link Try Strip */
+    .try-strip {
+      max-width: 1120px;
+      margin: 0 auto 64px;
+      padding: 0 24px;
+    }
+    .try-box {
+      background: var(--navy);
+      color: var(--bg);
+      border-radius: 20px;
+      padding: 36px 34px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .try-box h2 {
+      font-family: var(--serif);
+      font-size: 32px;
+      line-height: 1.12;
+      margin-bottom: 8px;
+    }
+    .try-box p {
+      font-size: 15px;
+      color: #d6e0f0;
+      max-width: 560px;
+    }
+    .try-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .try-links a {
+      padding: 10px 16px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+    .try-links a.solid {
+      background: var(--bg);
+      color: var(--navy);
+    }
+    .try-links a.solid:hover { background: #ffffff; }
+    .try-links a.ghost {
+      border: 1px solid rgba(250, 246, 238, 0.34);
+      color: var(--bg);
+    }
+    .try-links a.ghost:hover { background: rgba(250, 246, 238, 0.1); }
+
+    /* Footer */
+    .footer {
+      border-top: 1px solid var(--border);
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 40px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .footer a {
+      color: var(--navy);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 900px) {
+      .showcase-frame { grid-template-columns: 1fr; padding: 20px; }
+      .preview-col { order: -1; min-height: auto; position: static; padding-bottom: 8px; }
+      .usage-grid { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .metrics > div:last-child { grid-column: 1 / -1; }
+      .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="ic-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+    </symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3.6 2.3c-.4.4-.6 1-.6 1.8v15.8c0 .8.2 1.4.6 1.8l.1.1 8.9-8.9v-.2L3.7 2.2l-.1.1zm11.9 11.9-3-3v-.2l3-3 .1.1 3.5 2c1 .6 1 1.5 0 2.1l-3.5 2-.1 0zM15.6 14.3 12.5 11.2 3.7 20c.4.4 1 .5 1.7.1l10.2-5.8zm0-4.6L5.4 3.9c-.7-.4-1.3-.3-1.7.1l8.8 8.8 3.1-3.1z"/>
+    </symbol>
+    <symbol id="ic-apple" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M18.7 19.5c-.8 1.2-1.7 2.4-3 2.4-1.3 0-1.7-.8-3.2-.8-1.5 0-2 .8-3.2.8-1.3 0-2.3-1.3-3.1-2.5-1.7-2.5-3-7-1.2-10 .9-1.5 2.4-2.4 4.1-2.4 1.3 0 2.5.9 3.3.9.8 0 2.2-1.1 3.8-.9.6 0 2.5.3 3.7 2-3.2 1.9-2.7 6.1.5 7.4-.5 1.2-1 2.2-1.7 3.1zM15.5 5.4c.7-.8 1.1-2 1-3.1-1 .1-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/>
+    </symbol>
+    <symbol id="ic-github" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.36 1.12 2.94.86.09-.67.35-1.12.64-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/>
+    </symbol>
+  </svg>
+
+  <div class="nav-wrap">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="nav-brand" href="/">
+        <img src="/marketing-assets/icon-192.png" alt="Twelve Stars icon" width="34" height="34">
+        <span>Twelve Stars</span>
+      </a>
+      <div class="nav-links">
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#daily-use">Daily Use</a>
+        <a class="hide-sm" href="/privacy">Privacy</a>
+        <a class="hide-sm" href="https://github.com/mweastwood/TwelveStars" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="nav-cta" href="/missal">Open Web App</a>
+      </div>
+    </nav>
+  </div>
+
+  <main>
+    <header class="hero">
+      <p class="eyebrow">Daily Roman Missal · Sacred Scripture · Catholic Library · Wear OS</p>
+      <h1>The Catholic Missal, Bible, and Library—offline and free forever.</h1>
+      <p class="hero-lead">Follow today&#x27;s Mass readings, compare seven Bible translations side by side, study 122 volumes of the Church Fathers and Catechisms, and search 257,000 passages instantaneously—with zero accounts, zero ads, and a matching Wear OS companion.</p>
+      <div class="btn-row">
+        <a id="cta-web-app" class="cta cta-primary" href="/missal">
+          <svg aria-hidden="true"><use href="#ic-globe"/></svg> Launch Web App
+        </a>
+        <a id="cta-google-play" class="cta cta-secondary" href="https://play.google.com/store/apps/details?id=com.mweastwood.twelve_stars" target="_blank" rel="noopener noreferrer">
+          <svg aria-hidden="true"><use href="#ic-play"/></svg> Google Play <span class="sub-pill">Android + Wear OS</span>
+        </a>
+        <span id="cta-ios" class="cta cta-soon" aria-disabled="true">
+          <svg aria-hidden="true"><use href="#ic-apple"/></svg> iOS <span class="sub-pill">Coming Soon</span>
+        </span>
+        <a id="cta-github" class="cta cta-muted" href="https://github.com/mweastwood/TwelveStars" target="_blank" rel="noopener noreferrer">
+          <svg aria-hidden="true"><use href="#ic-github"/></svg> GitHub
+        </a>
+      </div>
+    </header>
+
+    <section class="metrics" aria-label="Bundled offline content">
+      <div><div class="metric-val">7</div><div class="metric-lbl">Bible Translations</div></div>
+      <div><div class="metric-val">122</div><div class="metric-lbl">Library Volumes</div></div>
+      <div><div class="metric-val">257k+</div><div class="metric-lbl">Searchable Passages</div></div>
+      <div><div class="metric-val">223</div><div class="metric-lbl">Saints &amp; Doctors</div></div>
+      <div><div class="metric-val">$0</div><div class="metric-lbl">Free &amp; Offline</div></div>
+    </section>
+
+    <section id="features" class="showcase-section" aria-label="App feature showcase">
+      <div class="showcase-frame">
+        <div class="tab-list" role="tablist" aria-label="Twelve Stars features">
+            <button class="tab-item active" type="button" role="tab"
+              aria-selected="true"
+              data-slug="missal"
+              id="tab-missal">
+              <div class="t-num">01 · DAILY ROMAN MISSAL</div>
+              <h3>Follow Daily Mass &amp; Jump Into Scripture</h3>
+              <p>Read today&#x27;s Mass readings with liturgical calendar context, bilingual Mass Ordinary prayers, and one-tap jumps from any reading straight into the full Bible chapter.</p>
+            </button>
+            <button class="tab-item" type="button" role="tab"
+              aria-selected="false"
+              data-slug="search"
+              id="tab-search">
+              <div class="t-num">02 · UNIFIED OFFLINE SEARCH</div>
+              <h3>Search 257,000+ Passages Offline</h3>
+              <p>Search across every Bible translation, all 122 Library volumes, traditional prayers, 223 Saints, and your personal notes instantaneously offline—complete with multi-verse lookup, Catholic synonyms, and Timeline sorting.</p>
+            </button>
+            <button class="tab-item" type="button" role="tab"
+              aria-selected="false"
+              data-slug="bible-parallel"
+              id="tab-bible-parallel">
+              <div class="t-num">03 · SEVEN BIBLE TRANSLATIONS</div>
+              <h3>Compare Translations Side by Side</h3>
+              <p>Switch or compare seven offline Bible translations side by side—including CPDV, Douay-Rheims, Latin Vulgate, and Greek Septuagint—with verse-aligned scrolling.</p>
+            </button>
+            <button class="tab-item" type="button" role="tab"
+              aria-selected="false"
+              data-slug="library"
+              id="tab-library">
+              <div class="t-num">04 · 122-VOLUME LIBRARY</div>
+              <h3>Church Fathers, Catechisms &amp; Classics</h3>
+              <p>Explore 122 offline volumes spanning Catechisms, Apostolic and Church Fathers, and Spiritual Classics. Add books to your Reading Desk, track progress, and tap Scripture citations inline.</p>
+            </button>
+            <button class="tab-item" type="button" role="tab"
+              aria-selected="false"
+              data-slug="prayers"
+              id="tab-prayers">
+              <div class="t-num">05 · TRADITIONAL PRAYERS</div>
+              <h3>Pray in English, Latin &amp; More</h3>
+              <p>Pray traditional Catholic devotions side by side in English, Latin, and other languages—with synchronized phrase highlighting and historical context for every prayer.</p>
+            </button>
+            <button class="tab-item" type="button" role="tab"
+              aria-selected="false"
+              data-slug="rosary"
+              id="tab-rosary">
+              <div class="t-num">06 · GUIDED ROSARY</div>
+              <h3>Pray the Rosary Bead by Bead</h3>
+              <p>Follow a calm, bead-by-bead Rosary guide that selects the day&#x27;s mysteries automatically, tracks your place visually along the beads, and includes historical context.</p>
+            </button>
+            <button class="tab-item" type="button" role="tab"
+              aria-selected="false"
+              data-slug="wear-watchface"
+              id="tab-wear-watchface">
+              <div class="t-num">07 · WEAR OS COMPANION</div>
+              <h3>Liturgical Time on Your Wrist</h3>
+              <p>Wear the liturgical year on Wear OS: a dedicated watch face displaying the current feast and season color, daily Rosary mystery, Gospel reference, moon phase, and temperature—plus offline Gospel reading and Rosary prayer.</p>
+            </button>
+        </div>
+        <div class="preview-col" id="preview-stage" aria-live="polite">
+          <div class="device-bezel">
+            <picture>
+              <source srcset="/marketing-assets/screenshots/missal.webp" type="image/webp">
+              <img src="/marketing-assets/screenshots/missal.png" alt="Twelve Stars Daily Missal displaying the First Reading from Isaiah 52:7-10 with a button to open the passage in context in the Bible" width="720" height="1459">
+            </picture>
+          </div>
+          <p class="preview-caption">Full liturgical calendar, daily readings, Mass Ordinary, and one-tap links into the Bible in context.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="daily-use" class="usage-section">
+      <div class="section-head">
+        <div class="kicker">Built for Daily Prayer &amp; Study</div>
+        <h2>Everything you need for Mass, Scripture, and the Fathers—without distractions.</h2>
+        <p>Every text, translation, liturgical calculation, and full-text search index is bundled locally on your device.</p>
+      </div>
+      <div class="usage-grid">
+        <article class="usage-card">
+          <div class="roman">I. OFFLINE BY VOCATION</div>
+          <h3>Zero accounts. Zero paywalls.</h3>
+          <p>Read in a chapel, on a retreat, or on a flight without connectivity. No subscription tiers, no advertisements, and no third-party tracking SDKs.</p>
+        </article>
+        <article class="usage-card">
+          <div class="roman">II. CONNECTED STUDY</div>
+          <h3>Missal, Scripture &amp; Fathers linked together.</h3>
+          <p>Jump from any Mass reading into its full Bible chapter, compare translations side by side, mark passages with four ribbons, and see which Church Fathers cite the text.</p>
+        </article>
+        <article class="usage-card">
+          <div class="roman">III. OPEN SOURCE &amp; CROSS-PLATFORM</div>
+          <h3>Phone, wrist, and browser in sync with the liturgy.</h3>
+          <p>Use Twelve Stars instantly in your browser, natively on Android, and on Wear OS with a liturgical watch face, daily Gospel reader, and Rosary—with source code open on GitHub.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="try-strip" aria-label="Open directly in the web app">
+      <div class="try-box">
+        <div>
+          <h2>Start reading right in your browser.</h2>
+          <p>Jump straight into today's Mass readings, compare Bible translations, browse the Library, or search across 257,000+ passages—no install or sign-in required.</p>
+        </div>
+        <div class="try-links">
+          <a class="solid" href="/missal">Today's Missal</a>
+          <a class="ghost" href="/bible">Bible</a>
+          <a class="ghost" href="/library">Library</a>
+          <a class="ghost" href="/search">Search</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>© 2026 Twelve Stars · Free &amp; Open-Source Catholic Missal, Bible &amp; Library</span>
+    <div class="footer-links">
+      <a href="/missal">Open Web App</a>
+      <a href="https://play.google.com/store/apps/details?id=com.mweastwood.twelve_stars" target="_blank" rel="noopener noreferrer">Google Play</a>
+      <a href="/privacy">Privacy Policy</a>
+      <a href="https://github.com/mweastwood/TwelveStars" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      const screens = [{"slug": "missal", "device": "phone", "alt": "Twelve Stars Daily Missal displaying the First Reading from Isaiah 52:7-10 with a button to open the passage in context in the Bible", "headline": "Follow Daily Mass & Jump Into Scripture", "subheadline": "Full liturgical calendar, daily readings, Mass Ordinary, and one-tap links into the Bible in context."}, {"slug": "search", "device": "phone", "alt": "Twelve Stars Unified Offline Search for Eucharist returning categorized hits across The Didache, Matthew 26:27-28, and St. Thomas Aquinas", "headline": "Search 257,000+ Passages Offline", "subheadline": "Query Bible, Church Fathers, Prayers, Saints, and your own Notes with instant citations and Timeline sort."}, {"slug": "bible-parallel", "device": "phone", "alt": "Twelve Stars Bible reader comparing Proverbs 4 side by side in CPDV and Douay-Rheims with liturgical bookmark ribbons", "headline": "Compare Translations Side by Side", "subheadline": "Read CPDV, Douay-Rheims, Latin Vulgate, and Septuagint verse-for-verse with zero internet required."}, {"slug": "library", "device": "phone", "alt": "Twelve Stars Library catalog with the book detail sheet open for The Didache showing era tags, Resume Reading, and Add to Desk", "headline": "Church Fathers, Catechisms & Classics", "subheadline": "From The Didache and St. Augustine to Trent and St. Teresa—curated on your Reading Desk."}, {"slug": "prayers", "device": "phone", "alt": "Twelve Stars Prayers tab showing Anima Christi side by side in English and Latin with synchronized phrase highlighting", "headline": "Pray in English, Latin & More", "subheadline": "Parallel prayer texts with synchronized phrase highlighting and historical origins."}, {"slug": "rosary", "device": "phone", "alt": "Twelve Stars Guided Rosary showing the Sorrowful Mysteries with visual bead progress rail, Sign of the Cross, and Apostles' Creed", "headline": "Pray the Rosary Bead by Bead", "subheadline": "Automatic daily mysteries, visual bead progress, historical notes, and optional daily reminders."}, {"slug": "wear-watchface", "device": "wear", "alt": "Twelve Stars Wear OS watch face for Christmas displaying gold twelve-star dial, Sorrowful Rosary, John 1:1-18 Gospel, moon phase, and Chi-Rho emblem", "headline": "Liturgical Time on Your Wrist", "subheadline": "Seasonal colors, feast-day emblems, daily Gospel, Rosary mystery, moon phase, and weather."}];
+      const bySlug = Object.fromEntries(screens.map(s => [s.slug, s]));
+      const stage = document.getElementById('preview-stage');
+      const tabs = document.querySelectorAll('.tab-item[data-slug]');
+
+      function renderPreview(item) {
+        if (item.device === 'wear') {
+          stage.innerHTML = `
+            <div class="wear-pair">
+              <div class="wear-bezel">
+                <picture>
+                  <source srcset="/marketing-assets/screenshots/wear-watchface.webp" type="image/webp">
+                  <img src="/marketing-assets/screenshots/wear-watchface.png" alt="${item.alt}" width="426" height="426">
+                </picture>
+              </div>
+              <div class="wear-bezel">
+                <picture>
+                  <source srcset="/marketing-assets/screenshots/wear-gospel.webp" type="image/webp">
+                  <img src="/marketing-assets/screenshots/wear-gospel.png" alt="Twelve Stars Wear OS app showing today's Gospel John 1:1-18" width="426" height="426">
+                </picture>
+              </div>
+            </div>
+            <p class="preview-caption">${item.subheadline}</p>`;
+          return;
+        }
+        stage.innerHTML = `
+          <div class="device-bezel">
+            <picture>
+              <source srcset="/marketing-assets/screenshots/${item.slug}.webp" type="image/webp">
+              <img src="/marketing-assets/screenshots/${item.slug}.png" alt="${item.alt}" width="720" height="1459">
+            </picture>
+          </div>
+          <p class="preview-caption">${item.subheadline}</p>`;
+      }
+
+      tabs.forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabs.forEach(t => {
+            t.classList.remove('active');
+            t.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.add('active');
+          btn.setAttribute('aria-selected', 'true');
+          const item = bySlug[btn.dataset.slug];
+          if (item) renderPreview(item);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
