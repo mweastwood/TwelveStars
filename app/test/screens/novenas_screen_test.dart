@@ -13,8 +13,10 @@ import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/screens/novena_detail_screen.dart';
 import 'package:twelve_stars/screens/novenas_screen.dart';
+import 'package:twelve_stars/widgets/novenas/novena_avatar.dart';
 import 'package:twelve_stars/widgets/prayers/devotions_speed_dial_fab.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
+import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 
 class _NoopNotificationsPlugin extends Fake
     implements FlutterLocalNotificationsPlugin {
@@ -476,5 +478,53 @@ void main() {
       );
       expect(multi.$2, contains('2 active novenas'));
     });
+  });
+
+  group('NovenaAvatar', () {
+    testWidgets(
+      'leaves novenas without pixel art blank and renders SaintSpriteImage when available',
+      (tester) async {
+        final holyGhost = await NovenaDatabase.findById('holy-ghost');
+        final stJoseph = await NovenaDatabase.findById('st-joseph');
+        expect(holyGhost, isNotNull);
+        expect(stJoseph, isNotNull);
+        expect(NovenaAvatar.hasSprite(holyGhost!), isFalse);
+        expect(NovenaAvatar.hasSprite(stJoseph!), isTrue);
+
+        await tester.pumpWidget(
+          wrap(
+            Column(
+              children: [
+                NovenaAvatar(key: const Key('no_sprite'), novena: holyGhost),
+                NovenaAvatar(key: const Key('with_sprite'), novena: stJoseph),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('no_sprite')),
+            matching: find.byType(Icon),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('no_sprite')),
+            matching: find.byType(Container),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('with_sprite')),
+            matching: find.byType(SaintSpriteImage),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

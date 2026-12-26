@@ -356,8 +356,10 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
             titleSpacing: 4,
             title: Row(
               children: [
-                NovenaAvatar(novena: novena, size: 36, borderRadius: 10),
-                const SizedBox(width: 10),
+                if (NovenaAvatar.hasSprite(novena)) ...[
+                  NovenaAvatar(novena: novena, size: 36, borderRadius: 10),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -815,8 +817,10 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            NovenaAvatar(novena: novena, size: 68, borderRadius: 18),
-            const SizedBox(height: 14),
+            if (NovenaAvatar.hasSprite(novena)) ...[
+              NovenaAvatar(novena: novena, size: 68, borderRadius: 18),
+              const SizedBox(height: 14),
+            ],
             Text(
               'Day $_selectedDay of ${novena.totalDays}',
               style: theme.textTheme.titleMedium?.copyWith(

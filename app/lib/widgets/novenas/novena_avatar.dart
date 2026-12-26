@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/novenas/novena_models.dart';
 import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 
-/// Displays a [Novena]'s crisp 32x32 pixel-art saint sprite (when available)
-/// or a dignified liturgical emblem icon inside a rounded container matching
-/// [SaintSpriteAvatar].
+/// Displays a [Novena]'s crisp 32x32 pixel-art saint sprite inside a rounded
+/// container matching [SaintSpriteAvatar], or renders nothing when the novena
+/// has no pixel-art sprite.
 class NovenaAvatar extends StatelessWidget {
   final Novena novena;
   final double size;
@@ -19,59 +19,21 @@ class NovenaAvatar extends StatelessWidget {
     this.borderRadius = 12,
   });
 
-  static IconData emblemIcon(String? emblem, NovenaCategory category) {
-    switch (emblem) {
-      case 'dove':
-        return Icons.air_rounded;
-      case 'heart':
-        return Icons.favorite_rounded;
-      case 'star':
-        return Icons.auto_awesome_rounded;
-      case 'cross':
-        return Icons.add_rounded;
-      case 'crown':
-        return Icons.workspace_premium_rounded;
-      default:
-        switch (category) {
-          case NovenaCategory.marian:
-            return Icons.auto_awesome_rounded;
-          case NovenaCategory.saints:
-            return Icons.person_rounded;
-          case NovenaCategory.feasts:
-            return Icons.church_rounded;
-        }
-    }
-  }
-
-  static Color emblemColor(
-    ThemeData theme,
-    String? emblem,
-    NovenaCategory category,
-  ) {
-    switch (emblem) {
-      case 'heart':
-        return Colors.red.shade700;
-      case 'dove':
-        return Colors.deepOrange.shade600;
-      case 'star':
-      case 'crown':
-        return Colors.amber.shade700;
-      case 'cross':
-        return theme.colorScheme.primary;
-      default:
-        return category == NovenaCategory.marian
-            ? theme.colorScheme.primary
-            : theme.colorScheme.secondary;
-    }
+  /// Returns true when [novena] has a pixel-art sprite asset to display.
+  static bool hasSprite(Novena novena) {
+    final path = novena.spriteAssetPath;
+    return path != null && path.isNotEmpty;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = emblemColor(theme, novena.emblem, novena.category);
-    final icon = emblemIcon(novena.emblem, novena.category);
-    final resolvedImageSize = imageSize ?? (size * 0.84);
     final spritePath = novena.spriteAssetPath;
+    if (spritePath == null || spritePath.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final theme = Theme.of(context);
+    final resolvedImageSize = imageSize ?? (size * 0.84);
 
     return Container(
       width: size,
@@ -87,15 +49,13 @@ class NovenaAvatar extends StatelessWidget {
         ),
       ),
       alignment: Alignment.center,
-      child: spritePath != null && spritePath.isNotEmpty
-          ? SaintSpriteImage(
-              assetPath: spritePath,
-              size: resolvedImageSize,
-              fallbackIcon: icon,
-              fallbackColor: accent,
-              fallbackIconSize: size * 0.52,
-            )
-          : Icon(icon, color: accent, size: size * 0.52),
+      child: SaintSpriteImage(
+        assetPath: spritePath,
+        size: resolvedImageSize,
+        fallbackIcon: Icons.circle,
+        fallbackColor: Colors.transparent,
+        fallbackIconSize: 0,
+      ),
     );
   }
 }

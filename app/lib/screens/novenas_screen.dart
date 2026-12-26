@@ -552,8 +552,10 @@ class _ActiveNovenaCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  NovenaAvatar(novena: novena, size: 46, borderRadius: 12),
-                  const SizedBox(width: 12),
+                  if (NovenaAvatar.hasSprite(novena)) ...[
+                    NovenaAvatar(novena: novena, size: 46, borderRadius: 12),
+                    const SizedBox(width: 12),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -747,8 +749,10 @@ class _UpcomingNovenaCard extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             child: Row(
               children: [
-                NovenaAvatar(novena: item.novena, size: 46, borderRadius: 12),
-                const SizedBox(width: 10),
+                if (NovenaAvatar.hasSprite(item.novena)) ...[
+                  NovenaAvatar(novena: item.novena, size: 46, borderRadius: 12),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -832,8 +836,10 @@ class _NovenaCatalogTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              NovenaAvatar(novena: novena, size: 44, borderRadius: 12),
-              const SizedBox(width: 12),
+              if (NovenaAvatar.hasSprite(novena)) ...[
+                NovenaAvatar(novena: novena, size: 44, borderRadius: 12),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
