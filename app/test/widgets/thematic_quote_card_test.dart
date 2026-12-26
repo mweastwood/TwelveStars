@@ -415,5 +415,147 @@ void main() {
         expect(tappedSaintId, isNull);
       },
     );
+
+    testWidgets(
+      'renders cleanly without overflow at 320x568 @ 2.0x and landscape 844x390 @ 1.5x',
+      (tester) async {
+        Future<void> pumpAt(Size size, double scale) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: size,
+                  textScaler: TextScaler.linear(scale),
+                ),
+                child: Scaffold(
+                  body: ThematicQuoteCard(
+                    passage: testPassage,
+                    isBookmarked: true,
+                    isOnDesk: true,
+                    noteCount: 3,
+                    progressFraction: 0.5,
+                    onToggleBookmark: () {},
+                    onOpenReaderContext: () {},
+                    onShowSaintDetails: (_) {},
+                    onOpenBookSheet: () {},
+                    onOpenNotes: () {},
+                    onShare: () {},
+                    onSelectTheme: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await pumpAt(const Size(320, 568), 2.0);
+        await pumpAt(const Size(844, 390), 1.5);
+      },
+    );
+
+    testWidgets(
+      'illuminates first Unicode letter even when passage begins with quote marks',
+      (tester) async {
+        final quotedPassage = ThematicPassage(
+          bookId: 'didache_lightfoot',
+          bookTitle: 'The Didache',
+          author: 'Apostolic Fathers',
+          sectionId: 'ch1',
+          sectionTitle: 'Chapter 1',
+          itemIndex: 0,
+          primaryTheme: 'virtues.faith_hope_charity',
+          keyExcerpt: '“Love God who made you.”',
+          oneSentenceSummary: 'First way of life.',
+          fullText: '“Love God who made you.”',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ThematicQuoteCard(
+                passage: quotedPassage,
+                isBookmarked: false,
+                onToggleBookmark: () {},
+                onOpenReaderContext: () {},
+              ),
+            ),
+          ),
+        );
+
+        final richText = tester.widget<Text>(
+          find.text('“Love God who made you.”'),
+        );
+        final rootSpan = richText.textSpan as TextSpan;
+        final children = rootSpan.children!.cast<TextSpan>();
+        expect(children.length, equals(3));
+        expect(children[0].text, equals('“'));
+        expect(children[1].text, equals('L'));
+        expect(children[1].style?.fontFamily, equals('CinzelDecorative'));
+        expect(children[2].text, equals('ove God who made you.”'));
+      },
+    );
+
+    testWidgets('resets collapsed reflection state when passage changes', (
+      tester,
+    ) async {
+      final secondPassage = ThematicPassage(
+        bookId: 'didache_lightfoot',
+        bookTitle: 'The Didache',
+        author: 'Apostolic Fathers',
+        sectionId: 'ch2',
+        sectionTitle: 'Chapter 2',
+        itemIndex: 0,
+        primaryTheme: 'virtues.humility_meekness',
+        keyExcerpt: 'Do not be double-minded.',
+        oneSentenceSummary: 'Second reflection summary.',
+        fullText: 'Do not be double-minded.',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ThematicQuoteCard(
+              passage: testPassage,
+              isBookmarked: false,
+              onToggleBookmark: () {},
+              onOpenReaderContext: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('folio_reflection_toggle')));
+      await tester.pump();
+      expect(
+        find.text(
+          'St. Thomas defines a sacrament as an efficacious outward sign.',
+        ),
+        findsNothing,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ThematicQuoteCard(
+              passage: secondPassage,
+              isBookmarked: false,
+              onToggleBookmark: () {},
+              onOpenReaderContext: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Second reflection summary.'), findsOneWidget);
+    });
   });
 }

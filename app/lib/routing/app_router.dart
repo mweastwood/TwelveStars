@@ -489,14 +489,16 @@ GoRouter createAppRouter({
         ],
       ),
       GoRoute(
+        path: AppRoutes.libraryThemes,
+        redirect: (context, state) => AppRoutes.libraryThemePath('all'),
+      ),
+      GoRoute(
         path: '${AppRoutes.libraryThemes}/:themeId',
         builder: (context, state) {
-          final rawThemeId = state.pathParameters['themeId'];
-          final themeId = rawThemeId != null
-              ? Uri.decodeComponent(rawThemeId)
-              : null;
+          final themeId = state.pathParameters['themeId'];
           final extra = state.extra;
           return ThematicQuoteBrowserScreen(
+            key: ValueKey(themeId),
             initialThemeId: themeId,
             initialPassage: extra is ThematicBrowserRouteExtra
                 ? extra.initialPassage

@@ -187,6 +187,7 @@ class LibraryBookItem {
     String candidatePath,
     String query,
   ) {
+    if (query.isEmpty) return false;
     int start = 0;
     while (true) {
       final idx = candidatePath.indexOf(query, start);

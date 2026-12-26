@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/catalog/library_catalog.dart';
+import 'package:twelve_stars/logic/search/search_database.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
@@ -20,6 +22,7 @@ void main() {
 
   tearDown(() async {
     ThematicHelper.mockPassages = null;
+    ThematicHelper.clearCache();
     await testDb.close();
   });
 
@@ -311,6 +314,7 @@ void main() {
 
       final starBtn = find.byIcon(Icons.star_border_rounded).first;
       await tester.tap(starBtn);
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
       bookmarks = await testDb.getLibraryBookmarks();
@@ -706,6 +710,7 @@ void main() {
         final starBtn = find.byIcon(Icons.star_border_rounded).first;
         await tester.tap(starBtn);
         await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -726,14 +731,283 @@ void main() {
 
         final starBtn = find.byIcon(Icons.star_border_rounded).first;
         await tester.tap(starBtn);
+        await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
         final removeBtn = find.byIcon(Icons.star_rounded).first;
         await tester.tap(removeBtn);
         await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'dismissing Passage Notes sheet immediately after focus and save does not throw disposed controller error',
+      (tester) async {
+        ThematicHelper.mockPassages = [
+          ThematicPassage(
+            bookId: 'didache_lightfoot',
+            bookTitle: 'The Didache',
+            author: 'Apostolic Fathers',
+            sectionId: 'ch9',
+            sectionTitle: 'Chapter 9',
+            itemIndex: 0,
+            primaryTheme: 'sacraments.eucharist',
+            keyExcerpt: 'Broken bread scattered.',
+            oneSentenceSummary: 'Eucharist unity.',
+            fullText: 'Broken bread scattered.',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: ThematicQuoteBrowserScreen(
+              initialThemeId: 'sacraments.eucharist',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('folio_rail_note_button')));
+        await tester.pumpAndSettle();
+
+        // Focus TextField, enter text, tap Save, then immediately dismiss sheet
+        await tester.enterText(
+          find.byKey(const Key('passage_note_text_field')),
+          'Quick note before dismiss',
+        );
+        await tester.tap(find.byKey(const Key('passage_note_save_button')));
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'removing the last book from Reading Desk inside the desk stream refreshes immediately to empty state',
+      (tester) async {
+        await testDb.addBookToDesk('didache_lightfoot');
+        ThematicHelper.mockPassages = [
+          ThematicPassage(
+            bookId: 'didache_lightfoot',
+            bookTitle: 'The Didache',
+            author: 'Apostolic Fathers',
+            sectionId: 'ch9',
+            sectionTitle: 'Chapter 9',
+            itemIndex: 0,
+            primaryTheme: 'sacraments.eucharist',
+            keyExcerpt: 'Desk book passage.',
+            oneSentenceSummary: 'Summary.',
+            fullText: 'Desk book passage.',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: ThematicQuoteBrowserScreen(
+              initialThemeId: ThematicHelper.deskPassagesStreamId,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Desk book passage.'), findsOneWidget);
+
+        // Open Book Detail Sheet via rail cover and remove from Desk
+        await tester.tap(find.byKey(const Key('folio_rail_book_cover')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('book_sheet_desk_toggle')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Desk book passage.'), findsNothing);
+        expect(find.text('No Passages on Your Desk Yet'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'rapid consecutive Star taps never insert duplicate bookmarks in DB',
+      (tester) async {
+        ThematicHelper.mockPassages = [
+          ThematicPassage(
+            bookId: 'didache_lightfoot',
+            bookTitle: 'The Didache',
+            author: 'Apostolic Fathers',
+            sectionId: 'ch9',
+            sectionTitle: 'Chapter 9',
+            itemIndex: 0,
+            primaryTheme: 'sacraments.eucharist',
+            keyExcerpt: 'Single bookmark only.',
+            oneSentenceSummary: 'Summary.',
+            fullText: 'Single bookmark only.',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: ThematicQuoteBrowserScreen(
+              initialThemeId: 'sacraments.eucharist',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final starBtn = find.byKey(const Key('folio_rail_star_button'));
+        // Fire two taps back-to-back without settling in between
+        await tester.tap(starBtn);
+        await tester.tap(starBtn);
+        await tester.pumpAndSettle();
+
+        final bookmarks = await testDb.getLibraryBookmarks();
+        expect(bookmarks.length, equals(1));
+      },
+    );
+
+    testWidgets(
+      'pinning initialPassage preserves distinct sibling passages from the same paragraph',
+      (tester) async {
+        final sibling1 = ThematicPassage(
+          bookId: 'ambrose_on_the_mysteries',
+          bookTitle: 'On the Mysteries',
+          author: 'St. Ambrose',
+          sectionId: 'sec_9',
+          sectionTitle: 'Chapter 9',
+          itemIndex: 1,
+          primaryTheme: 'sacraments.eucharist',
+          keyExcerpt: 'First distinct quote in paragraph.',
+          oneSentenceSummary: 'Summary 1.',
+          fullText: 'Paragraph text.',
+        );
+        final sibling2 = ThematicPassage(
+          bookId: 'ambrose_on_the_mysteries',
+          bookTitle: 'On the Mysteries',
+          author: 'St. Ambrose',
+          sectionId: 'sec_9',
+          sectionTitle: 'Chapter 9',
+          itemIndex: 1,
+          primaryTheme: 'theology.christ_incarnation',
+          keyExcerpt: 'Second distinct quote in same paragraph.',
+          oneSentenceSummary: 'Summary 2.',
+          fullText: 'Paragraph text.',
+        );
+        ThematicHelper.mockPassages = [sibling2, sibling1];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ThematicQuoteBrowserScreen(initialPassage: sibling1),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('1 / 2'), findsOneWidget);
+        expect(find.text('First distinct quote in paragraph.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ThematicThemePickerSheet renders cleanly without overflow at 320x640 @ 2.0x textScale',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: Size(320, 640),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: ThematicQuoteBrowserScreen(
+                initialThemeId: 'sacraments.eucharist',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('thematic_stream_selector')));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Select Theme'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Direct SQLite SearchDatabase Thematic Queries (Uncached)', () {
+    test(
+      'exercises total count, O(1) offset daily query, pillar dedup, and multi-volume book queries directly against SQLite',
+      () async {
+        ThematicHelper.mockPassages = null;
+        ThematicHelper.clearCache();
+
+        final total = await SearchDatabase.getTotalThematicPassageCount();
+        expect(total, greaterThan(10000));
+
+        // O(1) offset fetch matches ThematicHelper.getDailyFeaturedPassage
+        final firstPassage = await SearchDatabase.getThematicPassageAtOffset(0);
+        expect(firstPassage, isNotNull);
+        expect(firstPassage!.keyExcerpt, isNotEmpty);
+
+        final daily = await ThematicHelper.getDailyFeaturedPassage(
+          DateTime(2026, 12, 25),
+        );
+        expect(daily, isNotNull);
+
+        // Pillar SQL query deduplicates passages belonging to multiple themes
+        final sacramentsThemes = ThematicHelper.categoryGroups
+            .firstWhere((g) => g.id == 'sacraments')
+            .themes
+            .keys
+            .toList();
+        final pillarRows = await SearchDatabase.getThematicPassagesForThemes(
+          sacramentsThemes,
+        );
+        expect(pillarRows, isNotEmpty);
+        final themeCounts = await SearchDatabase.getThematicCounts();
+        final rawThemeSum = sacramentsThemes.fold<int>(
+          0,
+          (sum, id) => sum + (themeCounts[id] ?? 0),
+        );
+        expect(pillarRows.length, lessThan(rawThemeSum));
+
+        // Multi-volume canonical book ID expands to all volume book_ids in SQLite
+        final aquinas = LibraryCatalog.findBookById(
+          'aquinas_catechetical_instructions',
+        )!;
+        final aquinasCount = await ThematicHelper.getPassageCountForBook(
+          aquinas,
+        );
+        expect(aquinasCount, greaterThan(50));
+
+        final aquinasPassages = await ThematicHelper.getPassagesForStream(
+          ThematicHelper.bookStreamId('aquinas_catechetical_instructions'),
+          shuffle: false,
+        );
+        expect(aquinasPassages.length, equals(aquinasCount));
+
+        // Empty / invalid stream IDs fail safely without spurious matches
+        expect(
+          ThematicHelper.getStreamTitle('book:'),
+          isNot(equals('Baltimore Catechism')),
+        );
+        expect(
+          await ThematicHelper.getPassagesForStream('book:', shuffle: false),
+          isEmpty,
+        );
+        expect(
+          ThematicHelper.getStreamTitle('pillar:unknown'),
+          isNot(startsWith('pillar:')),
+        );
       },
     );
   });

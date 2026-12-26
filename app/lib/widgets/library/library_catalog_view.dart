@@ -72,7 +72,6 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
   ) async {
     if (_isOpeningBookSheet) return;
     _isOpeningBookSheet = true;
-    final isOnDesk = widget.deskBooks.any((d) => d.bookId == bookItem.id);
     try {
       var canSwipeBook = false;
       if (widget.onSwipeBookPassages != null && !bookItem.isWeb) {
@@ -87,6 +86,7 @@ class _LibraryCatalogViewState extends State<LibraryCatalogView> {
         }
       }
       if (!context.mounted) return;
+      final isOnDesk = widget.deskBooks.any((d) => d.bookId == bookItem.id);
       await LibraryBookDetailSheet.show(
         context,
         bookItem: bookItem,

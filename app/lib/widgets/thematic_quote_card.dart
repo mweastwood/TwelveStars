@@ -13,11 +13,11 @@ import 'package:twelve_stars/widgets/library/library_shelf_model.dart';
 ///   [LibraryBookStyles.forBook]
 /// - Illuminated `CinzelDecorative` initial + reader-synced body typography
 /// - Collapsible subtle reflection insight
-/// - Compact TikTok-style right action rail (mini [LibraryBookCover] opening
-///   the Book Detail Sheet / Desk toggle, Star favorite with double-tap burst,
-///   Note composer, and Copy/Share)
-/// - Bottom attribution dock with clickable Saint bio, `Read in Context` CTA,
-///   and tappable `#theme` chips to pivot the stream.
+/// - Compact scrollable TikTok-style right action rail (mini [LibraryBookCover]
+///   opening the Book Detail Sheet / Desk toggle, Star favorite with double-tap
+///   burst, Note composer, and Copy/Share)
+/// - Responsive bottom attribution dock with clickable Saint bio,
+///   `Read in Context` CTA, and tappable `#theme` chips to pivot the stream.
 class ThematicQuoteCard extends StatefulWidget {
   final ThematicPassage passage;
   final bool isBookmarked;
@@ -63,8 +63,23 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
   late final Animation<double> _burstScale;
   late final Animation<double> _burstOpacity;
 
-  static const Color _goldStarColor = Color(0xFFD4A12A);
+  // Deep antique gold for WCAG >= 3:1 UI contrast on light parchment; luminous
+  // warm gold on dark surfaces.
+  static const Color _goldStarLight = Color(0xFF9E7214);
+  static const Color _goldStarDark = Color(0xFFE8C87A);
   static const Color _parchmentLightBg = Color(0xFFFBF8F1);
+
+  static final RegExp _unicodeLetter = RegExp(r'\p{L}', unicode: true);
+  static final RegExp _unicodeCombiningMark = RegExp(r'\p{M}', unicode: true);
+  static const Set<String> _leadingQuoteChars = {
+    '"',
+    '“',
+    "'",
+    '‘',
+    '«',
+    '(',
+    '[',
+  };
 
   @override
   void initState() {
@@ -93,6 +108,23 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
       TweenSequenceItem(tween: Tween(begin: 0.0, end: 0.95), weight: 30),
       TweenSequenceItem(tween: Tween(begin: 0.95, end: 0.0), weight: 70),
     ]).animate(_burstController);
+  }
+
+  bool _isSamePassage(ThematicPassage a, ThematicPassage b) {
+    return a.bookId == b.bookId &&
+        a.sectionId == b.sectionId &&
+        a.itemIndex == b.itemIndex &&
+        a.keyExcerpt == b.keyExcerpt &&
+        a.primaryTheme == b.primaryTheme;
+  }
+
+  @override
+  void didUpdateWidget(covariant ThematicQuoteCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isSamePassage(oldWidget.passage, widget.passage)) {
+      _showReflection = true;
+      _burstController.reset();
+    }
   }
 
   @override
@@ -163,18 +195,47 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
     if (quote.isEmpty) {
       return TextSpan(text: quote, style: bodyStyle);
     }
-    // Style the opening character with CinzelDecorative as an illuminated initial.
     final runes = quote.runes.toList();
-    final firstChar = String.fromCharCode(runes.first);
-    final rest = String.fromCharCodes(runes.skip(1));
-    final firstIsLetter = RegExp(r'[A-Za-zÀ-ÖØ-öø-ÿ]').hasMatch(firstChar);
-    if (!firstIsLetter) {
+    // Skip any leading quotation mark / opening bracket so quoted passages
+    // still receive an illuminated initial on their first letter.
+    var letterIdx = 0;
+    while (letterIdx < runes.length &&
+        _leadingQuoteChars.contains(String.fromCharCode(runes[letterIdx]))) {
+      letterIdx++;
+    }
+    if (letterIdx >= runes.length) {
       return TextSpan(text: quote, style: bodyStyle);
     }
+    final baseChar = String.fromCharCode(runes[letterIdx]);
+    if (!_unicodeLetter.hasMatch(baseChar)) {
+      return TextSpan(text: quote, style: bodyStyle);
+    }
+    // Keep any trailing combining diacritical marks attached to the initial.
+    var clusterEnd = letterIdx + 1;
+    while (clusterEnd < runes.length &&
+        _unicodeCombiningMark.hasMatch(
+          String.fromCharCode(runes[clusterEnd]),
+        )) {
+      clusterEnd++;
+    }
+
+    final prefix = letterIdx > 0
+        ? String.fromCharCodes(runes.sublist(0, letterIdx))
+        : '';
+    final initialCluster = String.fromCharCodes(
+      runes.sublist(letterIdx, clusterEnd),
+    );
+    final rest = String.fromCharCodes(runes.sublist(clusterEnd));
+
     return TextSpan(
       children: [
+        if (prefix.isNotEmpty)
+          TextSpan(
+            text: prefix,
+            style: bodyStyle.copyWith(color: accentColor),
+          ),
         TextSpan(
-          text: firstChar,
+          text: initialCluster,
           style: bodyStyle.copyWith(
             fontFamily: 'CinzelDecorative',
             fontSize: (bodyStyle.fontSize ?? 18.0) * 1.58,
@@ -199,6 +260,7 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
     final Color folioBg = isDark
         ? theme.colorScheme.surface
         : _parchmentLightBg;
+    final Color starColor = isDark ? _goldStarDark : _goldStarLight;
     final Color washBase = bookStyle.isLightBinding && !isDark
         ? bookStyle.accentGold
         : bookStyle.bindingColor;
@@ -262,35 +324,6 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
             ),
           ),
 
-          // Delicate vertical reading progress rail along the far right edge
-          if (widget.progressFraction != null)
-            PositionedDirectional(
-              end: 3,
-              top: 28,
-              bottom: 112,
-              child: IgnorePointer(
-                child: Container(
-                  width: 2.5,
-                  decoration: BoxDecoration(
-                    color: hairlineBorder,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: FractionallySizedBox(
-                      heightFactor: widget.progressFraction!.clamp(0.04, 1.0),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: accentColor,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
           // Main Folio Column
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -312,254 +345,353 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                 ),
               ),
 
-              // Center Folio Body + Right Vertical Action Rail
+              // Center Folio Body + Right Vertical Action Rail + Scoped Progress Rail
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Left Editorial Reading Column
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            return SingleChildScrollView(
-                              physics: const BouncingScrollPhysics(),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight: constraints.maxHeight,
+                child: Stack(
+                  children: [
+                    if (widget.progressFraction != null)
+                      PositionedDirectional(
+                        end: 3,
+                        top: 12,
+                        bottom: 12,
+                        child: IgnorePointer(
+                          child: Container(
+                            width: 2.5,
+                            decoration: BoxDecoration(
+                              color: hairlineBorder,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: FractionallySizedBox(
+                                heightFactor: widget.progressFraction!.clamp(
+                                  0.04,
+                                  1.0,
                                 ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (widget
-                                        .passage
-                                        .sectionTitle
-                                        .isNotEmpty) ...[
-                                      Row(
-                                        children: [
-                                          Container(
-                                            width: 6,
-                                            height: 6,
-                                            decoration: BoxDecoration(
-                                              color: accentColor,
-                                              shape: BoxShape.circle,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: accentColor,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Left Editorial Reading Column
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                return SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: constraints.maxHeight,
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (widget
+                                            .passage
+                                            .sectionTitle
+                                            .isNotEmpty) ...[
+                                          Row(
+                                            children: [
+                                              Container(
+                                                width: 6,
+                                                height: 6,
+                                                decoration: BoxDecoration(
+                                                  color: accentColor,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 7),
+                                              Expanded(
+                                                child: Text(
+                                                  widget.passage.sectionTitle
+                                                      .toUpperCase(),
+                                                  style: theme
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        letterSpacing: 1.2,
+                                                        color: accentColor,
+                                                      ),
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 14),
+                                        ],
+                                        GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onDoubleTap: _handleDoubleTap,
+                                          child: Text.rich(
+                                            _buildIlluminatedQuoteSpan(
+                                              quoteText,
+                                              quoteBodyStyle,
+                                              accentColor,
                                             ),
                                           ),
-                                          const SizedBox(width: 7),
-                                          Expanded(
-                                            child: Text(
-                                              widget.passage.sectionTitle
-                                                  .toUpperCase(),
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.w700,
-                                                    letterSpacing: 1.2,
-                                                    color: accentColor,
+                                        ),
+                                        if (widget
+                                            .passage
+                                            .oneSentenceSummary
+                                            .isNotEmpty) ...[
+                                          const SizedBox(height: 18),
+                                          Semantics(
+                                            button: true,
+                                            expanded: _showReflection,
+                                            child: InkWell(
+                                              key: const Key(
+                                                'folio_reflection_toggle',
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              onTap: () {
+                                                setState(() {
+                                                  _showReflection =
+                                                      !_showReflection;
+                                                });
+                                              },
+                                              child: Container(
+                                                padding: const EdgeInsets.only(
+                                                  top: 10,
+                                                  bottom: 4,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  border: Border(
+                                                    top: BorderSide(
+                                                      color: hairlineBorder,
+                                                    ),
                                                   ),
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Row(
+                                                      children: [
+                                                        Icon(
+                                                          Icons
+                                                              .auto_awesome_rounded,
+                                                          size: 13,
+                                                          color: accentColor,
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 5,
+                                                        ),
+                                                        Expanded(
+                                                          child: Text(
+                                                            'REFLECTION',
+                                                            style: theme
+                                                                .textTheme
+                                                                .labelSmall
+                                                                ?.copyWith(
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                  letterSpacing:
+                                                                      1.1,
+                                                                  color:
+                                                                      accentColor,
+                                                                ),
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                          ),
+                                                        ),
+                                                        Icon(
+                                                          _showReflection
+                                                              ? Icons
+                                                                    .keyboard_arrow_up_rounded
+                                                              : Icons
+                                                                    .keyboard_arrow_down_rounded,
+                                                          size: 16,
+                                                          color: theme
+                                                              .colorScheme
+                                                              .onSurfaceVariant,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    if (_showReflection) ...[
+                                                      const SizedBox(height: 6),
+                                                      Text(
+                                                        widget
+                                                            .passage
+                                                            .oneSentenceSummary,
+                                                        style: theme
+                                                            .textTheme
+                                                            .bodySmall
+                                                            ?.copyWith(
+                                                              fontStyle:
+                                                                  FontStyle
+                                                                      .italic,
+                                                              height: 1.45,
+                                                              color: theme
+                                                                  .colorScheme
+                                                                  .onSurfaceVariant,
+                                                            ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ],
-                                      ),
-                                      const SizedBox(height: 14),
-                                    ],
-                                    GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onDoubleTap: _handleDoubleTap,
-                                      child: Text.rich(
-                                        _buildIlluminatedQuoteSpan(
-                                          quoteText,
-                                          quoteBodyStyle,
-                                          accentColor,
-                                        ),
-                                      ),
+                                      ],
                                     ),
-                                    if (widget
-                                        .passage
-                                        .oneSentenceSummary
-                                        .isNotEmpty) ...[
-                                      const SizedBox(height: 18),
-                                      InkWell(
-                                        key: const Key(
-                                          'folio_reflection_toggle',
-                                        ),
-                                        borderRadius: BorderRadius.circular(8),
-                                        onTap: () {
-                                          setState(() {
-                                            _showReflection = !_showReflection;
-                                          });
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.only(
-                                            top: 10,
-                                            bottom: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            border: Border(
-                                              top: BorderSide(
-                                                color: hairlineBorder,
-                                              ),
-                                            ),
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  Icon(
-                                                    Icons.auto_awesome_rounded,
-                                                    size: 13,
-                                                    color: accentColor,
-                                                  ),
-                                                  const SizedBox(width: 5),
-                                                  Text(
-                                                    'REFLECTION',
-                                                    style: theme
-                                                        .textTheme
-                                                        .labelSmall
-                                                        ?.copyWith(
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                          letterSpacing: 1.1,
-                                                          color: accentColor,
-                                                        ),
-                                                  ),
-                                                  const Spacer(),
-                                                  Icon(
-                                                    _showReflection
-                                                        ? Icons
-                                                              .keyboard_arrow_up_rounded
-                                                        : Icons
-                                                              .keyboard_arrow_down_rounded,
-                                                    size: 16,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
-                                                  ),
-                                                ],
-                                              ),
-                                              if (_showReflection) ...[
-                                                const SizedBox(height: 6),
-                                                Text(
-                                                  widget
-                                                      .passage
-                                                      .oneSentenceSummary,
-                                                  style: theme
-                                                      .textTheme
-                                                      .bodySmall
-                                                      ?.copyWith(
-                                                        fontStyle:
-                                                            FontStyle.italic,
-                                                        height: 1.45,
-                                                        color: theme
-                                                            .colorScheme
-                                                            .onSurfaceVariant,
-                                                      ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
 
-                      // Compact Right TikTok-Style Vertical Action Rail
-                      SizedBox(
-                        width: 54,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            // Miniature Book Cover -> Book Detail Sheet / Desk
-                            _RailBookCoverAction(
-                              key: const Key('folio_rail_book_cover'),
-                              bookItem: bookItem,
-                              isOnDesk: widget.isOnDesk,
-                              labelColor: theme.colorScheme.onSurfaceVariant,
-                              onTap:
-                                  widget.onOpenBookSheet ??
-                                  widget.onOpenReaderContext,
+                          // Compact Scrollable Right TikTok-Style Vertical Action Rail
+                          SizedBox(
+                            width: 56,
+                            child: LayoutBuilder(
+                              builder: (railCtx, railConstraints) {
+                                return SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: railConstraints.maxHeight,
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        _RailBookCoverAction(
+                                          key: const Key(
+                                            'folio_rail_book_cover',
+                                          ),
+                                          bookItem: bookItem,
+                                          isOnDesk: widget.isOnDesk,
+                                          labelColor: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                          onTap:
+                                              widget.onOpenBookSheet ??
+                                              widget.onOpenReaderContext,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Semantics(
+                                          button: true,
+                                          toggled: widget.isBookmarked,
+                                          child: _RailIconAction(
+                                            key: const Key(
+                                              'folio_rail_star_button',
+                                            ),
+                                            icon: widget.isBookmarked
+                                                ? Icons.star_rounded
+                                                : Icons.star_border_rounded,
+                                            label: widget.isBookmarked
+                                                ? 'Saved'
+                                                : 'Star',
+                                            tooltip: widget.isBookmarked
+                                                ? 'Remove from favorites'
+                                                : 'Save to favorites',
+                                            iconColor: widget.isBookmarked
+                                                ? starColor
+                                                : theme.colorScheme.onSurface,
+                                            bgColor: widget.isBookmarked
+                                                ? starColor.withValues(
+                                                    alpha: 0.14,
+                                                  )
+                                                : railChipBg,
+                                            borderColor: widget.isBookmarked
+                                                ? starColor.withValues(
+                                                    alpha: 0.55,
+                                                  )
+                                                : hairlineBorder,
+                                            labelColor: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            onTap: widget.onToggleBookmark,
+                                          ),
+                                        ),
+                                        if (widget.onOpenNotes != null) ...[
+                                          const SizedBox(height: 10),
+                                          _RailIconAction(
+                                            key: const Key(
+                                              'folio_rail_note_button',
+                                            ),
+                                            icon: Icons.edit_note_rounded,
+                                            label: widget.noteCount > 0
+                                                ? '${widget.noteCount} ${widget.noteCount == 1 ? 'Note' : 'Notes'}'
+                                                : 'Note',
+                                            tooltip: 'Passage notes',
+                                            iconColor: widget.noteCount > 0
+                                                ? accentColor
+                                                : theme.colorScheme.onSurface,
+                                            bgColor: widget.noteCount > 0
+                                                ? accentColor.withValues(
+                                                    alpha: 0.14,
+                                                  )
+                                                : railChipBg,
+                                            borderColor: widget.noteCount > 0
+                                                ? accentColor.withValues(
+                                                    alpha: 0.45,
+                                                  )
+                                                : hairlineBorder,
+                                            labelColor: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            onTap: widget.onOpenNotes!,
+                                          ),
+                                        ],
+                                        if (widget.onShare != null) ...[
+                                          const SizedBox(height: 10),
+                                          _RailIconAction(
+                                            key: const Key(
+                                              'folio_rail_share_button',
+                                            ),
+                                            icon: Icons.ios_share_rounded,
+                                            label: 'Copy',
+                                            tooltip: 'Copy passage',
+                                            iconColor:
+                                                theme.colorScheme.onSurface,
+                                            bgColor: railChipBg,
+                                            borderColor: hairlineBorder,
+                                            labelColor: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            onTap: widget.onShare!,
+                                          ),
+                                        ],
+                                        const SizedBox(height: 4),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                            const SizedBox(height: 14),
-                            // Star Favorite
-                            _RailIconAction(
-                              key: const Key('folio_rail_star_button'),
-                              icon: widget.isBookmarked
-                                  ? Icons.star_rounded
-                                  : Icons.star_border_rounded,
-                              label: widget.isBookmarked ? 'Saved' : 'Star',
-                              tooltip: widget.isBookmarked
-                                  ? 'Remove from favorites'
-                                  : 'Save to favorites',
-                              iconColor: widget.isBookmarked
-                                  ? _goldStarColor
-                                  : theme.colorScheme.onSurface,
-                              bgColor: widget.isBookmarked
-                                  ? _goldStarColor.withValues(alpha: 0.16)
-                                  : railChipBg,
-                              borderColor: widget.isBookmarked
-                                  ? _goldStarColor.withValues(alpha: 0.55)
-                                  : hairlineBorder,
-                              labelColor: theme.colorScheme.onSurfaceVariant,
-                              onTap: widget.onToggleBookmark,
-                            ),
-                            if (widget.onOpenNotes != null) ...[
-                              const SizedBox(height: 12),
-                              _RailIconAction(
-                                key: const Key('folio_rail_note_button'),
-                                icon: Icons.edit_note_rounded,
-                                label: widget.noteCount > 0
-                                    ? '${widget.noteCount} ${widget.noteCount == 1 ? 'Note' : 'Notes'}'
-                                    : 'Note',
-                                tooltip: 'Passage notes',
-                                iconColor: widget.noteCount > 0
-                                    ? accentColor
-                                    : theme.colorScheme.onSurface,
-                                bgColor: widget.noteCount > 0
-                                    ? accentColor.withValues(alpha: 0.14)
-                                    : railChipBg,
-                                borderColor: widget.noteCount > 0
-                                    ? accentColor.withValues(alpha: 0.45)
-                                    : hairlineBorder,
-                                labelColor: theme.colorScheme.onSurfaceVariant,
-                                onTap: widget.onOpenNotes!,
-                              ),
-                            ],
-                            if (widget.onShare != null) ...[
-                              const SizedBox(height: 12),
-                              _RailIconAction(
-                                key: const Key('folio_rail_share_button'),
-                                icon: Icons.ios_share_rounded,
-                                label: 'Copy',
-                                tooltip: 'Copy passage',
-                                iconColor: theme.colorScheme.onSurface,
-                                bgColor: railChipBg,
-                                borderColor: hairlineBorder,
-                                labelColor: theme.colorScheme.onSurfaceVariant,
-                                onTap: widget.onShare!,
-                              ),
-                            ],
-                            const SizedBox(height: 4),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
 
-              // Bottom Attribution Dock + Read in Context + Tappable Theme Chips
+              // Bottom Attribution Dock + Responsive Read in Context + Tappable Theme Chips
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 12, 16, 16),
                 decoration: BoxDecoration(
@@ -567,81 +699,85 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                   border: Border(top: BorderSide(color: hairlineBorder)),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              InkWell(
-                                borderRadius: BorderRadius.circular(6),
-                                onTap: widget.onOpenBookSheet,
-                                child: Text(
-                                  widget.passage.bookTitle,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.onSurface,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                    LayoutBuilder(
+                      builder: (dockCtx, dockConstraints) {
+                        final textScale = MediaQuery.textScalerOf(
+                          dockCtx,
+                        ).scale(1.0);
+                        final stackDock =
+                            dockConstraints.maxWidth < 360 || textScale >= 1.35;
+
+                        final attributionColumn = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: widget.onOpenBookSheet,
+                              child: Text(
+                                widget.passage.bookTitle,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.colorScheme.onSurface,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 2),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(6),
-                                onTap: hasSaintTap
-                                    ? () => widget.onShowSaintDetails!(
-                                        widget.passage.authorSaintId!,
-                                      )
-                                    : null,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 2,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          displayAuthor,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                                color: hasSaintTap
-                                                    ? accentColor
-                                                    : theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                                decoration: hasSaintTap
-                                                    ? TextDecoration.underline
-                                                    : TextDecoration.none,
-                                                decorationColor: accentColor
-                                                    .withValues(alpha: 0.45),
-                                              ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                            ),
+                            const SizedBox(height: 2),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: hasSaintTap
+                                  ? () => widget.onShowSaintDetails!(
+                                      widget.passage.authorSaintId!,
+                                    )
+                                  : null,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        displayAuthor,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                              color: hasSaintTap
+                                                  ? accentColor
+                                                  : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                              decoration: hasSaintTap
+                                                  ? TextDecoration.underline
+                                                  : TextDecoration.none,
+                                              decorationColor: accentColor
+                                                  .withValues(alpha: 0.45),
+                                            ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      if (hasSaintTap) ...[
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          Icons.auto_awesome,
-                                          size: 12,
-                                          color: accentColor,
-                                        ),
-                                      ],
+                                    ),
+                                    if (hasSaintTap) ...[
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.auto_awesome,
+                                        size: 12,
+                                        color: accentColor,
+                                      ),
                                     ],
-                                  ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        FilledButton.icon(
+                            ),
+                          ],
+                        );
+
+                        final readButton = FilledButton.icon(
                           key: const Key('folio_read_context_button'),
                           style: FilledButton.styleFrom(
                             backgroundColor: bookStyle.bindingColor,
@@ -661,9 +797,32 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                             Icons.auto_stories_rounded,
                             size: 16,
                           ),
-                          label: const Text('Read in Context'),
-                        ),
-                      ],
+                          label: const Text(
+                            'Read in Context',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+
+                        if (stackDock) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              attributionColumn,
+                              const SizedBox(height: 8),
+                              readButton,
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          children: [
+                            Expanded(child: attributionColumn),
+                            const SizedBox(width: 10),
+                            readButton,
+                          ],
+                        );
+                      },
                     ),
                     if (themeChips.isNotEmpty) ...[
                       const SizedBox(height: 10),
@@ -710,10 +869,10 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                       opacity: _burstOpacity.value,
                       child: Transform.scale(
                         scale: _burstScale.value,
-                        child: const Icon(
+                        child: Icon(
                           Icons.star_rounded,
                           size: 84,
-                          color: _goldStarColor,
+                          color: starColor,
                         ),
                       ),
                     ),
@@ -790,15 +949,19 @@ class _RailBookCoverAction extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              Text(
-                isOnDesk ? 'On Desk' : 'Book',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: labelColor,
+              MediaQuery.withClampedTextScaling(
+                minScaleFactor: 0.9,
+                maxScaleFactor: 1.2,
+                child: Text(
+                  isOnDesk ? 'On Desk' : 'Book',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: labelColor,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
@@ -837,31 +1000,39 @@ class _RailIconAction extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
         onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: bgColor,
-                shape: BoxShape.circle,
-                border: Border.all(color: borderColor),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: borderColor),
+                ),
+                child: Icon(icon, size: 20, color: iconColor),
               ),
-              child: Icon(icon, size: 20, color: iconColor),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: labelColor,
+              const SizedBox(height: 3),
+              MediaQuery.withClampedTextScaling(
+                minScaleFactor: 0.9,
+                maxScaleFactor: 1.2,
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: labelColor,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

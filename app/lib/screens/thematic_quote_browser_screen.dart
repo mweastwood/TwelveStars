@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,9 +49,11 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
   Set<String> _deskBookIds = const {};
   Map<String, BookReadingPosition> _readingPositionsByBook = const {};
   Map<String, List<LibraryRibbon>> _ribbonsByBook = const {};
-  double _fontSize = kDefaultReaderFontSize;
+  late double _fontSize;
   int _loadGeneration = 0;
   bool _hasPinnedInitialPassage = false;
+  bool _isOpeningModal = false;
+  final Set<String> _inFlightBookmarkKeys = <String>{};
 
   @override
   void onUserSettingsChanged(UserSettings settings) {
@@ -65,9 +68,29 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     super.initState();
     _selectedThemeId =
         widget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
+    _fontSize = sanitizeReaderFontSize(currentSettings.fontSize);
     _pageController = PageController();
     _loadPersistedFontSize();
     _loadThemeData();
+  }
+
+  @override
+  void didUpdateWidget(covariant ThematicQuoteBrowserScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextTheme =
+        widget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
+    final oldTheme =
+        oldWidget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
+    final passageChanged =
+        (widget.initialPassage == null) != (oldWidget.initialPassage == null) ||
+        (widget.initialPassage != null &&
+            oldWidget.initialPassage != null &&
+            !_samePassage(widget.initialPassage!, oldWidget.initialPassage!));
+    if (nextTheme != oldTheme || passageChanged) {
+      _selectedThemeId = nextTheme;
+      _hasPinnedInitialPassage = false;
+      _loadThemeData(reshuffle: true, pinInitialPassage: true);
+    }
   }
 
   @override
@@ -124,8 +147,13 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
   bool _samePassage(ThematicPassage a, ThematicPassage b) {
     return a.bookId == b.bookId &&
         a.sectionId == b.sectionId &&
-        a.itemIndex == b.itemIndex;
+        a.itemIndex == b.itemIndex &&
+        a.keyExcerpt == b.keyExcerpt &&
+        a.primaryTheme == b.primaryTheme;
   }
+
+  String _bookmarkLockKey(ThematicPassage p) =>
+      '${p.bookId}|${p.sectionId}|${p.itemIndex}';
 
   Future<void> _loadThemeData({
     bool reshuffle = true,
@@ -211,6 +239,8 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
   }
 
   Future<void> _toggleBookmark(ThematicPassage passage) async {
+    final lockKey = _bookmarkLockKey(passage);
+    if (!_inFlightBookmarkKeys.add(lockKey)) return;
     try {
       final result = await ThematicBookmarkHelper.togglePassageBookmark(
         passage: passage,
@@ -243,6 +273,8 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
           ),
         );
       }
+    } finally {
+      _inFlightBookmarkKeys.remove(lockKey);
     }
   }
 
@@ -260,188 +292,35 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
   }
 
   Future<void> _openPassageNotesSheet(ThematicPassage passage) async {
-    final controller = TextEditingController();
-    var isSaving = false;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (modalCtx, setModalState) {
-            final theme = Theme.of(modalCtx);
-            final passageComments = ThematicBookmarkHelper.commentsForPassage(
-              passage,
-              _comments,
-            );
-            final bottomInset = MediaQuery.of(modalCtx).viewInsets.bottom;
-
-            return Padding(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.edit_note_rounded,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Passage Notes',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 20),
-                          tooltip: 'Close',
-                          onPressed: () => Navigator.of(modalCtx).pop(),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      passage.sectionTitle.isNotEmpty
-                          ? '${passage.bookTitle} · ${passage.sectionTitle}'
-                          : passage.bookTitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 12),
-                    if (passageComments.isNotEmpty) ...[
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 200),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: passageComments.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 8),
-                          itemBuilder: (_, i) {
-                            final c = passageComments[i];
-                            return Container(
-                              padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: theme.colorScheme.outlineVariant
-                                      .withValues(alpha: 0.5),
-                                ),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      c.commentText,
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Delete note',
-                                    visualDensity: VisualDensity.compact,
-                                    icon: Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: 18,
-                                      color: theme.colorScheme.error,
-                                    ),
-                                    onPressed: () async {
-                                      await BibleDatabaseHelper.db
-                                          .deleteComment(c.id);
-                                      final updated = await BibleDatabaseHelper
-                                          .db
-                                          .getLibraryComments();
-                                      if (!mounted) return;
-                                      setState(() => _comments = updated);
-                                      if (modalCtx.mounted) {
-                                        setModalState(() {});
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    TextField(
-                      key: const Key('passage_note_text_field'),
-                      controller: controller,
-                      minLines: 2,
-                      maxLines: 4,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(
-                        hintText: 'Write a personal reflection or note…',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      key: const Key('passage_note_save_button'),
-                      onPressed: isSaving
-                          ? null
-                          : () async {
-                              final text = controller.text.trim();
-                              if (text.isEmpty) return;
-                              setModalState(() => isSaving = true);
-                              try {
-                                final updated =
-                                    await ThematicBookmarkHelper.savePassageComment(
-                                      passage: passage,
-                                      commentText: text,
-                                    );
-                                controller.clear();
-                                if (!mounted) return;
-                                setState(() => _comments = updated);
-                                HapticFeedback.lightImpact();
-                              } finally {
-                                if (modalCtx.mounted) {
-                                  setModalState(() => isSaving = false);
-                                }
-                              }
-                            },
-                      icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text('Save Note'),
-                    ),
-                  ],
-                ),
-              ),
-            );
+    if (_isOpeningModal) return;
+    _isOpeningModal = true;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (sheetCtx) => _PassageNotesSheet(
+          passage: passage,
+          initialComments: ThematicBookmarkHelper.commentsForPassage(
+            passage,
+            _comments,
+          ),
+          onCommentsUpdated: (allLibraryComments) {
+            if (!mounted) return;
+            setState(() => _comments = allLibraryComments);
           },
-        );
-      },
-    );
-    controller.dispose();
+        ),
+      );
+    } finally {
+      _isOpeningModal = false;
+    }
   }
 
   Future<void> _openBookDetailSheet(ThematicPassage passage) async {
+    if (_isOpeningModal) return;
     final target = ThematicBookmarkHelper.resolveReaderLaunchTarget(
       passage,
       fallbackIfMissing: true,
@@ -451,33 +330,42 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     final isOnDesk = _deskBookIds.contains(bookItem.id);
     final bookStreamId = ThematicHelper.bookStreamId(bookItem.id);
 
-    await LibraryBookDetailSheet.show(
-      context,
-      bookItem: bookItem,
-      isOnDesk: isOnDesk,
-      readingPosition: _readingPositionsByBook[bookItem.id],
-      ribbons: _ribbonsByBook[bookItem.id] ?? const [],
-      onToggleDesk: (addToDesk) async {
-        if (addToDesk) {
-          await BibleDatabaseHelper.db.addBookToDesk(bookItem.id);
-          HapticFeedback.lightImpact();
-        } else {
-          await BibleDatabaseHelper.db.removeBookFromDesk(bookItem.id);
-        }
-        await _loadUserState();
-      },
-      onSwipePassages: _selectedThemeId == bookStreamId
-          ? null
-          : () => _selectTheme(bookStreamId),
-      onOpenReader: (book, {volumeKey, assetPath, sectionId, sectionIndex}) =>
-          _pushReader(
-            book,
-            volumeKey: volumeKey,
-            assetPath: assetPath,
-            sectionId: sectionId,
-            sectionIndex: sectionIndex,
-          ),
-    );
+    _isOpeningModal = true;
+    try {
+      await LibraryBookDetailSheet.show(
+        context,
+        bookItem: bookItem,
+        isOnDesk: isOnDesk,
+        readingPosition: _readingPositionsByBook[bookItem.id],
+        ribbons: _ribbonsByBook[bookItem.id] ?? const [],
+        onToggleDesk: (addToDesk) async {
+          if (addToDesk) {
+            await BibleDatabaseHelper.db.addBookToDesk(bookItem.id);
+            HapticFeedback.lightImpact();
+          } else {
+            await BibleDatabaseHelper.db.removeBookFromDesk(bookItem.id);
+          }
+          await _loadUserState();
+          if (mounted &&
+              _selectedThemeId == ThematicHelper.deskPassagesStreamId) {
+            await _loadThemeData(reshuffle: false, pinInitialPassage: false);
+          }
+        },
+        onSwipePassages: _selectedThemeId == bookStreamId
+            ? null
+            : () => _selectTheme(bookStreamId),
+        onOpenReader: (book, {volumeKey, assetPath, sectionId, sectionIndex}) =>
+            _pushReader(
+              book,
+              volumeKey: volumeKey,
+              assetPath: assetPath,
+              sectionId: sectionId,
+              sectionIndex: sectionIndex,
+            ),
+      );
+    } finally {
+      _isOpeningModal = false;
+    }
   }
 
   void _openReaderContext(ThematicPassage passage) {
@@ -562,14 +450,25 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
               ),
             ),
           );
-    navFuture.then((_) => _loadUserState());
+    navFuture.then((_) async {
+      if (!mounted) return;
+      final prevDesk = Set<String>.from(_deskBookIds);
+      await _loadUserState();
+      if (mounted &&
+          _selectedThemeId == ThematicHelper.deskPassagesStreamId &&
+          !setEquals(prevDesk, _deskBookIds)) {
+        await _loadThemeData(reshuffle: false, pinInitialPassage: false);
+      }
+    });
   }
 
-  void _showSaintSheet(String saintId) async {
+  Future<void> _showSaintSheet(String saintId) async {
+    if (_isOpeningModal) return;
+    _isOpeningModal = true;
     try {
       final saint = await SaintDatabase.getSaintById(saintId);
       if (saint != null && mounted) {
-        showModalBottomSheet(
+        await showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
           shape: const RoundedRectangleBorder(
@@ -578,19 +477,28 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
           builder: (ctx) => SaintDetailsSheet(saint: saint),
         );
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _isOpeningModal = false;
+    }
   }
 
-  void _showThemePickerSheet() {
-    ThematicThemePickerSheet.show(
-      context,
-      selectedThemeId: _selectedThemeId,
-      themeCounts: _themeCounts,
-      totalPassageCount: _totalPassageCount,
-      deskPassageCount: _deskPassageCount,
-      deskBookCount: _deskBookIds.length,
-      onThemeSelected: _selectTheme,
-    );
+  Future<void> _showThemePickerSheet() async {
+    if (_isOpeningModal) return;
+    _isOpeningModal = true;
+    try {
+      await ThematicThemePickerSheet.show(
+        context,
+        selectedThemeId: _selectedThemeId,
+        themeCounts: _themeCounts,
+        totalPassageCount: _totalPassageCount,
+        deskPassageCount: _deskPassageCount,
+        deskBookCount: _deskBookIds.length,
+        onThemeSelected: _selectTheme,
+      );
+    } finally {
+      _isOpeningModal = false;
+    }
   }
 
   Widget _buildThemeSelectorButton(ThemeData theme, String streamTitle) {
@@ -812,6 +720,249 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
               onPressed: _showThemePickerSheet,
               icon: const Icon(Icons.auto_awesome_rounded),
               label: const Text('Change Theme'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dedicated StatefulWidget for the Passage Notes modal sheet so its
+/// [TextEditingController] lives for the full route exit animation and is
+/// disposed safely in [State.dispose].
+class _PassageNotesSheet extends StatefulWidget {
+  final ThematicPassage passage;
+  final List<UserComment> initialComments;
+  final ValueChanged<List<UserComment>> onCommentsUpdated;
+
+  const _PassageNotesSheet({
+    required this.passage,
+    required this.initialComments,
+    required this.onCommentsUpdated,
+  });
+
+  @override
+  State<_PassageNotesSheet> createState() => _PassageNotesSheetState();
+}
+
+class _PassageNotesSheetState extends State<_PassageNotesSheet> {
+  final TextEditingController _controller = TextEditingController();
+  late List<UserComment> _passageComments;
+  bool _isSaving = false;
+  final Set<int> _deletingIds = <int>{};
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _passageComments = List<UserComment>.from(widget.initialComments);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveNote() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty || _isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
+    try {
+      final updatedAll = await ThematicBookmarkHelper.savePassageComment(
+        passage: widget.passage,
+        commentText: text,
+      );
+      widget.onCommentsUpdated(updatedAll);
+      if (!mounted) return;
+      _controller.clear();
+      setState(() {
+        _passageComments = ThematicBookmarkHelper.commentsForPassage(
+          widget.passage,
+          updatedAll,
+        );
+      });
+      HapticFeedback.lightImpact();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Could not save note. Please try again.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  Future<void> _deleteNote(int commentId) async {
+    if (!_deletingIds.add(commentId)) return;
+    setState(() => _errorMessage = null);
+    try {
+      await BibleDatabaseHelper.db.deleteComment(commentId);
+      final updatedAll = await BibleDatabaseHelper.db.getLibraryComments();
+      widget.onCommentsUpdated(updatedAll);
+      if (!mounted) return;
+      setState(() {
+        _passageComments = ThematicBookmarkHelper.commentsForPassage(
+          widget.passage,
+          updatedAll,
+        );
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Could not delete note. Please try again.';
+      });
+    } finally {
+      _deletingIds.remove(commentId);
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Icon(Icons.edit_note_rounded, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Passage Notes',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 20),
+                  tooltip: 'Close',
+                  onPressed: () {
+                    if (ModalRoute.of(context)?.isCurrent ?? false) {
+                      Navigator.of(context).pop();
+                    }
+                  },
+                ),
+              ],
+            ),
+            Text(
+              widget.passage.sectionTitle.isNotEmpty
+                  ? '${widget.passage.bookTitle} · ${widget.passage.sectionTitle}'
+                  : widget.passage.bookTitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 12),
+            if (_errorMessage != null) ...[
+              Text(
+                _errorMessage!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (_passageComments.isNotEmpty) ...[
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 200),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: _passageComments.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) {
+                    final c = _passageComments[i];
+                    final isDeleting = _deletingIds.contains(c.id);
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              c.commentText,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete note',
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: theme.colorScheme.error,
+                            ),
+                            onPressed: isDeleting
+                                ? null
+                                : () => _deleteNote(c.id),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              key: const Key('passage_note_text_field'),
+              controller: _controller,
+              minLines: 2,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Write a personal reflection or note…',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              key: const Key('passage_note_save_button'),
+              onPressed: _isSaving ? null : _saveNote,
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: const Text('Save Note'),
             ),
           ],
         ),

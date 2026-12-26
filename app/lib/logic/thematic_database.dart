@@ -49,19 +49,25 @@ class ThematicHelper {
     if (streamId == allPassagesStreamId) return 'All Passages';
     if (streamId == deskPassagesStreamId) return 'On Your Desk';
     if (streamId.startsWith(pillarStreamPrefix)) {
-      final groupId = streamId.substring(pillarStreamPrefix.length);
+      final groupId = streamId.substring(pillarStreamPrefix.length).trim();
       final group = ThematicTaxonomyData.getCategoryGroupById(groupId);
       if (group != null) return group.name;
+      return groupId.isNotEmpty ? groupId : 'Spiritual Theme';
     }
     if (streamId.startsWith(bookStreamPrefix)) {
-      final bookId = streamId.substring(bookStreamPrefix.length);
+      final bookId = streamId.substring(bookStreamPrefix.length).trim();
+      if (bookId.isEmpty) return 'Book Passages';
       final book = LibraryCatalog.findBookById(bookId, catalog: catalog);
       if (book != null) return book.title;
       final resolved = LibraryCatalog.resolveTarget(
         bookId: bookId,
         catalog: catalog,
       );
-      if (resolved != null) return resolved.book.title;
+      if (resolved != null) {
+        return resolved.volume != null
+            ? '${resolved.book.title}: ${resolved.volume!.shortName}'
+            : resolved.book.title;
+      }
       return bookId;
     }
     return getThemeTitle(streamId);
@@ -78,14 +84,45 @@ class ThematicHelper {
       return _cachedPassages!;
     }
 
+    if (forceReload) {
+      _cachedPassages = null;
+      _cachedThemeCounts = null;
+      _cachedTotalCount = null;
+    }
+
     try {
       if (forceReload) {
         await SearchDatabase.reset();
       }
       _cachedPassages = await SearchDatabase.loadAllThematicPassages();
+      _cachedTotalCount = _cachedPassages!.length;
       return _cachedPassages!;
     } catch (_) {
       return [];
+    }
+  }
+
+  /// Selects the deterministic daily featured passage for [date] in O(1) SQL
+  /// (`COUNT(*)` + `LIMIT 1 OFFSET ?`) without loading all 19k passages into
+  /// memory, while producing the exact same result as
+  /// `ThematicBookmarkHelper.selectDailyFeaturedPassage(allPassages, date)`.
+  static Future<ThematicPassage?> getDailyFeaturedPassage(DateTime date) async {
+    final seed = date.year * 10000 + date.month * 100 + date.day;
+    final inMemory = mockPassages ?? _cachedPassages;
+    if (inMemory != null) {
+      if (inMemory.isEmpty) return null;
+      final random = mockRandom ?? Random(seed);
+      return inMemory[random.nextInt(inMemory.length)];
+    }
+
+    final total = await getTotalPassageCount();
+    if (total <= 0) return null;
+    final random = mockRandom ?? Random(seed);
+    final offset = random.nextInt(total);
+    try {
+      return await SearchDatabase.getThematicPassageAtOffset(offset);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -131,7 +168,9 @@ class ThematicHelper {
     List<LibraryBookItem>? catalog,
   }) {
     final expanded = <String>{};
-    for (final bookId in canonicalBookIds) {
+    for (final rawBookId in canonicalBookIds) {
+      final bookId = rawBookId.trim();
+      if (bookId.isEmpty) continue;
       expanded.add(bookId);
       final book = LibraryCatalog.findBookById(bookId, catalog: catalog);
       if (book != null) {
@@ -160,6 +199,7 @@ class ThematicHelper {
   }) async {
     if (deskBookIds.isEmpty) return 0;
     final ids = _expandCatalogBookIds(deskBookIds, catalog: catalog);
+    if (ids.isEmpty) return 0;
     final inMemory = mockPassages ?? _cachedPassages;
     if (inMemory != null) {
       return inMemory.where((p) => ids.contains(p.bookId)).length;
@@ -221,7 +261,9 @@ class ThematicHelper {
         results = <ThematicPassage>[];
       } else {
         final expanded = _expandCatalogBookIds(deskBookIds, catalog: catalog);
-        if (inMemory != null) {
+        if (expanded.isEmpty) {
+          results = <ThematicPassage>[];
+        } else if (inMemory != null) {
           results = inMemory.where((p) => expanded.contains(p.bookId)).toList();
         } else {
           try {
@@ -234,7 +276,7 @@ class ThematicHelper {
         }
       }
     } else if (streamId.startsWith(pillarStreamPrefix)) {
-      final groupId = streamId.substring(pillarStreamPrefix.length);
+      final groupId = streamId.substring(pillarStreamPrefix.length).trim();
       final group = ThematicTaxonomyData.getCategoryGroupById(groupId);
       if (group == null) {
         results = <ThematicPassage>[];
@@ -259,17 +301,21 @@ class ThematicHelper {
         }
       }
     } else if (streamId.startsWith(bookStreamPrefix)) {
-      final bookId = streamId.substring(bookStreamPrefix.length);
-      final expanded = _expandCatalogBookIds([bookId], catalog: catalog);
-      if (inMemory != null) {
-        results = inMemory.where((p) => expanded.contains(p.bookId)).toList();
+      final bookId = streamId.substring(bookStreamPrefix.length).trim();
+      if (bookId.isEmpty) {
+        results = <ThematicPassage>[];
       } else {
-        try {
-          results = await SearchDatabase.getThematicPassagesForBooks(
-            expanded.toList(),
-          );
-        } catch (_) {
-          results = <ThematicPassage>[];
+        final expanded = _expandCatalogBookIds([bookId], catalog: catalog);
+        if (inMemory != null) {
+          results = inMemory.where((p) => expanded.contains(p.bookId)).toList();
+        } else {
+          try {
+            results = await SearchDatabase.getThematicPassagesForBooks(
+              expanded.toList(),
+            );
+          } catch (_) {
+            results = <ThematicPassage>[];
+          }
         }
       }
     } else {

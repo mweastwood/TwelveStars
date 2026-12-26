@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
-import 'package:twelve_stars/logic/thematic_bookmark_helper.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
@@ -72,6 +71,7 @@ class _LibraryTabState extends State<LibraryTab> {
   Map<String, List<LibraryRibbon>> _ribbonsByBook = const {};
 
   ThematicPassage? _featuredPassage;
+  bool _isOpeningPassages = false;
 
   List<LibraryBookItem> get _catalog =>
       widget.catalog ?? LibraryHelper.getCatalog();
@@ -115,17 +115,11 @@ class _LibraryTabState extends State<LibraryTab> {
 
   Future<void> _loadThematicPassages() async {
     try {
-      final passages = await ThematicHelper.loadAllPassages();
-      if (mounted) {
+      final now = LibraryTab.mockNow ?? DateTime.now();
+      final featured = await ThematicHelper.getDailyFeaturedPassage(now);
+      if (mounted && featured != null) {
         setState(() {
-          if (passages.isNotEmpty && _featuredPassage == null) {
-            final now = LibraryTab.mockNow ?? DateTime.now();
-            _featuredPassage =
-                ThematicBookmarkHelper.selectDailyFeaturedPassage(
-                  passages,
-                  now,
-                );
-          }
+          _featuredPassage = featured;
         });
       }
     } catch (_) {}
@@ -184,6 +178,8 @@ class _LibraryTabState extends State<LibraryTab> {
   }
 
   void _openThemeBrowser({String? themeId, ThematicPassage? initialPassage}) {
+    if (_isOpeningPassages) return;
+    _isOpeningPassages = true;
     final effectiveThemeId = themeId ?? ThematicHelper.allPassagesStreamId;
     final router = GoRouter.maybeOf(context);
     final Future<Object?> navFuture = router != null
@@ -202,11 +198,13 @@ class _LibraryTabState extends State<LibraryTab> {
               ),
             ),
           );
-    navFuture.then((_) {
+    navFuture.whenComplete(() {
+      _isOpeningPassages = false;
       if (!mounted) return;
       _loadLatestReadingPosition();
       _loadDeskBooks();
       _loadAllRibbons();
+      _loadThematicPassages();
     });
   }
 

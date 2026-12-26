@@ -71,7 +71,7 @@ class ThematicBookmarkHelper {
           LibraryHelper.getCachedBookData(assetPath) ??
           await LibraryHelper.loadBookData(
             assetPath,
-          ).timeout(const Duration(milliseconds: 100));
+          ).timeout(const Duration(milliseconds: 1000));
       final idx = cachedBook.sections.indexWhere(
         (s) => s.id == passage.sectionId,
       );
@@ -82,10 +82,8 @@ class ThematicBookmarkHelper {
 
   /// Toggles the bookmark state for [passage] in [BibleDatabaseHelper.db].
   ///
-  /// If any bookmark in [currentBookmarks] matches [passage]'s legacy or
-  /// canonical keys, all matching bookmarks are deleted; otherwise a new
-  /// canonical bookmark is inserted. Returns the new bookmarked status and
-  /// refreshed list of bookmarks.
+  /// Checks the latest bookmarks in [BibleDatabaseHelper.db] (merging with
+  /// [currentBookmarks]) so concurrent toggles cannot insert duplicate rows.
   static Future<
     ({bool isNowBookmarked, List<LibraryBookmark> updatedBookmarks})
   >
@@ -99,7 +97,12 @@ class ThematicBookmarkHelper {
       catalog: catalog,
     );
     final keys = bookmarkKeysForPassage(passage, catalog: catalog);
-    final matching = currentBookmarks
+    final liveBookmarks = await BibleDatabaseHelper.db.getLibraryBookmarks();
+    final combinedById = <int, LibraryBookmark>{
+      for (final b in currentBookmarks) b.id: b,
+      for (final b in liveBookmarks) b.id: b,
+    };
+    final matching = combinedById.values
         .where(
           (b) =>
               keys.any((k) => k.docId == b.documentId && k.nodeId == b.nodeId),
@@ -123,6 +126,14 @@ class ThematicBookmarkHelper {
         itemIndex: passage.itemIndex,
         volumeKey: target?.volumeKey,
       );
+      // Re-check after async section lookup so racing taps never double-insert.
+      final freshBookmarks = await BibleDatabaseHelper.db.getLibraryBookmarks();
+      final alreadySaved = freshBookmarks.any(
+        (b) => keys.any((k) => k.docId == b.documentId && k.nodeId == b.nodeId),
+      );
+      if (alreadySaved) {
+        return (isNowBookmarked: true, updatedBookmarks: freshBookmarks);
+      }
       final citation = passage.sectionTitle.isNotEmpty
           ? '${passage.bookTitle} — ${passage.sectionTitle}'
           : passage.bookTitle;
@@ -239,11 +250,18 @@ class ThematicBookmarkHelper {
     return BibleDatabaseHelper.db.getLibraryComments();
   }
 
-  /// Strips verbose translator parentheticals (e.g. `(Trans. E. Allison Peers)`)
-  /// for clean compact attribution while falling back to the raw string if empty.
+  /// Strips verbose translator/editor parentheticals (e.g.
+  /// `(Trans. E. Allison Peers)`) for clean compact attribution while falling
+  /// back to the raw string if stripping would leave it empty.
   static String formatDisplayAuthor(String rawAuthor) {
     final cleaned = rawAuthor
-        .replaceAll(RegExp(r'\s*\((?:Trans\.|Translated|Ed\.)[^)]*\)'), '')
+        .replaceAll(
+          RegExp(
+            r'\s*\((?:trans\.|translated|ed\.)(?:[^()]*|\([^()]*\))*\)',
+            caseSensitive: false,
+          ),
+          '',
+        )
         .trim();
     return cleaned.isNotEmpty ? cleaned : rawAuthor.trim();
   }

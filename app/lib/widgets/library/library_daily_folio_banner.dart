@@ -59,13 +59,18 @@ class LibraryDailyFolioBanner extends StatelessWidget {
         ? const Color(0xFFE8C87A).withValues(alpha: 0.24)
         : accentColor.withValues(alpha: 0.24);
 
-    final quoteText = passage.keyExcerpt.isNotEmpty
-        ? passage.keyExcerpt
-        : passage.fullText;
+    final rawQuote =
+        (passage.keyExcerpt.isNotEmpty ? passage.keyExcerpt : passage.fullText)
+            .trim();
+    final startsWithQuote =
+        rawQuote.isNotEmpty &&
+        const {'"', '“', "'", '‘', '«'}.contains(rawQuote[0]);
+    final displayQuote = startsWithQuote ? rawQuote : '“$rawQuote”';
     final author = ThematicBookmarkHelper.formatDisplayAuthor(passage.author);
 
     return Semantics(
       button: true,
+      excludeSemantics: true,
       label:
           "Today's Passage from ${passage.bookTitle} by $author. Tap to swipe passages.",
       child: Material(
@@ -181,7 +186,7 @@ class LibraryDailyFolioBanner extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '“$quoteText”',
+                                displayQuote,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   height: 1.38,
                                   fontWeight: FontWeight.w500,

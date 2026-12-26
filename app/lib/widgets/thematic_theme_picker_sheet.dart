@@ -146,6 +146,7 @@ class ThematicThemePickerSheet extends StatelessWidget {
           ? _buildCountBadge(theme, count, isSelected)
           : null,
       onTap: () {
+        if (!(ModalRoute.of(ctx)?.isCurrent ?? false)) return;
         Navigator.pop(ctx);
         onThemeSelected(streamId);
       },
@@ -185,13 +186,17 @@ class ThematicThemePickerSheet extends StatelessWidget {
                     color: theme.colorScheme.primary,
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    'Select Theme',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Text(
+                      'Select Theme',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Text(
                     '${ThematicHelper.allThemes.length} Themes',
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -306,6 +311,9 @@ class ThematicThemePickerSheet extends StatelessWidget {
                                 ),
                               ),
                               onTap: () {
+                                if (!(ModalRoute.of(ctx)?.isCurrent ?? false)) {
+                                  return;
+                                }
                                 Navigator.pop(ctx);
                                 onThemeSelected(pillarId);
                               },
@@ -342,6 +350,9 @@ class ThematicThemePickerSheet extends StatelessWidget {
                               isSelected,
                             ),
                             onTap: () {
+                              if (!(ModalRoute.of(ctx)?.isCurrent ?? false)) {
+                                return;
+                              }
                               Navigator.pop(ctx);
                               onThemeSelected(entry.key);
                             },
