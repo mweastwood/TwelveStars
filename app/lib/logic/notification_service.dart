@@ -720,8 +720,8 @@ class NotificationService {
         }
       }
 
-      final hour = userSettings.novenaReminderHour;
-      final minute = userSettings.novenaReminderMinute;
+      final hour = userSettings.novenaReminderHour.clamp(0, 23);
+      final minute = userSettings.novenaReminderMinute.clamp(0, 59);
       final scheduled = nextDailyTime(hour, minute, fromDate);
       final (title, body) = computeNovenaContent(active, catalog);
       await scheduleDailyNotification(

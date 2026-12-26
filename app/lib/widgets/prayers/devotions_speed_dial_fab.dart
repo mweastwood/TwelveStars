@@ -48,68 +48,89 @@ class _DevotionsSpeedDialFabState extends State<DevotionsSpeedDialFab> {
       builder: (context, map, _) {
         final activeCount = map.values.where((p) => p.isActive).length;
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (_expanded) ...[
-              _SpeedDialActionPill(
-                key: const Key('devotions_fab_novenas_action'),
-                onTap: () => _collapseAndRun(widget.onOpenNovenas),
-                borderColor: activeCount > 0
-                    ? goldColor
-                    : theme.colorScheme.outlineVariant,
-                leading: SaintSpriteImage(
-                  assetPath: 'assets/saints/joseph.png',
-                  size: 22,
-                  fallbackIcon: Icons.auto_awesome_rounded,
-                  fallbackColor: goldColor,
+        return PopScope(
+          canPop: !_expanded,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _expanded) {
+              setState(() => _expanded = false);
+            }
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (_expanded) ...[
+                _SpeedDialActionPill(
+                  key: const Key('devotions_fab_novenas_action'),
+                  onTap: () => _collapseAndRun(widget.onOpenNovenas),
+                  borderColor: activeCount > 0
+                      ? goldColor
+                      : theme.colorScheme.outlineVariant,
+                  leading: SaintSpriteImage(
+                    assetPath: 'assets/saints/joseph.png',
+                    size: 22,
+                    fallbackIcon: Icons.auto_awesome_rounded,
+                    fallbackColor: goldColor,
+                  ),
+                  label: 'Novenas',
+                  badge: activeCount > 0 ? '$activeCount active' : null,
+                  badgeColor: goldColor,
                 ),
-                label: 'Novenas',
-                badge: activeCount > 0 ? '$activeCount active' : null,
-                badgeColor: goldColor,
-              ),
-              const SizedBox(height: 10),
-              _SpeedDialActionPill(
-                key: const Key('devotions_fab_rosary_action'),
-                onTap: () => _collapseAndRun(widget.onOpenRosary),
-                borderColor: theme.colorScheme.outlineVariant,
-                leading: Icon(
-                  Icons.grain,
-                  size: 20,
-                  color: theme.colorScheme.primary,
+                const SizedBox(height: 10),
+                _SpeedDialActionPill(
+                  key: const Key('devotions_fab_rosary_action'),
+                  onTap: () => _collapseAndRun(widget.onOpenRosary),
+                  borderColor: theme.colorScheme.outlineVariant,
+                  leading: Icon(
+                    Icons.grain,
+                    size: 20,
+                    color: theme.colorScheme.primary,
+                  ),
+                  label: 'Start Rosary',
                 ),
-                label: 'Start Rosary',
+                const SizedBox(height: 12),
+              ],
+              Semantics(
+                expanded: _expanded,
+                label: _expanded
+                    ? 'Close devotions menu'
+                    : (activeCount > 0
+                          ? 'Devotions, $activeCount active novenas'
+                          : 'Devotions'),
+                child: FloatingActionButton.extended(
+                  key: const Key('devotions_speed_dial_fab'),
+                  heroTag: 'devotions_speed_dial_fab',
+                  tooltip: _expanded
+                      ? 'Close devotions menu'
+                      : 'Open devotions menu',
+                  onPressed: _toggle,
+                  icon: Icon(
+                    _expanded
+                        ? Icons.close_rounded
+                        : Icons.auto_awesome_rounded,
+                  ),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_expanded ? 'Close' : 'Devotions'),
+                      if (!_expanded && activeCount > 0) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          key: const Key('devotions_fab_active_dot'),
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: goldColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
             ],
-            FloatingActionButton.extended(
-              key: const Key('devotions_speed_dial_fab'),
-              heroTag: 'devotions_speed_dial_fab',
-              onPressed: _toggle,
-              icon: Icon(
-                _expanded ? Icons.close_rounded : Icons.auto_awesome_rounded,
-              ),
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_expanded ? 'Close' : 'Devotions'),
-                  if (!_expanded && activeCount > 0) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      key: const Key('devotions_fab_active_dot'),
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: goldColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
+          ),
         );
       },
     );

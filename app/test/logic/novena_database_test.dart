@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/notification_service.dart';
 import 'package:twelve_stars/logic/novenas/novena_database.dart';
+import 'package:twelve_stars/logic/novenas/novena_models.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 
 class _NoopNotificationsPlugin extends Fake
@@ -89,9 +90,22 @@ void main() {
               final day = n.dayContent(d)!;
               expect(day.day, d);
               expect(day.title, isNotEmpty);
+              expect(day.title.contains('\u2010'), isFalse);
               expect(day.meditation.length, greaterThan(40));
               expect(day.prayer.length, greaterThan(40));
-              expect(day.prayer.contains('etc.'), isFalse);
+              for (final field in [
+                day.title,
+                day.meditation,
+                day.prayer,
+                day.practice ?? '',
+                day.aspiration ?? '',
+              ]) {
+                expect(
+                  field.toLowerCase().contains('etc.'),
+                  isFalse,
+                  reason: '${n.id} day $d contains abbreviated "etc.": $field',
+                );
+              }
             }
           } else {
             expect(n.webUrl, startsWith('https://www.praymorenovenas.com/'));
@@ -173,6 +187,23 @@ void main() {
         expect(done.completedAt, isNotNull);
         expect(ctrl.activeCount, 0);
 
+        // Updating intention also trims whitespace.
+        await ctrl.startOrUpdateIntention(
+          'novena-of-grace',
+          intention: '  For family peace  ',
+        );
+        expect(
+          ctrl.progressFor('novena-of-grace')?.intention,
+          'For family peace',
+        );
+
+        // Uncompleting a completed day clears completedAt and restores active state.
+        final reopened = await ctrl.toggleDayComplete('novena-of-grace', 9);
+        expect(reopened.isComplete, isFalse);
+        expect(reopened.completedAt, isNull);
+        expect(ctrl.activeCount, 1);
+        await ctrl.toggleDayComplete('novena-of-grace', 9);
+
         // Reload from fresh SQLite read verifies persistence.
         ctrl.resetForTesting();
         await ctrl.load(force: true);
@@ -195,5 +226,38 @@ void main() {
         expect(ctrl.activeCount, 0);
       },
     );
+
+    test(
+      'serializes overlapping mutations without losing writes and deduplicates loads',
+      () async {
+        final ctrl = NovenaTrackerController.instance;
+        await Future.wait([
+          ctrl.load(),
+          ctrl.toggleDayComplete('st-joseph', 1),
+          ctrl.toggleDayComplete('st-joseph', 2),
+          ctrl.toggleDayComplete('st-joseph', 3),
+          ctrl.startOrUpdateIntention('st-joseph', intention: '  For work  '),
+        ]);
+
+        final progress = ctrl.progressFor('st-joseph');
+        expect(progress, isNotNull);
+        expect(progress!.completedDays, {1, 2, 3});
+        expect(progress.intention, 'For work');
+
+        ctrl.resetForTesting();
+        await ctrl.load(force: true);
+        expect(ctrl.progressFor('st-joseph')?.completedDays, {1, 2, 3});
+        expect(ctrl.progressFor('st-joseph')?.intention, 'For work');
+      },
+    );
+
+    test('sanitizes malformed completedDays strings cleanly', () {
+      expect(NovenaProgress.parseCompletedDays('1,abc,0,10,3,3, ,9'), {
+        1,
+        3,
+        9,
+      });
+      expect(NovenaProgress.parseCompletedDays(''), isEmpty);
+    });
   });
 }

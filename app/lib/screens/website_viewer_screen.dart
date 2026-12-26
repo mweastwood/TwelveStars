@@ -94,6 +94,48 @@ class WebsiteViewerScreen extends StatefulWidget {
 ''';
   }
 
+  /// Returns true when [currentUrl] still points to the same host and path as
+  /// [initialUrl] (ignoring `#fragment` and trailing slashes), preventing
+  /// fragment auto-scroll from firing after the user navigates to another page.
+  @visibleForTesting
+  static bool isSamePageTarget(String currentUrl, String initialUrl) {
+    final cur = Uri.tryParse(currentUrl);
+    final init = Uri.tryParse(initialUrl);
+    if (cur == null || init == null) return false;
+    String normPath(String p) =>
+        p.length > 1 && p.endsWith('/') ? p.substring(0, p.length - 1) : p;
+    return cur.host.toLowerCase() == init.host.toLowerCase() &&
+        normPath(cur.path) == normPath(init.path);
+  }
+
+  /// Builds safe DOM-lookup JavaScript to scroll to a URL `#fragment` anchor,
+  /// decoding percent-encoded characters safely without selector interpolation.
+  @visibleForTesting
+  static String? buildScrollToFragmentJs(String rawFragment) {
+    final trimmed = rawFragment.trim();
+    if (trimmed.isEmpty) return null;
+    String decoded;
+    try {
+      decoded = Uri.decodeComponent(trimmed);
+    } catch (_) {
+      decoded = trimmed;
+    }
+    final encoded = jsonEncode(decoded);
+    return '''
+(function() {
+  try {
+    var id = $encoded;
+    var el = document.getElementById(id) || document.getElementsByName(id)[0];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return true;
+    }
+  } catch (e) {}
+  return false;
+})();
+''';
+  }
+
   @override
   State<WebsiteViewerScreen> createState() => _WebsiteViewerScreenState();
 }
@@ -140,8 +182,16 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
     }
   }
 
+  bool _isScrollingToParagraph = false;
+
   Future<void> _maybeScrollToParagraph() async {
-    if (_hasError || _didScrollToParagraph || _controller == null) {
+    if (_hasError ||
+        _didScrollToParagraph ||
+        _isScrollingToParagraph ||
+        _controller == null) {
+      return;
+    }
+    if (!WebsiteViewerScreen.isSamePageTarget(_currentUrl, widget.url)) {
       return;
     }
     final para = WebsiteViewerScreen.normalizeParagraphTarget(
@@ -151,27 +201,12 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
     if (para.isNotEmpty) {
       js = WebsiteViewerScreen.buildScrollToParagraphJs(para);
     } else {
-      final fragment = Uri.tryParse(widget.url)?.fragment.trim() ?? '';
-      if (fragment.isNotEmpty) {
-        final encoded = jsonEncode(fragment);
-        js =
-            '''
-(function() {
-  try {
-    var id = $encoded;
-    var el = document.getElementById(id) || document.getElementsByName(id)[0];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return true;
-    }
-  } catch (e) {}
-  return false;
-})();
-''';
-      }
+      final rawFragment = Uri.tryParse(widget.url)?.fragment.trim() ?? '';
+      js = WebsiteViewerScreen.buildScrollToFragmentJs(rawFragment);
     }
     if (js == null) return;
 
+    _isScrollingToParagraph = true;
     try {
       final result = await _controller!.runJavaScriptReturningResult(js);
       if (result == true || result == 'true' || result == 1) {
@@ -183,6 +218,8 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
         await _controller!.runJavaScript(js);
         _didScrollToParagraph = true;
       } catch (_) {}
+    } finally {
+      _isScrollingToParagraph = false;
     }
   }
 

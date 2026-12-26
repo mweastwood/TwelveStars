@@ -199,7 +199,7 @@ def parse_pg50739_holy_ghost(full_text: str) -> list[dict]:
         raw_title = m.group(2).strip()
         # If title wrapped, grab up to the period
         first_part = raw_title.split("\n\n")[0]
-        day_title = re.sub(r"\s+", " ", first_part).strip().rstrip(".")
+        day_title = re.sub(r"\s+", " ", first_part).replace("\u2010", "-").strip().rstrip(".")
         d_start = m.start() + len(m.group(0).split("\n\n")[0])
         d_end = matches[i + 1].start() if i + 1 < len(matches) else len(section)
         block = section[d_start:d_end].strip()
@@ -214,7 +214,7 @@ def parse_pg50739_holy_ghost(full_text: str) -> list[dict]:
             if not flat or flat in ("Veni Creator.", "Veni Creator"):
                 continue
             if flat.startswith("Come, Holy Spirit") or flat.startswith("V. Send forth") or flat.startswith("R. And Thou") or flat.startswith("V. and R."):
-                if not aspiration and flat.startswith("Come, Holy Spirit"):
+                if not aspiration and flat.startswith("Come, Holy Spirit") and "etc." not in flat.lower():
                     aspiration = flat
                 continue
             if flat.startswith("Let us pray.") or flat.startswith("O God, Who hast taught") or flat.startswith("O let us fall") or flat.startswith("May the blessing"):
@@ -309,6 +309,14 @@ def parse_pg50739_month_days(full_text: str, month_heading: str, next_heading: s
             med_parts = [prayer_parts[0]]
             if len(prayer_parts) > 1:
                 prayer_parts = prayer_parts[1:]
+
+        if (
+            len(prayer_parts) >= 2
+            and len(prayer_parts[0]) < 35
+            and prayer_parts[0].endswith(".")
+            and prayer_parts[0].startswith("For ")
+        ):
+            prayer_parts = prayer_parts[1:]
 
         prayer_text = "\n\n".join(prayer_parts[:2])
         if i == 0:
@@ -408,15 +416,15 @@ def build_classic_novenas(pg33: str, pg50: str) -> list[dict]:
                 "MARCH. ST. JOSEPH.",
                 "APRIL. THE PASSION",
                 default_titles=[
-                    "The Greatness of St. Joseph",
-                    "St. Joseph’s Hidden Holiness",
-                    "Faithful Guardian of Mary",
-                    "Foster-Father of the Redeemer",
-                    "Obedience to God’s Word",
-                    "Sanctifier of Daily Labor",
-                    "Protector in Trial and Exile",
-                    "Model of Interior Peace",
-                    "Patron of a Happy Death",
+                    "Devotion to St. Joseph",
+                    "Growth in Piety Through St. Joseph",
+                    "Spouse and Guardian of Mary",
+                    "Wise and Faithful Steward",
+                    "Humility of St. Joseph",
+                    "Purity and Chastity of St. Joseph",
+                    "Witness to Christ’s Humility",
+                    "Companion of the Blessed Virgin",
+                    "St. Joseph and the Annunciation",
                 ],
             ),
             "webUrl": None,
@@ -878,7 +886,7 @@ def build_pmn_entries(saints: list[dict], classic_saint_ids: set[str]) -> list[d
         ("christ-the-king", "/christ-king-novena", "Christ the King Novena", "Final Sunday of the liturgical year", "feasts", None, None, "crown", "Christ the King", None, None, "christ_the_king"),
         ("corpus-christi", "/corpus-christi-novena", "Corpus Christi Novena", "Solemnity of the Most Holy Body and Blood of Christ", "feasts", None, None, "star", "Corpus Christi", None, None, "corpus_christi"),
         ("all-saints", "/saints-day-novena", "All Saints’ Day Novena", "Invoking the entire Communion of Saints in heaven", "feasts", None, None, "star", "November 1", 11, 1, None),
-        ("holy-family", "/holy-family-novena", "Holy Family Novena", "Jesus, Mary, and Joseph — model of domestic holiness", "feasts", None, "assets/saints/joseph.png", None, "Sunday after Christmas", 12, 29, None),
+        ("holy-family", "/holy-family-novena", "Holy Family Novena", "Jesus, Mary, and Joseph — model of domestic holiness", "feasts", None, "assets/saints/joseph.png", None, "Sunday after Christmas", None, None, "holy_family"),
         ("guardian-angel", "/guardian-angel-novena", "Guardian Angel Novena", "Seeking the guidance and protection of your Guardian Angel", "feasts", None, "assets/saints/michael-the-archangel.png", None, "October 2", 10, 2, None),
     ]
 
@@ -1099,13 +1107,17 @@ def main() -> None:
     saints = json.loads(SAINTS_JSON.read_text(encoding="utf-8"))
     classics = build_classic_novenas(pg33, pg50)
 
-    # Validate every classic has 9 non-empty days with meditation & prayer
+    # Validate every classic has 9 non-empty days with meditation & prayer and zero etc.
     for c in classics:
         assert len(c["days"]) == 9, f"{c['id']} has {len(c['days'])} days"
         for d in c["days"]:
             assert d["title"].strip(), f"{c['id']} day {d['day']} missing title"
+            assert "\u2010" not in d["title"], f"{c['id']} day {d['day']} has raw Unicode hyphen"
             assert len(d["meditation"].strip()) >= 40, f"{c['id']} day {d['day']} short meditation: {d['meditation']}"
             assert len(d["prayer"].strip()) >= 30, f"{c['id']} day {d['day']} short prayer: {d['prayer']}"
+            for field in ("title", "meditation", "prayer", "practice", "aspiration"):
+                val = d.get(field) or ""
+                assert "etc." not in val.lower(), f"{c['id']} day {d['day']} {field} contains 'etc.': {val}"
 
     classic_saint_ids = {c["saintId"] for c in classics if c["saintId"]}
     pmn_entries = build_pmn_entries(saints, classic_saint_ids)

@@ -307,6 +307,144 @@ void main() {
       expect(find.byKey(const Key('saint_novena_action_card')), findsOneWidget);
       expect(find.text('Pray St. Carlo Acutis Novena'), findsOneWidget);
     });
+
+    testWidgets(
+      'suppresses duplicate linked novena card when opened from NovenaDetailScreen',
+      (tester) async {
+        final dm = await NovenaDatabase.findById('divine-mercy');
+        expect(dm, isNotNull);
+
+        await tester.pumpWidget(wrap(NovenaDetailScreen(novena: dm)));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('novena_view_saint_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SaintDetailsSheet), findsOneWidget);
+        expect(find.textContaining('Faustina Kowalska'), findsWidgets);
+        expect(find.byKey(const Key('saint_novena_action_card')), findsNothing);
+      },
+    );
+  });
+
+  group('NovenaDetailScreen edge cases & PMN footer', () {
+    test(
+      'closingPrayerIdsFor matches each classic closingNote accurately',
+      () async {
+        final assumption = await NovenaDatabase.findById('assumption');
+        final annunciation = await NovenaDatabase.findById('annunciation');
+        final sacredHeart = await NovenaDatabase.findById('sacred-heart');
+        final grace = await NovenaDatabase.findById('novena-of-grace');
+
+        expect(NovenaDetailScreen.closingPrayerIdsFor(assumption!), [
+          'hail_holy_queen',
+        ]);
+        expect(NovenaDetailScreen.closingPrayerIdsFor(annunciation!), [
+          'angelus',
+          'hail_mary',
+        ]);
+        expect(NovenaDetailScreen.closingPrayerIdsFor(sacredHeart!), isEmpty);
+        expect(NovenaDetailScreen.closingPrayerIdsFor(grace!), [
+          'our_father',
+          'hail_mary',
+          'glory_be',
+        ]);
+      },
+    );
+
+    testWidgets(
+      'loads by novenaId, handles unknown ID cleanly, and updates on didUpdateWidget',
+      (tester) async {
+        await tester.pumpWidget(
+          wrap(const NovenaDetailScreen(novenaId: 'does-not-exist')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Novena not found.'), findsOneWidget);
+
+        await tester.pumpWidget(
+          wrap(const NovenaDetailScreen(novenaId: 'st-joseph')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Novena to St. Joseph'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'PMN sticky footer marks Day 1 done on first tap and does not undo when already done',
+      (tester) async {
+        final dm = await NovenaDatabase.findById('divine-mercy');
+        expect(dm, isNotNull);
+
+        await tester.pumpWidget(wrap(NovenaDetailScreen(novena: dm)));
+        await tester.pumpAndSettle();
+
+        // Open Pray More Novenas viewer for Day 1 (desktop fallback renders sticky bottomBar).
+        await tester.tap(find.byKey(const Key('novena_open_pmn_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Mark Day 1 Done'), findsOneWidget);
+
+        // Tap Mark Day 1 Done -> marks Day 1 complete and pops back.
+        await tester.tap(find.byKey(const Key('novena_web_mark_done_button')));
+        await tester.pumpAndSettle();
+        expect(
+          NovenaTrackerController.instance
+              .progressFor('divine-mercy')
+              ?.completedDays,
+          {1},
+        );
+
+        // Select Day 1 again and reopen viewer -> button says "Day 1 Done" and
+        // tapping it returns WITHOUT un-completing Day 1.
+        await tester.tap(find.byKey(const Key('novena_day_pill_1')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('novena_open_pmn_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Day 1 Done'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('novena_web_mark_done_button')));
+        await tester.pumpAndSettle();
+        expect(
+          NovenaTrackerController.instance
+              .progressFor('divine-mercy')
+              ?.completedDays,
+          {1},
+        );
+      },
+    );
+  });
+
+  group('NovenasScreen Reminder Sheet & Live Settings Sync', () {
+    testWidgets(
+      'syncs AppBar reminder chip live with UserSettingsController and guards unmount during time picker',
+      (tester) async {
+        await tester.pumpWidget(
+          wrap(NovenasScreen(referenceDate: DateTime(2026, 3, 10))),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Remind'), findsOneWidget);
+
+        // External mutation (e.g. from SettingsScreen) updates NovenasScreen live.
+        await UserSettingsController.instance.mutate((s) {
+          s.novenaReminderEnabled = true;
+          s.novenaReminderHour = 8;
+          s.novenaReminderMinute = 30;
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('8:30 AM'), findsOneWidget);
+
+        // Open reminder sheet, open time picker, then unmount tree before picker resolves.
+        await tester.tap(find.byKey(const Key('novenas_reminder_chip')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('novenas_reminder_sheet_time_button')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('NotificationService.computeNovenaContent', () {

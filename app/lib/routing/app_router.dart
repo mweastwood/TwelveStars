@@ -483,10 +483,9 @@ GoRouter createAppRouter({
               final extra = state.extra;
               final novenaId = state.pathParameters['novenaId'];
               return NovenaDetailScreen(
+                key: novenaId != null ? ValueKey(novenaId) : null,
                 novena: extra is Novena ? extra : null,
-                novenaId: novenaId != null
-                    ? Uri.decodeComponent(novenaId)
-                    : null,
+                novenaId: novenaId,
               );
             },
           ),

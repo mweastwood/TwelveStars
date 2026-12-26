@@ -14,17 +14,30 @@ import 'package:url_launcher/url_launcher.dart';
 class SaintDetailsSheet extends StatefulWidget {
   final Saint saint;
 
-  const SaintDetailsSheet({super.key, required this.saint});
+  /// Optional novena ID to suppress from the linked-novena action card
+  /// (e.g. when opened from that novena's own [NovenaDetailScreen]).
+  final String? excludeNovenaId;
+
+  const SaintDetailsSheet({
+    super.key,
+    required this.saint,
+    this.excludeNovenaId,
+  });
 
   /// Displays the [SaintDetailsSheet] in a modal bottom sheet.
-  static Future<void> show(BuildContext context, Saint saint) {
+  static Future<void> show(
+    BuildContext context,
+    Saint saint, {
+    String? excludeNovenaId,
+  }) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) => SaintDetailsSheet(saint: saint),
+      builder: (context) =>
+          SaintDetailsSheet(saint: saint, excludeNovenaId: excludeNovenaId),
     );
   }
 
@@ -258,7 +271,8 @@ class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
                 const SizedBox(height: 16),
                 _buildSpriteGallery(context, saint, variants),
               ],
-              if (_linkedNovena != null) ...[
+              if (_linkedNovena != null &&
+                  _linkedNovena!.id != widget.excludeNovenaId) ...[
                 const SizedBox(height: 16),
                 _buildLinkedNovenaCard(context, _linkedNovena!),
               ],

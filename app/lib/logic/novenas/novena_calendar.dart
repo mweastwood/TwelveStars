@@ -23,9 +23,10 @@ class UpcomingNovena {
   bool get isInWindowNow => daysUntilStart <= 0;
 
   /// Friendly uppercase liturgical badge label, e.g. `STARTS TODAY`, `STARTS IN 3 DAYS`,
-  /// or `PRAYING NOW · FEAST MAR 19`.
+  /// `PRAYING NOW`, or `FEAST TODAY`.
   String get statusBadge {
     if (daysUntilStart == 0) return 'STARTS TODAY';
+    if (daysUntilStart <= -Novena.kTotalDays) return 'FEAST TODAY';
     if (daysUntilStart < 0) return 'PRAYING NOW';
     if (daysUntilStart == 1) return 'STARTS TOMORROW';
     return 'STARTS IN $daysUntilStart DAYS';
@@ -36,6 +37,13 @@ class UpcomingNovena {
 /// novena start windows using [LiturgicalCalendar.calculateEaster].
 class NovenaCalendar {
   const NovenaCalendar._();
+
+  /// DST-immune calendar day difference (`to - from`) using UTC midnights.
+  static int _daysBetween(DateTime from, DateTime to) {
+    final a = DateTime.utc(from.year, from.month, from.day);
+    final b = DateTime.utc(to.year, to.month, to.day);
+    return b.difference(a).inDays;
+  }
 
   static const List<String> _monthShort = [
     '',
@@ -70,7 +78,8 @@ class NovenaCalendar {
       case 'pentecost':
         return DateTime(easter.year, easter.month, easter.day + 49);
       case 'corpus_christi':
-        return DateTime(easter.year, easter.month, easter.day + 60);
+        // Transferred Sunday observance (Easter + 63 days), matching LiturgicalCalendar.
+        return DateTime(easter.year, easter.month, easter.day + 63);
       case 'sacred_heart':
         return DateTime(easter.year, easter.month, easter.day + 68);
       case 'immaculate_heart':
@@ -94,6 +103,13 @@ class NovenaCalendar {
           firstAdvent.month,
           firstAdvent.day - 7,
         );
+      case 'holy_family':
+        // Sunday within the Octave of Christmas, or Dec 30 when Dec 25 is Sunday.
+        final dec25 = DateTime(year, 12, 25);
+        if (dec25.weekday == DateTime.sunday) {
+          return DateTime(year, 12, 30);
+        }
+        return DateTime(year, 12, 25 + 7 - (dec25.weekday % 7));
       default:
         return null;
     }
@@ -139,7 +155,7 @@ class NovenaCalendar {
   }
 
   /// Returns novenas whose traditional 9-day start window is either currently
-  /// active (today is between start date and feast vigil) or begins within
+  /// active (today is between start date and feast day) or begins within
   /// [lookaheadDays] days, prioritized by proximity and classics/major feasts.
   static List<UpcomingNovena> upcomingNovenas(
     List<Novena> catalog,
@@ -158,8 +174,8 @@ class NovenaCalendar {
       final feast = nextFeastDate(novena, today);
       if (feast == null) continue;
       final start = recommendedStartDate(feast);
-      final daysUntilStart = start.difference(today).inDays;
-      final daysUntilFeast = feast.difference(today).inDays;
+      final daysUntilStart = _daysBetween(today, start);
+      final daysUntilFeast = _daysBetween(today, feast);
 
       // Include if currently inside the 9-day window (up to feast day) OR starting soon.
       if (daysUntilFeast >= 0 && daysUntilStart <= lookaheadDays) {

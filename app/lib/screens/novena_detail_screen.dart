@@ -20,6 +20,22 @@ class NovenaDetailScreen extends StatefulWidget {
   const NovenaDetailScreen({super.key, this.novena, this.novenaId})
     : assert(novena != null || novenaId != null);
 
+  /// Derives the bundled closing prayer IDs that match [novena.closingNote].
+  @visibleForTesting
+  static List<String> closingPrayerIdsFor(Novena novena) {
+    final note = (novena.closingNote ?? '').toLowerCase();
+    if (note.isEmpty) return const [];
+    final ids = <String>[];
+    if (note.contains('angelus')) ids.add('angelus');
+    if (note.contains('hail, holy queen') || note.contains('salve regina')) {
+      ids.add('hail_holy_queen');
+    }
+    if (note.contains('our father')) ids.add('our_father');
+    if (note.contains('hail mary')) ids.add('hail_mary');
+    if (note.contains('glory be')) ids.add('glory_be');
+    return ids;
+  }
+
   @override
   State<NovenaDetailScreen> createState() => _NovenaDetailScreenState();
 }
@@ -34,6 +50,7 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
   int _selectedDay = 1;
   bool _originExpanded = false;
   bool _closingExpanded = false;
+  int _initVersion = 0;
 
   @override
   void initState() {
@@ -41,20 +58,46 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
     _init();
   }
 
+  @override
+  void didUpdateWidget(covariant NovenaDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldKey = oldWidget.novena?.id ?? oldWidget.novenaId;
+    final newKey = widget.novena?.id ?? widget.novenaId;
+    if (oldKey != newKey) {
+      setState(() {
+        _loading = true;
+        _novena = null;
+        _linkedSaint = null;
+        _closingPrayers = const [];
+        _closingExpanded = false;
+      });
+      _init();
+    }
+  }
+
   Future<void> _init() async {
-    final novena =
-        widget.novena ??
-        (widget.novenaId != null
-            ? await NovenaDatabase.findById(widget.novenaId!)
-            : null);
-    await NovenaTrackerController.instance.load();
+    final version = ++_initVersion;
+    Novena? novena = widget.novena;
+    if (novena == null && widget.novenaId != null) {
+      try {
+        novena = await NovenaDatabase.findById(widget.novenaId!);
+      } catch (_) {
+        novena = null;
+      }
+    }
+
+    try {
+      await NovenaTrackerController.instance.load();
+    } catch (_) {
+      // Allow reading novena content even if tracker storage is unavailable.
+    }
 
     Saint? saint;
     if (novena?.saintId != null && novena!.saintId!.isNotEmpty) {
       try {
         final saints = await SaintDatabase.loadSaints();
         saint = saints.cast<Saint?>().firstWhere(
-          (s) => s?.id == novena.saintId,
+          (s) => s?.id == novena!.saintId,
           orElse: () => null,
         );
       } catch (_) {}
@@ -66,22 +109,24 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
 
     List<Prayer> closing = const [];
     if (novena != null && novena.isClassic) {
-      try {
-        final all = await PrayerDatabase.loadPrayers();
-        const wanted = ['our_father', 'hail_mary', 'glory_be'];
-        closing = wanted
-            .map(
-              (id) => all.cast<Prayer?>().firstWhere(
-                (p) => p?.prayerId == id,
-                orElse: () => null,
-              ),
-            )
-            .whereType<Prayer>()
-            .toList(growable: false);
-      } catch (_) {}
+      final wanted = NovenaDetailScreen.closingPrayerIdsFor(novena);
+      if (wanted.isNotEmpty) {
+        try {
+          final all = await PrayerDatabase.loadPrayers();
+          closing = wanted
+              .map(
+                (id) => all.cast<Prayer?>().firstWhere(
+                  (p) => p?.prayerId == id,
+                  orElse: () => null,
+                ),
+              )
+              .whereType<Prayer>()
+              .toList(growable: false);
+        } catch (_) {}
+      }
     }
 
-    if (!mounted) return;
+    if (!mounted || version != _initVersion) return;
     final progress = novena != null
         ? NovenaTrackerController.instance.progressFor(novena.id)
         : null;
@@ -160,79 +205,114 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (viewerCtx) =>
-            ValueListenableBuilder<Map<String, NovenaProgress>>(
-              valueListenable: NovenaTrackerController.instance.trackers,
-              builder: (ctx, map, _) {
-                final liveProgress = map[novena.id];
-                final isDone =
-                    liveProgress?.completedDays.contains(day) ?? false;
-                final intention = liveProgress?.intention ?? '';
-                final theme = Theme.of(ctx);
+        builder: (viewerCtx) {
+          bool submitting = false;
+          return StatefulBuilder(
+            builder: (ctx, setFooterState) =>
+                ValueListenableBuilder<Map<String, NovenaProgress>>(
+                  valueListenable: NovenaTrackerController.instance.trackers,
+                  builder: (ctx, map, _) {
+                    final liveProgress = map[novena.id];
+                    final isDone =
+                        liveProgress?.completedDays.contains(day) ?? false;
+                    final intention = liveProgress?.intention ?? '';
+                    final theme = Theme.of(ctx);
 
-                return WebsiteViewerScreen(
-                  title: '${novena.title} · Day $day',
-                  url: url,
-                  backTooltip: 'Back to novena',
-                  bottomBar: SafeArea(
-                    top: false,
-                    child: Container(
-                      key: const Key('novena_web_sticky_footer'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surface,
-                        border: Border(
-                          top: BorderSide(
-                            color: theme.colorScheme.outlineVariant,
+                    return WebsiteViewerScreen(
+                      title: '${novena.title} · Day $day',
+                      url: url,
+                      backTooltip: 'Back to novena',
+                      bottomBar: SafeArea(
+                        top: false,
+                        child: Container(
+                          key: const Key('novena_web_sticky_footer'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              intention.isNotEmpty
-                                  ? 'Intention: “$intention”'
-                                  : 'Day $day of ${novena.totalDays}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontStyle: intention.isNotEmpty
-                                    ? FontStyle.italic
-                                    : FontStyle.normal,
-                                color: theme.colorScheme.onSurfaceVariant,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surface,
+                            border: Border(
+                              top: BorderSide(
+                                color: theme.colorScheme.outlineVariant,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          FilledButton.icon(
-                            key: const Key('novena_web_mark_done_button'),
-                            onPressed: () async {
-                              await _toggleDayComplete(novena, day);
-                              if (ctx.mounted && Navigator.of(ctx).canPop()) {
-                                Navigator.of(ctx).pop();
-                              }
-                            },
-                            icon: Icon(
-                              isDone
-                                  ? Icons.check_circle_rounded
-                                  : Icons.check_rounded,
-                              size: 18,
-                            ),
-                            label: Text(
-                              isDone ? 'Day $day Done' : 'Mark Day $day Done',
-                            ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  intention.isNotEmpty
+                                      ? 'Intention: “$intention”'
+                                      : 'Day $day of ${novena.totalDays}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontStyle: intention.isNotEmpty
+                                        ? FontStyle.italic
+                                        : FontStyle.normal,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              if (isDone)
+                                FilledButton.tonalIcon(
+                                  key: const Key('novena_web_mark_done_button'),
+                                  onPressed: submitting
+                                      ? null
+                                      : () {
+                                          if (Navigator.of(ctx).canPop()) {
+                                            Navigator.of(ctx).pop();
+                                          }
+                                        },
+                                  icon: const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text('Day $day Done'),
+                                )
+                              else
+                                FilledButton.icon(
+                                  key: const Key('novena_web_mark_done_button'),
+                                  onPressed: submitting
+                                      ? null
+                                      : () async {
+                                          setFooterState(
+                                            () => submitting = true,
+                                          );
+                                          try {
+                                            await _toggleDayComplete(
+                                              novena,
+                                              day,
+                                            );
+                                            if (ctx.mounted &&
+                                                Navigator.of(ctx).canPop()) {
+                                              Navigator.of(ctx).pop();
+                                            }
+                                          } finally {
+                                            if (ctx.mounted) {
+                                              setFooterState(
+                                                () => submitting = false,
+                                              );
+                                            }
+                                          }
+                                        },
+                                  icon: const Icon(
+                                    Icons.check_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text('Mark Day $day Done'),
+                                ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                );
-              },
-            ),
+                    );
+                  },
+                ),
+          );
+        },
       ),
     );
   }
@@ -241,7 +321,10 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.novena?.title ?? 'Novena')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
     final novena = _novena;
     if (novena == null) {
@@ -462,8 +545,11 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
                         onToggle: () =>
                             setState(() => _originExpanded = !_originExpanded),
                         onViewSaint: _linkedSaint != null
-                            ? () =>
-                                  SaintDetailsSheet.show(context, _linkedSaint!)
+                            ? () => SaintDetailsSheet.show(
+                                context,
+                                _linkedSaint!,
+                                excludeNovenaId: novena.id,
+                              )
                             : null,
                       ),
                       const SizedBox(height: 14),
@@ -657,8 +743,9 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
               InkWell(
                 key: const Key('novena_closing_prayers_toggle'),
                 borderRadius: BorderRadius.circular(14),
-                onTap: () =>
-                    setState(() => _closingExpanded = !_closingExpanded),
+                onTap: _closingPrayers.isNotEmpty
+                    ? () => setState(() => _closingExpanded = !_closingExpanded)
+                    : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -674,11 +761,12 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
                           ),
                         ),
                       ),
-                      Icon(
-                        _closingExpanded
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                      ),
+                      if (_closingPrayers.isNotEmpty)
+                        Icon(
+                          _closingExpanded
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                        ),
                     ],
                   ),
                 ),
@@ -759,7 +847,11 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
               const SizedBox(height: 10),
               TextButton.icon(
                 key: const Key('novena_view_saint_button'),
-                onPressed: () => SaintDetailsSheet.show(context, _linkedSaint!),
+                onPressed: () => SaintDetailsSheet.show(
+                  context,
+                  _linkedSaint!,
+                  excludeNovenaId: novena.id,
+                ),
                 icon: const Icon(Icons.person_outline_rounded, size: 18),
                 label: Text('About ${_linkedSaint!.shortName}'),
               ),

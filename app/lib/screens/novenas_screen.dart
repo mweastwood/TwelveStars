@@ -27,7 +27,8 @@ class NovenasScreen extends StatefulWidget {
   State<NovenasScreen> createState() => _NovenasScreenState();
 }
 
-class _NovenasScreenState extends State<NovenasScreen> {
+class _NovenasScreenState extends State<NovenasScreen>
+    with UserSettingsStateMixin<NovenasScreen> {
   final TextEditingController _searchController = TextEditingController();
   List<Novena> _catalog = const [];
   Map<String, Saint> _saintsById = const {};
@@ -40,7 +41,15 @@ class _NovenasScreenState extends State<NovenasScreen> {
   @override
   void initState() {
     super.initState();
+    _settings = currentSettings;
     _loadData();
+  }
+
+  @override
+  void onUserSettingsChanged(UserSettings settings) {
+    setState(() {
+      _settings = settings;
+    });
   }
 
   @override
@@ -54,19 +63,18 @@ class _NovenasScreenState extends State<NovenasScreen> {
       final results = await Future.wait<Object?>([
         NovenaDatabase.loadNovenas(),
         SaintDatabase.loadSaints().catchError((_) => const <Saint>[]),
-        NovenaTrackerController.instance.load(),
-        UserSettingsController.instance.load().catchError(
-          (_) => UserSettings(),
+        NovenaTrackerController.instance.load().catchError(
+          (_) => const <String, NovenaProgress>{},
         ),
+        ensureUserSettingsLoaded().catchError((_) => currentSettings),
       ]);
       if (!mounted) return;
       final novenas = results[0] as List<Novena>;
       final saints = results[1] as List<Saint>;
-      final settings = results[3] as UserSettings;
       setState(() {
         _catalog = novenas;
         _saintsById = {for (final s in saints) s.id: s};
-        _settings = settings;
+        _settings = currentSettings;
         _loading = false;
         _error = null;
       });
@@ -103,7 +111,7 @@ class _NovenasScreenState extends State<NovenasScreen> {
   }
 
   Future<void> _showReminderSheet() async {
-    final settings = _settings ?? await UserSettingsController.instance.load();
+    final settings = currentSettings;
     if (!mounted) return;
 
     bool enabled = settings.novenaReminderEnabled;
@@ -151,12 +159,11 @@ class _NovenasScreenState extends State<NovenasScreen> {
                       ),
                       value: enabled,
                       onChanged: (val) async {
-                        setSheetState(() => enabled = val);
+                        if (ctx.mounted) {
+                          setSheetState(() => enabled = val);
+                        }
                         final updated = await UserSettingsController.instance
                             .mutate((s) => s.novenaReminderEnabled = val);
-                        if (mounted) {
-                          setState(() => _settings = updated);
-                        }
                         await NotificationService.syncNovenaNotification(
                           updated,
                         );
@@ -170,6 +177,7 @@ class _NovenasScreenState extends State<NovenasScreen> {
                         leading: const Icon(Icons.schedule_rounded),
                         title: const Text('Reminder time'),
                         trailing: ActionChip(
+                          key: const Key('novenas_reminder_sheet_time_button'),
                           label: Text(_formatReminderTime(hour, minute)),
                           onPressed: () async {
                             final picked = await showTimePicker(
@@ -180,19 +188,18 @@ class _NovenasScreenState extends State<NovenasScreen> {
                               ),
                             );
                             if (picked == null) return;
-                            setSheetState(() {
-                              hour = picked.hour;
-                              minute = picked.minute;
-                            });
+                            if (ctx.mounted) {
+                              setSheetState(() {
+                                hour = picked.hour;
+                                minute = picked.minute;
+                              });
+                            }
                             final updated = await UserSettingsController
                                 .instance
                                 .mutate((s) {
                                   s.novenaReminderHour = picked.hour;
                                   s.novenaReminderMinute = picked.minute;
                                 });
-                            if (mounted) {
-                              setState(() => _settings = updated);
-                            }
                             await NotificationService.syncNovenaNotification(
                               updated,
                             );
@@ -277,7 +284,7 @@ class _NovenasScreenState extends State<NovenasScreen> {
                 size: 16,
               ),
               label: Text(reminderLabel),
-              onPressed: _showReminderSheet,
+              onPressed: _loading ? null : _showReminderSheet,
             ),
           ),
         ],
@@ -439,7 +446,9 @@ class _NovenasScreenState extends State<NovenasScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 32),
                         child: Center(
                           child: Text(
-                            'No novenas matching "$_searchQuery".',
+                            _searchQuery.trim().isEmpty
+                                ? 'No novenas in this category.'
+                                : 'No novenas matching "${_searchQuery.trim()}".',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

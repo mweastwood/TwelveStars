@@ -42,7 +42,7 @@ void main() {
       );
       expect(
         NovenaCalendar.movableFeastDateForYear('corpus_christi', 2026),
-        DateTime(2026, 6, 4),
+        DateTime(2026, 6, 7),
       );
       expect(
         NovenaCalendar.movableFeastDateForYear('sacred_heart', 2026),
@@ -56,6 +56,16 @@ void main() {
       expect(
         NovenaCalendar.movableFeastDateForYear('christ_the_king', 2026),
         DateTime(2026, 11, 22),
+      );
+      // Holy Family 2026: Dec 25 is Friday -> Sunday Dec 27.
+      expect(
+        NovenaCalendar.movableFeastDateForYear('holy_family', 2026),
+        DateTime(2026, 12, 27),
+      );
+      // Holy Family 2022: Dec 25 is Sunday -> Friday Dec 30.
+      expect(
+        NovenaCalendar.movableFeastDateForYear('holy_family', 2022),
+        DateTime(2022, 12, 30),
       );
     });
 
@@ -133,17 +143,70 @@ void main() {
       },
     );
 
-    test('clamps Feb 29 feast gracefully on non-leap years', () {
-      final leapNovena = makeNovena(
-        id: 'leap',
-        title: 'Leap Day Feast',
-        month: 2,
-        day: 29,
+    test(
+      'computes calendar day deltas accurately across DST spring-forward transitions',
+      () {
+        final catalog = [
+          makeNovena(
+            id: 'st-cyril',
+            title: 'St. Cyril of Jerusalem',
+            month: 3,
+            day: 18, // Start: Mar 9
+          ),
+          makeNovena(
+            id: 'st-joseph',
+            title: 'Novena to St. Joseph',
+            month: 3,
+            day: 19, // Start: Mar 10
+          ),
+        ];
+
+        // March 8, 2026 is US Spring Forward (23-hour day in America/Los_Angeles).
+        final upcoming = NovenaCalendar.upcomingNovenas(
+          catalog,
+          DateTime(2026, 3, 8),
+          lookaheadDays: 14,
+        );
+        expect(upcoming[0].daysUntilStart, 1);
+        expect(upcoming[0].statusBadge, 'STARTS TOMORROW');
+        expect(upcoming[1].daysUntilStart, 2);
+        expect(upcoming[1].statusBadge, 'STARTS IN 2 DAYS');
+      },
+    );
+
+    test('shows FEAST TODAY badge on the feast day itself', () {
+      final stJoseph = makeNovena(
+        id: 'st-joseph',
+        title: 'Novena to St. Joseph',
+        month: 3,
+        day: 19,
       );
-      expect(
-        NovenaCalendar.nextFeastDate(leapNovena, DateTime(2026, 2, 1)),
-        DateTime(2026, 2, 28),
-      );
+      final upcoming = NovenaCalendar.upcomingNovenas([
+        stJoseph,
+      ], DateTime(2026, 3, 19));
+      expect(upcoming, hasLength(1));
+      expect(upcoming.first.daysUntilStart, -9);
+      expect(upcoming.first.statusBadge, 'FEAST TODAY');
     });
+
+    test(
+      'clamps Feb 29 feast on non-leap years and preserves it on leap years',
+      () {
+        final leapNovena = makeNovena(
+          id: 'leap',
+          title: 'Leap Day Feast',
+          month: 2,
+          day: 29,
+        );
+        expect(
+          NovenaCalendar.nextFeastDate(leapNovena, DateTime(2026, 2, 1)),
+          DateTime(2026, 2, 28),
+        );
+        expect(
+          NovenaCalendar.nextFeastDate(leapNovena, DateTime(2028, 2, 1)),
+          DateTime(2028, 2, 29),
+        );
+      },
+    );
   });
 }
