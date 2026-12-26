@@ -169,19 +169,12 @@ Future<void> showReverseCitationsModal({
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
                                       children: [
                                         if (item.isWeb) ...[
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              top: 2,
-                                            ),
-                                            child: Icon(
-                                              Icons.language_rounded,
-                                              size: 14,
-                                              color: theme.colorScheme.primary,
-                                            ),
+                                          Icon(
+                                            Icons.language_rounded,
+                                            size: 14,
+                                            color: theme.colorScheme.primary,
                                           ),
                                           const SizedBox(width: 5),
                                         ],
@@ -197,7 +190,10 @@ Future<void> showReverseCitationsModal({
                                           ),
                                         ),
                                         const SizedBox(width: 6),
-                                        Flexible(
+                                        ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 145,
+                                          ),
                                           child: Chip(
                                             label: Text(
                                               item.citation.displayLabel,

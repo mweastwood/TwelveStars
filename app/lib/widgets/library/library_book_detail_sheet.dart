@@ -337,6 +337,12 @@ class LibraryBookDetailSheet {
                                   bookItem.isSeries &&
                                   (bookItem.webUrl == null ||
                                       bookItem.webUrl!.isEmpty)) {
+                                if (hasNavigated ||
+                                    !(ModalRoute.of(modalCtx)?.isCurrent ??
+                                        false)) {
+                                  return;
+                                }
+                                hasNavigated = true;
                                 Navigator.of(modalCtx).pop();
                                 LibraryVolumePickerSheet.show(
                                   context,
