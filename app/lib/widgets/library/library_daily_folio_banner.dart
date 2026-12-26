@@ -72,7 +72,7 @@ class LibraryDailyFolioBanner extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       label:
-          "Today's Passage from ${passage.bookTitle} by $author. Tap to swipe passages.",
+          "Today's Passage: $displayQuote — $author, ${passage.bookTitle}. Tap to swipe passages.",
       child: Material(
         color: cardBg,
         elevation: isDark ? 0 : 1,
@@ -107,78 +107,42 @@ class LibraryDailyFolioBanner extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header: Today's Passage + Swipe Passages pill
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.auto_awesome_rounded,
-                                size: 14,
-                                color: accentColor,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                "TODAY'S PASSAGE",
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.15,
-                                  color: accentColor,
-                                ),
-                              ),
-                            ],
+                    // Clean header — entire card is the tap target
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 14,
+                          color: accentColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            "TODAY'S PASSAGE",
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.15,
+                              color: accentColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: style.bindingColor,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: style.accentGold.withValues(alpha: 0.55),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Swipe Passages',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: style.inkColor,
-                                  ),
-                                ),
-                                const SizedBox(width: 3),
-                                Icon(
-                                  Icons.north_east_rounded,
-                                  size: 12,
-                                  color: style.inkColor,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
-                    // Mini Cover + 2-line quote preview + attribution
+                    // Mini Cover + full untruncated quote + attribution
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        LibraryBookCover(
-                          bookItem: bookItem,
-                          width: 40,
-                          height: 54,
-                          showFooterLabel: false,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: LibraryBookCover(
+                            bookItem: bookItem,
+                            width: 40,
+                            height: 54,
+                            showFooterLabel: false,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -187,15 +151,16 @@ class LibraryDailyFolioBanner extends StatelessWidget {
                             children: [
                               Text(
                                 displayQuote,
+                                key: const Key(
+                                  'library_daily_folio_banner_quote',
+                                ),
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  height: 1.38,
+                                  height: 1.42,
                                   fontWeight: FontWeight.w500,
                                   color: theme.colorScheme.onSurface,
                                 ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 5),
+                              const SizedBox(height: 6),
                               Text.rich(
                                 TextSpan(
                                   children: [
@@ -219,7 +184,7 @@ class LibraryDailyFolioBanner extends StatelessWidget {
                                     ),
                                   ],
                                 ),
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],

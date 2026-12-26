@@ -3159,7 +3159,12 @@ void main() {
           findsOneWidget,
         );
         expect(find.text("TODAY'S PASSAGE"), findsOneWidget);
-        expect(find.text('Swipe Passages'), findsOneWidget);
+        expect(find.text('Swipe Passages'), findsNothing);
+        final quoteWidget = tester.widget<Text>(
+          find.byKey(const Key('library_daily_folio_banner_quote')),
+        );
+        expect(quoteWidget.maxLines, isNull);
+        expect(quoteWidget.overflow, isNull);
         // Clean layout: no theme chip strip below the banner
         expect(find.text('EXPLORE BY THEME'), findsNothing);
         // Bookshelves remain immediately visible on the same unified canvas
