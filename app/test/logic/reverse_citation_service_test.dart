@@ -1359,6 +1359,60 @@ void main() {
           );
         },
       );
+
+      test(
+        'decodes gzipped Summa assets and keeps questionNumber null on non-QA heading citations',
+        () {
+          final summaJson = jsonEncode({
+            'bookId': 'summa_theologiae_ii_ii',
+            'title': 'Summa Theologiae (Secunda Secundae)',
+            'subtitle': 'Second Part of the Second Part',
+            'author': 'St. Thomas Aquinas',
+            'verseSystem': 'vulgate',
+            'toc': [
+              {'id': 'q_23', 'title': 'Question 23 — Charity'},
+            ],
+            'sections': [
+              {
+                'id': 'q_23',
+                'title': 'Question 23 — Charity',
+                'subtitle': 'Treatise on Charity',
+                'content': [
+                  {
+                    'type': 'heading',
+                    'articleNumber': 3,
+                    'text':
+                        'Article 3 — Whether charity is a virtue (Gal. 5:22)?',
+                  },
+                  {
+                    'type': 'text',
+                    'text': 'On the contrary, It is written (1 Cor. 13:13).',
+                  },
+                ],
+              },
+            ],
+          });
+          final gzipped = Uint8List.fromList(
+            const GZipEncoder().encode(utf8.encode(summaJson)),
+          );
+          final parsed = parseBookCitationsInBackground(
+            CitationParseParams(
+              sourceKey: 'assets/catechism/json/summa_theologiae_ii_ii.json.gz',
+              gzippedBytes: gzipped,
+            ),
+          );
+          expect(parsed, hasLength(2));
+          final headingCite = parsed.firstWhere(
+            (c) => c.citation.bookName == 'Galatians',
+          );
+          expect(headingCite.questionNumber, isNull);
+          expect(headingCite.itemIndex, equals(0));
+          expect(
+            parsed.any((c) => c.citation.bookName == '1 Corinthians'),
+            isTrue,
+          );
+        },
+      );
     });
   });
 }

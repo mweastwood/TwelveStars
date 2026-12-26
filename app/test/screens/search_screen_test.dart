@@ -454,6 +454,164 @@ void main() {
         expect(find.byKey(const Key('search_book_scope_chip')), findsNothing);
       },
     );
+
+    testWidgets(
+      'renders SummaOneBoxCard and opens exact Question/Article on tap',
+      (tester) async {
+        String? openedSectionId;
+        String? openedVolumeKey;
+        int? openedItemIndex;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SearchScreen(
+              initialQuery: 'ST I, q. 2, a. 3',
+              bookIdFilter: 'summa_theologiae',
+              bookTitleFilter: 'Summa Theologiae',
+              autofocus: false,
+              onSelectLibraryResult:
+                  (
+                    book, {
+                    String? volumeKey,
+                    String? assetPath,
+                    String? sectionId,
+                    int? sectionIndex,
+                    int? itemIndex,
+                    int? questionNumber,
+                  }) {
+                    openedVolumeKey = volumeKey;
+                    openedSectionId = sectionId;
+                    openedItemIndex = itemIndex;
+                  },
+              searchRunnerOverride:
+                  ({
+                    required String query,
+                    SearchCorpus? corpusFilter,
+                    SearchEra? eraFilter,
+                    String? bookIdFilter,
+                    SearchSortMode sortMode = SearchSortMode.relevance,
+                    String activeBibleTranslation = 'cpdv',
+                    String activePrayerLanguage = 'english',
+                    String verseSystem = 'vulgate',
+                    bool includePersonalNotes = true,
+                  }) async => const SearchResponse(
+                    query: 'ST I, q. 2, a. 3',
+                    isPureSummaRefQuery: true,
+                    summaOneBox: [
+                      SummaOneBoxResult(
+                        reference: SummaReference(
+                          partCode: 'I',
+                          partName: 'Prima Pars',
+                          volumeKey: 'prima_pars',
+                          assetPath:
+                              'assets/catechism/json/summa_theologiae_i.json.gz',
+                          questionNumber: 2,
+                          articleNumber: 3,
+                        ),
+                        questionTitle: 'Question 2 — The Existence of God',
+                        articleTitle: 'Article 3 — Whether God exists?',
+                        previewText:
+                            'I answer that, The existence of God can be proved in five ways.',
+                        itemIndex: 25,
+                      ),
+                    ],
+                  ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cardFinder = find.byKey(const Key('summa_onebox_prima_pars_2_3'));
+        expect(cardFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: cardFinder,
+            matching: find.text('ST I, q. 2, a. 3'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Article 3 — Whether God exists?'), findsOneWidget);
+        expect(find.text('Open in Summa'), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const Key('onebox_open_summa_prima_pars_2_3')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(openedVolumeKey, equals('prima_pars'));
+        expect(openedSectionId, equals('q_2'));
+        expect(openedItemIndex, equals(25));
+      },
+    );
+
+    testWidgets(
+      'SummaOneBoxCard renders cleanly without overflow at 320px width and 2.0x text scale',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.light(useMaterial3: true),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(2.0)),
+              child: child!,
+            ),
+            home: SearchScreen(
+              initialQuery: 'ST II-II, q. 189, a. 10',
+              autofocus: false,
+              searchRunnerOverride:
+                  ({
+                    required String query,
+                    SearchCorpus? corpusFilter,
+                    SearchEra? eraFilter,
+                    String? bookIdFilter,
+                    SearchSortMode sortMode = SearchSortMode.relevance,
+                    String activeBibleTranslation = 'cpdv',
+                    String activePrayerLanguage = 'english',
+                    String verseSystem = 'vulgate',
+                    bool includePersonalNotes = true,
+                  }) async => const SearchResponse(
+                    query: 'ST II-II, q. 189, a. 10',
+                    isPureSummaRefQuery: true,
+                    summaOneBox: [
+                      SummaOneBoxResult(
+                        reference: SummaReference(
+                          partCode: 'II–II',
+                          partName: 'Secunda Secundae',
+                          volumeKey: 'secunda_secundae',
+                          assetPath:
+                              'assets/catechism/json/summa_theologiae_ii_ii.json.gz',
+                          questionNumber: 189,
+                          articleNumber: 10,
+                        ),
+                        questionTitle:
+                            'Question 189 — The Entrance into Religious Life',
+                        articleTitle:
+                            'Article 10 — Whether it is praiseworthy to enter religion without taking counsel of many, and previously deliberating for a long time?',
+                        previewText:
+                            'I answer that, Long deliberation and the advice of many are required in great matters of doubt.',
+                        itemIndex: 90,
+                      ),
+                    ],
+                  ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const Key('summa_onebox_secunda_secundae_189_10')),
+          findsOneWidget,
+        );
+        expect(find.text('Secunda Secundae'), findsOneWidget);
+      },
+    );
   });
 
   group('SearchScreen Golden Tests', () {
@@ -547,6 +705,58 @@ void main() {
         'search_screen_bible_onebox_light_golden',
       );
     });
+
+    testGoldens(
+      'renders Summa OneBox jump card for ST I, q. 2, a. 3 (Light Theme)',
+      (tester) async {
+        await tester.pumpWidgetBuilder(
+          SearchScreen(
+            initialQuery: 'ST I, q. 2, a. 3',
+            autofocus: false,
+            searchRunnerOverride:
+                ({
+                  required String query,
+                  SearchCorpus? corpusFilter,
+                  SearchEra? eraFilter,
+                  String? bookIdFilter,
+                  SearchSortMode sortMode = SearchSortMode.relevance,
+                  String activeBibleTranslation = 'cpdv',
+                  String activePrayerLanguage = 'english',
+                  String verseSystem = 'vulgate',
+                  bool includePersonalNotes = true,
+                }) async => const SearchResponse(
+                  query: 'ST I, q. 2, a. 3',
+                  isPureSummaRefQuery: true,
+                  summaOneBox: [
+                    SummaOneBoxResult(
+                      reference: SummaReference(
+                        partCode: 'I',
+                        partName: 'Prima Pars',
+                        volumeKey: 'prima_pars',
+                        assetPath:
+                            'assets/catechism/json/summa_theologiae_i.json.gz',
+                        questionNumber: 2,
+                        articleNumber: 3,
+                      ),
+                      questionTitle: 'Question 2 — The Existence of God',
+                      articleTitle: 'Article 3 — Whether God exists?',
+                      previewText:
+                          'I answer that, The existence of God can be proved in five ways. The first and more manifest way is the argument from motion. It is certain, and evident to our senses, that in the world some things are in motion.',
+                      itemIndex: 25,
+                    ),
+                  ],
+                ),
+          ),
+          wrapper: materialAppWrapper(theme: lightTheme),
+          surfaceSize: const Size(480, 800),
+        );
+        await tester.pumpAndSettle();
+        await screenMatchesGolden(
+          tester,
+          'search_screen_summa_onebox_light_golden',
+        );
+      },
+    );
 
     testGoldens('renders unified results (Dark Theme)', (tester) async {
       await tester.pumpWidgetBuilder(

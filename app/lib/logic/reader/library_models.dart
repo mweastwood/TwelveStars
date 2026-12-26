@@ -15,6 +15,7 @@ class TocEntry {
 class ContentItem {
   final String type; // 'qa', 'text', or 'heading'
   final int? questionNumber;
+  final int? articleNumber;
   final int? crossRefQNum;
   final String? question;
   final String? answer;
@@ -24,6 +25,7 @@ class ContentItem {
   ContentItem({
     required this.type,
     this.questionNumber,
+    this.articleNumber,
     this.crossRefQNum,
     this.question,
     this.answer,
@@ -35,6 +37,7 @@ class ContentItem {
     return ContentItem(
       type: json['type'] as String? ?? 'text',
       questionNumber: json['questionNumber'] as int?,
+      articleNumber: json['articleNumber'] as int?,
       crossRefQNum: json['crossRefQNum'] as int?,
       question: json['question'] as String?,
       answer: json['answer'] as String?,
@@ -219,6 +222,9 @@ class LibraryBookItem {
   static String assetStem(String path) {
     final slash = path.lastIndexOf('/');
     final fileName = slash >= 0 ? path.substring(slash + 1) : path;
+    if (fileName.endsWith('.json.gz')) {
+      return fileName.substring(0, fileName.length - 8);
+    }
     return fileName.endsWith('.json')
         ? fileName.substring(0, fileName.length - 5)
         : fileName;
@@ -228,7 +234,8 @@ class LibraryBookItem {
     if (candidatePath.isEmpty || query.isEmpty) return false;
     if (candidatePath == query ||
         candidatePath.endsWith('/$query') ||
-        candidatePath.endsWith('/$query.json')) {
+        candidatePath.endsWith('/$query.json') ||
+        candidatePath.endsWith('/$query.json.gz')) {
       return true;
     }
     return assetStem(candidatePath) == assetStem(query);

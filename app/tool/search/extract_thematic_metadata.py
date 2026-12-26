@@ -22,10 +22,21 @@ def _build_library_lookup(json_dir: str) -> Tuple[Dict[Tuple[str, str, int], str
     by_coords: Dict[Tuple[str, str, int], str] = {}
     by_question: Dict[Tuple[str, int], Tuple[str, int, str]] = {}
 
-    for path in sorted(glob.glob(os.path.join(json_dir, "*.json"))):
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        book_id = data.get("bookId") or os.path.splitext(os.path.basename(path))[0]
+    json_paths = sorted(
+        glob.glob(os.path.join(json_dir, "*.json"))
+        + glob.glob(os.path.join(json_dir, "*.json.gz"))
+    )
+    for path in json_paths:
+        if path.endswith(".gz"):
+            with gzip.open(path, "rt", encoding="utf-8") as f:
+                data = json.load(f)
+            base = os.path.basename(path)
+            stem = base[:-8] if base.endswith(".json.gz") else os.path.splitext(base)[0]
+        else:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            stem = os.path.splitext(os.path.basename(path))[0]
+        book_id = data.get("bookId") or stem
         for sec in data.get("sections", []):
             sec_id = sec.get("id", "")
             for idx, item in enumerate(sec.get("content", [])):

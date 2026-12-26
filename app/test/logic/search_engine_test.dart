@@ -255,5 +255,159 @@ void main() {
       expect(resp.results.first.corpus, SearchCorpus.notes);
       expect(resp.results.first.body, contains('Personal reflection'));
     });
+
+    test(
+      'parses Summa Theologiae citations across all 5 Parts and validates bounds',
+      () {
+        final fiveWays = SearchQueryParser.parseSummaReference(
+          'ST I, q. 2, a. 3',
+        );
+        expect(fiveWays, isNotNull);
+        expect(fiveWays!.volumeKey, equals('prima_pars'));
+        expect(fiveWays.sectionId, equals('q_2'));
+        expect(fiveWays.articleNumber, equals(3));
+        expect(fiveWays.displayLabel, equals('ST I, q. 2, a. 3'));
+
+        final naturalLaw = SearchQueryParser.parseSummaReference(
+          'Summa I-II, q. 94, a. 2',
+        );
+        expect(naturalLaw, isNotNull);
+        expect(naturalLaw!.volumeKey, equals('prima_secundae'));
+        expect(naturalLaw.sectionId, equals('q_94'));
+        expect(naturalLaw.articleNumber, equals(2));
+
+        final charity = SearchQueryParser.parseSummaReference(
+          'ST IIa-IIae 23.1',
+        );
+        expect(charity, isNotNull);
+        expect(charity!.volumeKey, equals('secunda_secundae'));
+        expect(charity.questionNumber, equals(23));
+        expect(charity.articleNumber, equals(1));
+
+        final eucharist = SearchQueryParser.parseSummaReference(
+          'ST III q75 a1',
+        );
+        expect(eucharist, isNotNull);
+        expect(eucharist!.volumeKey, equals('tertia_pars'));
+        expect(eucharist.questionNumber, equals(75));
+        expect(eucharist.articleNumber, equals(1));
+
+        final suppl = SearchQueryParser.parseSummaReference(
+          'ST Suppl., q. 71, a. 2',
+        );
+        expect(suppl, isNotNull);
+        expect(suppl!.volumeKey, equals('supplementum'));
+        expect(suppl.questionNumber, equals(71));
+        expect(suppl.articleNumber, equals(2));
+
+        final qOnly = SearchQueryParser.parseSummaReference(
+          'Summa Theologiae I, q. 2',
+        );
+        expect(qOnly, isNotNull);
+        expect(qOnly!.articleNumber, isNull);
+        expect(qOnly.displayLabel, equals('ST I, q. 2'));
+
+        // Mixed Latin forms and trailing periods
+        for (final query in [
+          'ST Ia-II, q. 94, a. 2',
+          'ST I-IIae, q. 94, a. 2.',
+        ]) {
+          final parsed = SearchQueryParser.parseSummaReference(query);
+          expect(parsed, isNotNull, reason: 'Expected match for "$query"');
+          expect(parsed!.volumeKey, equals('prima_secundae'));
+          expect(parsed.questionNumber, equals(94));
+          expect(parsed.articleNumber, equals(2));
+        }
+        for (final query in [
+          'ST IIa-II, q. 23, a. 1',
+          'ST II-IIae, q. 23, a. 1.',
+        ]) {
+          final parsed = SearchQueryParser.parseSummaReference(query);
+          expect(parsed, isNotNull, reason: 'Expected match for "$query"');
+          expect(parsed!.volumeKey, equals('secunda_secundae'));
+          expect(parsed.questionNumber, equals(23));
+          expect(parsed.articleNumber, equals(1));
+        }
+        final trailingDot = SearchQueryParser.parseSummaReference(
+          'ST I, q. 2, a. 3.',
+        );
+        expect(trailingDot, isNotNull);
+        expect(trailingDot!.articleNumber, equals(3));
+
+        // Out-of-bounds question & non-Summa / ambiguous numeric queries return null
+        expect(
+          SearchQueryParser.parseSummaReference('ST I, q. 999, a. 1'),
+          isNull,
+        );
+        expect(SearchQueryParser.parseSummaReference('John 3:16'), isNull);
+        expect(SearchQueryParser.parseSummaReference('Summa 12'), isNull);
+        expect(SearchQueryParser.parseSummaReference('ST 105'), isNull);
+        expect(SearchQueryParser.parseSummaReference('St. 3:16'), isNull);
+        expect(SearchQueryParser.parseSummaReference('ST 3:16'), isNull);
+      },
+    );
+
+    test(
+      'resolves ST I, q. 2, a. 3 and book-scoped FTS5 queries on real prebuilt index',
+      () async {
+        final fiveWaysResp = await SearchEngine.search(
+          query: 'ST I, q. 2, a. 3',
+          includePersonalNotes: false,
+        );
+        expect(fiveWaysResp.isPureSummaRefQuery, isTrue);
+        expect(fiveWaysResp.summaOneBox, hasLength(1));
+        final box = fiveWaysResp.summaOneBox.first;
+        expect(box.reference.volumeKey, equals('prima_pars'));
+        expect(box.reference.sectionId, equals('q_2'));
+        expect(box.articleTitle, contains('Whether God exists'));
+        expect(box.previewText.toLowerCase(), contains('five ways'));
+        // Multi-paragraph Respondeo preview includes the first way, not just the 1-sentence intro
+        expect(
+          box.previewText.toLowerCase(),
+          contains('first and more manifest way'),
+        );
+        expect(box.itemIndex, greaterThan(0));
+
+        // Restored II-II article (missing <div4> in source XML) resolves cleanly
+        final restoredResp = await SearchEngine.search(
+          query: 'ST II-II, q. 64, a. 8',
+          includePersonalNotes: false,
+        );
+        expect(restoredResp.summaOneBox, hasLength(1));
+        expect(
+          restoredResp.summaOneBox.first.articleTitle?.toLowerCase(),
+          contains('by chance'),
+        );
+
+        // Question-only jump
+        final qOnlyResp = await SearchEngine.search(
+          query: 'ST I, q. 2',
+          includePersonalNotes: false,
+        );
+        expect(qOnlyResp.summaOneBox, hasLength(1));
+        expect(qOnlyResp.summaOneBox.first.itemIndex, equals(0));
+
+        // Invalid article number does not emit a broken OneBox card
+        final missingArt = await SearchEngine.search(
+          query: 'ST I, q. 2, a. 29',
+          includePersonalNotes: false,
+        );
+        expect(missingArt.summaOneBox, isEmpty);
+
+        // Book-scoped full-text search inside Summa Theologiae
+        final ftsSumma = await SearchEngine.search(
+          query: '"five ways"',
+          bookIdFilter: 'summa_theologiae',
+          includePersonalNotes: false,
+        );
+        expect(ftsSumma.results, isNotEmpty);
+        expect(
+          ftsSumma.results.any(
+            (r) => r.bookId == 'summa_theologiae' && r.sectionId == 'q_2',
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }
