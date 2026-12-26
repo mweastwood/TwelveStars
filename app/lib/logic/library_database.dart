@@ -152,6 +152,14 @@ class LibraryHelper {
       LibraryCatalog.cyprianVolumes;
   static List<BaltimoreVolume> get summaTheologiaeVolumes =>
       LibraryCatalog.summaTheologiaeVolumes;
+  static List<BaltimoreVolume> get summaContraGentilesVolumes =>
+      LibraryCatalog.summaContraGentilesVolumes;
+  static List<BaltimoreVolume> get storyOfASoulVolumes =>
+      LibraryCatalog.storyOfASoulVolumes;
+  static List<BaltimoreVolume> get catherineDialogueVolumes =>
+      LibraryCatalog.catherineDialogueVolumes;
+  static List<BaltimoreVolume> get spiritualCombatVolumes =>
+      LibraryCatalog.spiritualCombatVolumes;
   static List<BaltimoreVolume> get aquinasCompendiumVolumes =>
       LibraryCatalog.aquinasCompendiumVolumes;
   static List<BaltimoreVolume> get aquinasCatecheticalVolumes =>

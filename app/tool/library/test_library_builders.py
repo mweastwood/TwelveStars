@@ -419,6 +419,156 @@ class TestLibraryBuilders(unittest.TestCase):
             "Reply to Objections 2 and 3: These reasons refer to grace.",
         )
 
+    def test_all_15_pd_classics_assets_valid(self) -> None:
+        import build_pd_classics as classics_bld
+
+        json_dir = os.path.join(APP_DIR, "assets", "catechism", "json")
+        expected_specs = [
+            ("therese_story_of_a_soul_autobiography.json", "St. Thérèse of Lisieux", 13),
+            ("therese_story_of_a_soul_writings.json", "St. Thérèse of Lisieux", 9),
+            ("catherine_dialogue_providence.json", "St. Catherine of Siena", 8),
+            ("catherine_dialogue_discretion.json", "St. Catherine of Siena", 42),
+            ("catherine_dialogue_prayer.json", "St. Catherine of Siena", 32),
+            ("catherine_dialogue_obedience.json", "St. Catherine of Siena", 12),
+            ("ignatius_spiritual_exercises.json", "St. Ignatius of Loyola", 31),
+            ("summa_contra_gentiles_1.json.gz", "St. Thomas Aquinas", 97),
+            ("summa_contra_gentiles_2.json.gz", "St. Thomas Aquinas", 76),
+            ("summa_contra_gentiles_3.json.gz", "St. Thomas Aquinas", 134),
+            ("summa_contra_gentiles_4.json.gz", "St. Thomas Aquinas", 72),
+            ("scupoli_spiritual_combat.json", "Dom Lorenzo Scupoli", 66),
+            ("scupoli_interior_peace.json", "Dom Lorenzo Scupoli", 15),
+            ("chesterton_orthodoxy.json", "G. K. Chesterton", 9),
+            ("chesterton_everlasting_man.json", "G. K. Chesterton", 19),
+        ]
+
+        loaded = {}
+        for fname, expected_author, expected_secs in expected_specs:
+            fpath = os.path.join(json_dir, fname)
+            self.assertTrue(os.path.isfile(fpath), f"Missing Milestone 3 asset: {fname}")
+            if fname.endswith(".gz"):
+                with gzip.open(fpath, "rt", encoding="utf-8") as gz:
+                    data = json.load(gz)
+            else:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            loaded[fname] = data
+
+            self.assertEqual(data.get("author"), expected_author, f"Wrong author in {fname}")
+            self.assertEqual(len(data["sections"]), expected_secs, f"Section count mismatch in {fname}")
+            self.assertEqual(len(data["toc"]), len(data["sections"]), f"TOC mismatch in {fname}")
+            for sec in data["sections"]:
+                self.assertTrue(sec.get("content"), f"Empty section {sec.get('id')} in {fname}")
+                letters = [c for c in sec["title"] if c.isalpha()]
+                if letters:
+                    self.assertLess(
+                        sum(1 for c in letters if c.isupper()) / len(letters),
+                        0.72,
+                        f"ALL-CAPS title in {fname}: {sec['title']}",
+                    )
+                prev_heading_key = None
+                for item in sec["content"]:
+                    txt = item.get("text", "")
+                    low = txt.lower()
+                    for bad in ("project gutenberg", "gutenberg.org", "wikisource", "muir and paterson", "<p>", "\u200b"):
+                        self.assertNotIn(bad, low, f"Leaked {bad!r} in {fname} {sec['id']}")
+                    self.assertIsNone(
+                        re.search(r"\[\d+\]", txt),
+                        f"Leaked footnote marker in {fname} {sec['id']}: {txt[:80]}",
+                    )
+                    if item.get("type") == "heading":
+                        hkey = re.sub(r"[^a-z0-9]+", "", low)
+                        self.assertNotEqual(
+                            hkey,
+                            prev_heading_key,
+                            f"Consecutive duplicate heading in {fname} {sec['id']}: {txt}",
+                        )
+                        prev_heading_key = hkey
+                    else:
+                        prev_heading_key = None
+
+        # Story of a Soul: Letter I/V/X restored, J.M.J.T. preserved, poem newlines kept, no dot leaders
+        writ = loaded["therese_story_of_a_soul_writings.json"]
+        celine_headings = [it["text"] for it in writ["sections"][1]["content"] if it["type"] == "heading"]
+        for expected_h in ("Letter I", "J.M.J.T.", "Letter V", "Letter X"):
+            self.assertIn(expected_h, celine_headings)
+        poems = writ["sections"][-1]["content"]
+        self.assertGreater(sum(1 for it in poems if "\n" in it["text"]), 20)
+        self.assertFalse(any("...." in it["text"] for it in poems))
+        self.assertFalse(any("1899" in it["text"] for s in writ["sections"] for it in s["content"]))
+
+        # Spiritual Exercises: no bare "G", no leaked page refs, accurate sec_17/sec_18 titles
+        ign = loaded["ignatius_spiritual_exercises.json"]
+        self.assertEqual(ign["sections"][16]["title"], "Second Week — Fourth Day: Meditation on Two Standards")
+        self.assertEqual(ign["sections"][17]["title"], "Second Week — Fourth Day: Three Classes of Men & Days 5–12")
+        for s in ign["sections"]:
+            for it in s["content"]:
+                self.assertNotEqual(it["text"].strip(), "G")
+                self.assertIsNone(re.search(r"\bpp?\.\s*\d+", it["text"]))
+
+        # Summa Contra Gentiles: clean titles, contiguous IDs, no inline CHAPTER 101 / CHAP. / GOD shouting
+        for b in range(1, 5):
+            scg = loaded[f"summa_contra_gentiles_{b}.json.gz"]
+            for idx, s in enumerate(scg["sections"], 1):
+                self.assertEqual(s["id"], f"b{b}_ch_{idx}")
+                self.assertIn(" — ", s["title"])
+                self.assertNotIn("Chapte ", s["title"])
+                self.assertNotIn("Chaptr ", s["title"])
+                self.assertNotIn("Chapter Chapter", s["title"])
+                self.assertIsNone(re.search(r"\bGOD\b", s["title"]))
+                for it in s["content"]:
+                    self.assertIsNone(re.match(r"^(?:CHAPTER\s+\d+|CHAP\.)", it["text"]))
+                    self.assertIsNone(re.search(r"\bGOD\b", it["text"]))
+        scg4_titles = [s["title"] for s in loaded["summa_contra_gentiles_4.json.gz"]["sections"]]
+        self.assertIn("Chapter XCVI — Of the Last Judgement", scg4_titles)
+        self.assertNotIn("Chapter CXVI — Of the Last Judgement", scg4_titles)
+
+        # Dialogue of St. Catherine: capped TOC titles, no GOD shouting, fixed OCR typo
+        for part in ("providence", "discretion", "prayer", "obedience"):
+            cath = loaded[f"catherine_dialogue_{part}.json"]
+            for s in cath["sections"]:
+                self.assertLessEqual(len(s["title"]), 125)
+                self.assertIsNone(re.search(r"\bGOD\b", s["title"]))
+                self.assertNotIn("eternal lift", s["title"])
+                for it in s["content"]:
+                    self.assertIsNone(re.search(r"\bGOD\b", it["text"]))
+
+        # Scupoli: modern verseSystem, fixed drop-caps, fixed Baruch iv. 25 OCR
+        for fname in ("scupoli_spiritual_combat.json", "scupoli_interior_peace.json"):
+            scup = loaded[fname]
+            self.assertEqual(scup["verseSystem"], "modern")
+            for s in scup["sections"]:
+                self.assertIsNone(re.match(r"^[A-Z]{2,}\s+[A-Za-z]", s["content"][0]["text"]))
+                for it in s["content"]:
+                    self.assertNotIn("Baruch x. 25", it["text"])
+                    self.assertNotIn("GoodPleasure", it["text"])
+                    self.assertNotIn("preception", it["text"])
+
+        # Spot-check iconic content and Part II / Appendix II ordering
+        em_titles = [s["title"] for s in loaded["chesterton_everlasting_man.json"]["sections"]]
+        self.assertIn("Part II, Chapter I — The God in the Cave", em_titles)
+        self.assertIn("Appendix II — On Authority and Accuracy", em_titles)
+
+        orth_text = " ".join(
+            it["text"]
+            for s in loaded["chesterton_orthodoxy.json"]["sections"]
+            for it in s["content"]
+        )
+        self.assertIn("gigantic secret of the Christian", orth_text)
+
+        scupoli_start = loaded["scupoli_spiritual_combat.json"]["sections"][0]["content"][0]["text"]
+        self.assertTrue(scupoli_start.startswith("If you wish, beloved in Christ"))
+
+        # Verify helper functions directly
+        self.assertEqual(
+            classics_bld.clean_prose("LO, these things [1] --- test", fix_drop_cap=True),
+            "Lo, these things—test",
+        )
+        self.assertEqual(
+            classics_bld.clean_prose("OUR Enemy is strong.", fix_drop_cap=True),
+            "Our Enemy is strong.",
+        )
+        self.assertEqual(classics_bld.smart_title_case("J.M.J.T."), "J.M.J.T.")
+
 
 if __name__ == "__main__":
     unittest.main()

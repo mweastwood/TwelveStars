@@ -34,6 +34,7 @@ enum LibraryShelf {
       case 'Marian & Spiritual Classics':
       case 'Monastic & Spiritual Classics':
       case 'Doctors of the Church / Spiritual Classics':
+      case 'Catholic Apologetics':
         return LibraryShelf.spiritualClassics;
       case 'Doctors of the Church':
         return LibraryShelf.doctorsOfTheChurch;
@@ -215,6 +216,36 @@ class LibraryBookStyles {
       color: _crimson,
       height: 126,
     ),
+    'therese_story_of_a_soul': (
+      shortTitle: 'Story of\na Soul',
+      color: _vellum,
+      height: 122,
+    ),
+    'catherine_dialogue': (
+      shortTitle: 'Dialogue of\nSt. Catherine',
+      color: _burgundy,
+      height: 130,
+    ),
+    'ignatius_spiritual_exercises': (
+      shortTitle: 'Spiritual\nExercises',
+      color: _espresso,
+      height: 124,
+    ),
+    'scupoli_spiritual_combat': (
+      shortTitle: 'Spiritual\nCombat',
+      color: _oliveCedar,
+      height: 122,
+    ),
+    'chesterton_orthodoxy': (
+      shortTitle: 'Orthodoxy',
+      color: _marianNavy,
+      height: 120,
+    ),
+    'chesterton_everlasting_man': (
+      shortTitle: 'Everlasting\nMan',
+      color: _walnut,
+      height: 128,
+    ),
 
     // Church Fathers (Apostolic, Apologists, Patristics, Fathers)
     'didache_lightfoot': (
@@ -348,6 +379,11 @@ class LibraryBookStyles {
       shortTitle: 'Summa\nTheologiae',
       color: _espresso,
       height: 132,
+    ),
+    'summa_contra_gentiles': (
+      shortTitle: 'Summa Contra\nGentiles',
+      color: _slateIndigo,
+      height: 130,
     ),
     'aquinas_compendium_of_theology': (
       shortTitle: 'Compendium\nof Theology',
