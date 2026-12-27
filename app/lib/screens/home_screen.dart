@@ -21,6 +21,7 @@ import 'package:twelve_stars/screens/prayers_tab.dart';
 import 'package:twelve_stars/screens/library_tab.dart';
 import 'package:twelve_stars/screens/saints_screen.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
+import 'package:twelve_stars/screens/examination_of_conscience_screen.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
@@ -784,6 +785,25 @@ class _HomeScreenState extends State<HomeScreen>
           ),
           const Divider(height: 1),
           _buildDrawerSectionHeader(context, 'SACRAMENTS'),
+          ListTile(
+            key: const Key('drawer_examination_tile'),
+            leading: const Icon(Icons.fact_check_outlined),
+            title: const Text('Examination of Conscience'),
+            onTap: () {
+              final router = GoRouter.maybeOf(context);
+              Navigator.pop(context); // Close drawer
+              if (router != null) {
+                router.push(AppRoutes.examination);
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ExaminationOfConscienceScreen(),
+                  ),
+                );
+              }
+            },
+          ),
           ListTile(
             key: const Key('drawer_confirmation_tile'),
             leading: const Icon(Icons.psychology_alt_outlined),

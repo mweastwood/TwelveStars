@@ -4,6 +4,8 @@ import 'package:golden_toolkit/golden_toolkit.dart' hide materialAppWrapper;
 import 'package:twelve_stars/screens/home_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
+import 'package:twelve_stars/screens/examination_of_conscience_screen.dart';
+import 'package:twelve_stars/logic/conscience/examination_draft_controller.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/missal_tab.dart';
@@ -361,17 +363,22 @@ void main() {
       expect(find.text('Communion of Saints'), findsOneWidget);
       expect(find.text('Notes and Favorites'), findsOneWidget);
       expect(find.byKey(const Key('drawer_saints_tile')), findsOneWidget);
+      expect(find.byKey(const Key('drawer_examination_tile')), findsOneWidget);
       expect(find.byKey(const Key('drawer_confirmation_tile')), findsOneWidget);
       expect(find.byKey(const Key('drawer_bible_notes_tile')), findsOneWidget);
       expect(find.byKey(const Key('drawer_settings_tile')), findsOneWidget);
       expect(find.byKey(const Key('drawer_version_tile')), findsOneWidget);
 
       // Verify exact top-to-bottom section ordering:
-      // Search -> SACRAMENTS (Confirmation Discernment) -> DATABASES (Communion of Saints, Notes and Favorites) -> Settings
+      // Search -> SACRAMENTS (Examination of Conscience, Confirmation Discernment)
+      // -> DATABASES (Communion of Saints, Notes and Favorites) -> Settings
       final searchY = tester
           .getTopLeft(find.byKey(const Key('drawer_search_tile')))
           .dy;
       final sacramentsY = tester.getTopLeft(find.text('SACRAMENTS')).dy;
+      final examinationY = tester
+          .getTopLeft(find.byKey(const Key('drawer_examination_tile')))
+          .dy;
       final confirmationY = tester
           .getTopLeft(find.byKey(const Key('drawer_confirmation_tile')))
           .dy;
@@ -386,7 +393,8 @@ void main() {
           .getTopLeft(find.byKey(const Key('drawer_settings_tile')))
           .dy;
       expect(searchY, lessThan(sacramentsY));
-      expect(sacramentsY, lessThan(confirmationY));
+      expect(sacramentsY, lessThan(examinationY));
+      expect(examinationY, lessThan(confirmationY));
       expect(confirmationY, lessThan(databasesY));
       expect(databasesY, lessThan(saintsY));
       expect(saintsY, lessThan(notesY));
@@ -486,6 +494,38 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(BibleNotesScreen), findsOneWidget);
         expect(find.byKey(const Key('breadcrumb_library')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'HomeScreen drawer examination tile navigates to ExaminationOfConscienceScreen',
+      (tester) async {
+        ExaminationDraftController.skipPersistenceForTesting = true;
+        ExaminationDraftController.instance.resetForTesting();
+        addTearDown(() {
+          ExaminationDraftController.skipPersistenceForTesting = false;
+          ExaminationDraftController.instance.resetForTesting();
+        });
+
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: HomeScreen(initialDate: DateTime(2026, 7, 6)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('drawer_examination_tile')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('drawer_examination_tile')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ExaminationOfConscienceScreen), findsOneWidget);
       },
     );
 

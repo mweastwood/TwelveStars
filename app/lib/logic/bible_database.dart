@@ -111,7 +111,7 @@ class BibleDatabase extends _$BibleDatabase {
     : super(executor ?? openConnection());
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -338,6 +338,9 @@ class BibleDatabase extends _$BibleDatabase {
           userSettingsTable,
           userSettingsTable.novenaReminderMinute,
         );
+      }
+      if (from < 24) {
+        await createTableIfNotExists(conscienceDrafts);
       }
     },
     beforeOpen: (details) async {
@@ -1137,6 +1140,39 @@ class BibleDatabase extends _$BibleDatabase {
     return (delete(
       novenaTrackers,
     )..where((t) => t.novenaId.equals(novenaId))).go();
+  }
+
+  // Private on-device Examination of Conscience draft operations
+  Future<ConscienceDraft?> getConscienceDraft() {
+    return (select(conscienceDrafts)
+          ..where((t) => t.id.equals(1))
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<void> upsertConscienceDraft({
+    required String guideId,
+    required String timeSinceConfession,
+    required String responsesJson,
+    required String customItemsJson,
+    required String penanceNote,
+    DateTime? updatedAt,
+  }) {
+    return into(conscienceDrafts).insertOnConflictUpdate(
+      ConscienceDraftsCompanion(
+        id: const Value(1),
+        guideId: Value(guideId),
+        timeSinceConfession: Value(timeSinceConfession),
+        responsesJson: Value(responsesJson),
+        customItemsJson: Value(customItemsJson),
+        penanceNote: Value(penanceNote),
+        updatedAt: Value(updatedAt ?? DateTime.now()),
+      ),
+    );
+  }
+
+  Future<int> clearConscienceDraft() {
+    return delete(conscienceDrafts).go();
   }
 }
 
