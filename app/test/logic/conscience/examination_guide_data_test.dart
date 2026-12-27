@@ -375,5 +375,33 @@ void main() {
         expect(reloaded.timeSinceConfession, equals('6 months'));
       },
     );
+
+    test(
+      'flushPendingWrites persists cleared penance note even when hasAnyActivity becomes false',
+      () async {
+        final controller = ExaminationDraftController.instance;
+        await controller.load();
+
+        // Persist only a penance note with no other activity.
+        controller.setPenanceNote('3 Hail Marys');
+        await controller.flushPendingWrites();
+        expect(
+          (await testDb.getConscienceDraft())?.penanceNote,
+          '3 Hail Marys',
+        );
+
+        // Clear the penance note (making hasAnyActivity == false) and flush
+        // immediately before the debounce timer fires.
+        controller.setPenanceNote('');
+        expect(controller.draft.value.hasAnyActivity, isFalse);
+        await controller.flushPendingWrites();
+
+        // Reload fresh from SQLite — cleared penance note must NOT resurrect.
+        controller.resetForTesting();
+        final reloaded = await controller.load(force: true);
+        expect(reloaded.penanceNote, isEmpty);
+        expect(reloaded.hasAnyActivity, isFalse);
+      },
+    );
   });
 }

@@ -224,9 +224,6 @@ class ExaminationDraftController {
     if (mockDraft != null || skipPersistenceForTesting) {
       return Future.value();
     }
-    if (!draft.value.hasAnyActivity) {
-      return Future.value();
-    }
     return _persistDraftSnapshot(draft.value, resetVersion);
   }
 
@@ -411,11 +408,15 @@ class ExaminationDraftController {
     }
 
     final resetVersion = _resetVersion;
+    final eraseMutationVersion = _mutationVersion;
     await _enqueuePersistence(() async {
       if (_resetVersion != resetVersion) return;
       await BibleDatabaseHelper.db.clearConscienceDraft();
     });
-    if (_resetVersion != resetVersion) return;
+    if (_resetVersion != resetVersion ||
+        _mutationVersion != eraseMutationVersion) {
+      return;
+    }
     _loaded = true;
     _mutationVersion++;
     draft.value = ExaminationDraft.empty;
