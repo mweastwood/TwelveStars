@@ -4,6 +4,7 @@ import 'package:golden_toolkit/golden_toolkit.dart' hide materialAppWrapper;
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
+import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
 import '../test_helper.dart';
 
@@ -256,12 +257,57 @@ void main() {
       SaintDatabase.mockSaints = _buildMockSaints();
       ConfirmationDiscernmentEngine.mockQuestions = null;
       ConfirmationDiscernmentEngine.mockRandom = null;
+      ThematicHelper.mockPassages = const [];
     });
 
     tearDown(() {
       SaintDatabase.mockSaints = null;
       ConfirmationDiscernmentEngine.mockQuestions = null;
       ConfirmationDiscernmentEngine.mockRandom = null;
+      ThematicHelper.mockPassages = null;
+    });
+
+    testGoldens('renders Confirmation Hub (light theme)', (tester) async {
+      await tester.pumpWidgetBuilder(
+        const ConfirmationDiscernmentScreen(),
+        wrapper: materialAppWrapper(
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF1E3A8A),
+              brightness: Brightness.light,
+            ),
+            useMaterial3: true,
+          ),
+        ),
+        surfaceSize: const Size(420, 960),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      await screenMatchesGolden(tester, 'confirmation_discernment_hub_golden');
+    });
+
+    testGoldens('renders Confirmation Hub (dark theme)', (tester) async {
+      await tester.pumpWidgetBuilder(
+        const ConfirmationDiscernmentScreen(),
+        wrapper: materialAppWrapper(
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF1E3A8A),
+              brightness: Brightness.dark,
+            ),
+            useMaterial3: true,
+          ),
+        ),
+        surfaceSize: const Size(420, 960),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      await screenMatchesGolden(
+        tester,
+        'confirmation_discernment_hub_dark_golden',
+      );
     });
 
     testGoldens(
@@ -277,7 +323,10 @@ void main() {
         ];
 
         await tester.pumpWidgetBuilder(
-          ConfirmationDiscernmentScreen(initialQuestions: mockQuestions),
+          ConfirmationDiscernmentScreen(
+            initialQuestions: mockQuestions,
+            initialStage: DiscernmentStage.quiz,
+          ),
           wrapper: materialAppWrapper(
             theme: ThemeData(
               colorScheme: ColorScheme.fromSeed(
@@ -313,7 +362,10 @@ void main() {
         ];
 
         await tester.pumpWidgetBuilder(
-          ConfirmationDiscernmentScreen(initialQuestions: mockQuestions),
+          ConfirmationDiscernmentScreen(
+            initialQuestions: mockQuestions,
+            initialStage: DiscernmentStage.quiz,
+          ),
           wrapper: materialAppWrapper(
             theme: ThemeData(
               colorScheme: ColorScheme.fromSeed(
@@ -343,7 +395,9 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidgetBuilder(
-        const ConfirmationDiscernmentScreen(),
+        const ConfirmationDiscernmentScreen(
+          initialStage: DiscernmentStage.quiz,
+        ),
         wrapper: materialAppWrapper(
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
@@ -379,7 +433,9 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidgetBuilder(
-        const ConfirmationDiscernmentScreen(),
+        const ConfirmationDiscernmentScreen(
+          initialStage: DiscernmentStage.quiz,
+        ),
         wrapper: materialAppWrapper(
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
@@ -413,7 +469,9 @@ void main() {
       'renders Champion Stage after completing all 15 matches (light theme)',
       (tester) async {
         await tester.pumpWidgetBuilder(
-          const ConfirmationDiscernmentScreen(),
+          const ConfirmationDiscernmentScreen(
+            initialStage: DiscernmentStage.quiz,
+          ),
           wrapper: materialAppWrapper(
             theme: ThemeData(
               colorScheme: ColorScheme.fromSeed(
@@ -456,7 +514,9 @@ void main() {
       'renders Champion Stage after completing all 15 matches (dark theme)',
       (tester) async {
         await tester.pumpWidgetBuilder(
-          const ConfirmationDiscernmentScreen(),
+          const ConfirmationDiscernmentScreen(
+            initialStage: DiscernmentStage.quiz,
+          ),
           wrapper: materialAppWrapper(
             theme: ThemeData(
               colorScheme: ColorScheme.fromSeed(

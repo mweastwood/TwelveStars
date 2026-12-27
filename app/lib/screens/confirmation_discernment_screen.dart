@@ -1,19 +1,39 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
+import 'package:twelve_stars/logic/discernment/confirmation_guide_data.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
+import 'package:twelve_stars/logic/thematic_database.dart';
+import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/screens/saints_screen.dart';
+import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_champion_view.dart';
+import 'package:twelve_stars/widgets/discernment/confirmation_hub_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_quiz_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_tournament_view.dart';
 
-enum DiscernmentStage { quiz, tournament, champion }
+enum DiscernmentStage { hub, quiz, tournament, champion }
 
-/// Interactive Confirmation Saint Discernment screen featuring a dynamic quiz,
-/// vector-similarity seeding, and a 16-entrant head-to-head tournament bracket.
+/// Cohesive Confirmation Discernment experience combining introductory
+/// catechesis, the Seven Gifts of the Holy Spirit, a vertical Scripture &
+/// Church Fathers quote reader, preparatory prayer, a 14-question spiritual
+/// profile quiz, and a 16-saint head-to-head patron tournament.
 class ConfirmationDiscernmentScreen extends StatefulWidget {
   final List<DiscernmentQuestion>? initialQuestions;
+  final DiscernmentStage initialStage;
+  final void Function(BiblePassageLink link)? onOpenBibleLink;
 
-  const ConfirmationDiscernmentScreen({super.key, this.initialQuestions});
+  const ConfirmationDiscernmentScreen({
+    super.key,
+    this.initialQuestions,
+    this.initialStage = DiscernmentStage.hub,
+    this.onOpenBibleLink,
+  }) : assert(
+         initialStage == DiscernmentStage.hub ||
+             initialStage == DiscernmentStage.quiz,
+         'initialStage must be hub or quiz because tournament state is created after completing the quiz',
+       );
 
   @override
   State<ConfirmationDiscernmentScreen> createState() =>
@@ -26,13 +46,20 @@ class _ConfirmationDiscernmentScreenState
   bool _loading = true;
   String? _error;
 
-  DiscernmentStage _stage = DiscernmentStage.quiz;
+  late DiscernmentStage _stage;
   List<DiscernmentQuestion> _activeQuestions = [];
   TournamentState? _tournament;
+  int? _confirmationPatristicCount;
+  int? _holySpiritPassageCount;
 
   @override
   void initState() {
     super.initState();
+    _stage =
+        (widget.initialStage == DiscernmentStage.hub ||
+            widget.initialStage == DiscernmentStage.quiz)
+        ? widget.initialStage
+        : DiscernmentStage.hub;
     _initialize();
   }
 
@@ -42,10 +69,23 @@ class _ConfirmationDiscernmentScreenState
       final questions =
           widget.initialQuestions ??
           ConfirmationDiscernmentEngine.selectQuestions(count: 14);
+      int? confirmationCount;
+      int? spiritCount;
+      try {
+        final counts = await ThematicHelper.getThemeCounts();
+        final c = counts['sacraments.confirmation'] ?? 0;
+        final h = counts['theology.holy_spirit_grace'] ?? 0;
+        if (c > 0) confirmationCount = c;
+        if (h > 0) spiritCount = h;
+      } catch (_) {
+        // Non-fatal: fallback subtitles render gracefully without counts.
+      }
       if (mounted) {
         setState(() {
           _allSaints = saints;
           _activeQuestions = questions;
+          _confirmationPatristicCount = confirmationCount;
+          _holySpiritPassageCount = spiritCount;
           _loading = false;
         });
       }
@@ -59,13 +99,29 @@ class _ConfirmationDiscernmentScreenState
     }
   }
 
-  void _restartDiscernment() {
+  void _startFreshQuiz() {
     setState(() {
       _stage = DiscernmentStage.quiz;
       _activeQuestions =
           widget.initialQuestions ??
           ConfirmationDiscernmentEngine.selectQuestions(count: 14);
-      _tournament = null;
+      // Preserve any existing _tournament until a new quiz completes so
+      // backing out to the Hub never accidentally discards session progress.
+    });
+  }
+
+  void _returnToHub() {
+    setState(() {
+      _stage = DiscernmentStage.hub;
+    });
+  }
+
+  void _resumeTournament() {
+    if (_tournament == null) return;
+    setState(() {
+      _stage = _tournament!.isComplete
+          ? DiscernmentStage.champion
+          : DiscernmentStage.tournament;
     });
   }
 
@@ -102,6 +158,75 @@ class _ConfirmationDiscernmentScreenState
     });
   }
 
+  void _openBibleLink(BiblePassageLink link) {
+    AppRoutes.openBiblePassageLink(
+      context,
+      link,
+      onOpenBibleLink: widget.onOpenBibleLink,
+    );
+  }
+
+  void _openQuoteReader(ConfirmationQuoteStreamMode mode) {
+    late final Widget reader;
+    switch (mode) {
+      case ConfirmationQuoteStreamMode.scriptureAndFathers:
+        reader = ThematicQuoteBrowserScreen(
+          initialThemeId: 'sacraments.confirmation',
+          curatedPassages: ConfirmationGuideData.scripturePassages,
+          customStreamTitle: 'Confirmation: Scripture & Fathers',
+          onOpenBibleLink: _openBibleLink,
+        );
+      case ConfirmationQuoteStreamMode.scriptureOnly:
+        reader = ThematicQuoteBrowserScreen(
+          initialThemeId: 'sacraments.confirmation',
+          curatedPassages: ConfirmationGuideData.scripturePassages,
+          curatedPassagesOnly: true,
+          customStreamTitle: 'Confirmation Scripture',
+          onOpenBibleLink: _openBibleLink,
+        );
+      case ConfirmationQuoteStreamMode.patristicConfirmation:
+        reader = ThematicQuoteBrowserScreen(
+          initialThemeId: 'sacraments.confirmation',
+          onOpenBibleLink: _openBibleLink,
+        );
+      case ConfirmationQuoteStreamMode.holySpiritAndGrace:
+        reader = ThematicQuoteBrowserScreen(
+          initialThemeId: 'theology.holy_spirit_grace',
+          onOpenBibleLink: _openBibleLink,
+        );
+    }
+
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => reader));
+  }
+
+  void _openSaintsScreen() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(AppRoutes.saints);
+    } else {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const SaintsScreen()));
+    }
+  }
+
+  Widget _buildHubView() {
+    return ConfirmationHubView(
+      saintCount: _allSaints.length,
+      confirmationPatristicCount: _confirmationPatristicCount,
+      holySpiritPassageCount: _holySpiritPassageCount,
+      activeTournament: _tournament,
+      onStartQuiz: _startFreshQuiz,
+      onResumeTournament: _tournament != null && !_tournament!.isComplete
+          ? _resumeTournament
+          : null,
+      onViewChampion: _tournament?.champion != null ? _resumeTournament : null,
+      onOpenQuoteReader: _openQuoteReader,
+      onOpenBibleLink: _openBibleLink,
+      onBrowseSaints: _openSaintsScreen,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -136,27 +261,53 @@ class _ConfirmationDiscernmentScreenState
       );
     }
 
+    final backToHubCallback = widget.initialStage == DiscernmentStage.hub
+        ? _returnToHub
+        : null;
+
+    Widget stageView;
     switch (_stage) {
+      case DiscernmentStage.hub:
+        stageView = _buildHubView();
       case DiscernmentStage.quiz:
-        return ConfirmationQuizView(
+        stageView = ConfirmationQuizView(
           questions: _activeQuestions,
-          onRestart: _restartDiscernment,
+          onRestart: _startFreshQuiz,
           onComplete: _startTournament,
+          onBackToHub: backToHubCallback,
         );
       case DiscernmentStage.tournament:
         final tournament = _tournament;
-        if (tournament == null) return const SizedBox.shrink();
-        return ConfirmationTournamentView(
-          tournament: tournament,
-          onSelectWinner: _selectWinner,
-        );
+        stageView = tournament == null
+            ? _buildHubView()
+            : ConfirmationTournamentView(
+                tournament: tournament,
+                onSelectWinner: _selectWinner,
+                onBackToHub: backToHubCallback,
+              );
       case DiscernmentStage.champion:
         final tournament = _tournament;
-        if (tournament == null) return const SizedBox.shrink();
-        return ConfirmationChampionView(
-          tournament: tournament,
-          onRestart: _restartDiscernment,
-        );
+        stageView = tournament == null
+            ? _buildHubView()
+            : ConfirmationChampionView(
+                tournament: tournament,
+                onRestart: _startFreshQuiz,
+                onBackToHub: backToHubCallback,
+              );
     }
+
+    final canPopDirectly =
+        _stage == DiscernmentStage.hub ||
+        widget.initialStage != DiscernmentStage.hub;
+
+    return PopScope(
+      canPop: canPopDirectly,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _stage != DiscernmentStage.hub) {
+          _returnToHub();
+        }
+      },
+      child: stageView,
+    );
   }
 }

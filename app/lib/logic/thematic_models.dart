@@ -1,3 +1,39 @@
+/// Reference to a specific Bible book, chapter, and verse range so curated
+/// Scripture passages inside the vertical quote reader can jump directly to
+/// the Bible tab in context.
+class BiblePassageLink {
+  final String bookName;
+  final int chapter;
+  final int startVerse;
+  final int? endVerse;
+
+  const BiblePassageLink({
+    required this.bookName,
+    required this.chapter,
+    required this.startVerse,
+    this.endVerse,
+  });
+
+  String get citation {
+    if (endVerse != null && endVerse! > startVerse) {
+      return '$bookName $chapter:$startVerse–$endVerse';
+    }
+    return '$bookName $chapter:$startVerse';
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BiblePassageLink &&
+          bookName == other.bookName &&
+          chapter == other.chapter &&
+          startVerse == other.startVerse &&
+          endVerse == other.endVerse;
+
+  @override
+  int get hashCode => Object.hash(bookName, chapter, startVerse, endVerse);
+}
+
 class ThematicPassage {
   final String bookId;
   final String bookTitle;
@@ -12,6 +48,7 @@ class ThematicPassage {
   final String oneSentenceSummary;
   final String fullText;
   final String? authorSaintId;
+  final BiblePassageLink? bibleLink;
 
   ThematicPassage({
     required this.bookId,
@@ -27,7 +64,12 @@ class ThematicPassage {
     required this.oneSentenceSummary,
     required this.fullText,
     this.authorSaintId,
+    this.bibleLink,
   });
+
+  /// Whether this passage represents a curated Sacred Scripture quote that
+  /// links directly to the Bible reader rather than a Library book.
+  bool get isScripturePassage => bibleLink != null;
 
   Map<String, dynamic> toJson() => {
     'bookId': bookId,

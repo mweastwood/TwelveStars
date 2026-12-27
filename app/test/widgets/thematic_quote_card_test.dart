@@ -557,5 +557,91 @@ void main() {
       await tester.pump();
       expect(find.text('Second reflection summary.'), findsOneWidget);
     });
+
+    testWidgets(
+      'Scripture passage renders Read in Bible CTA, omits Library-only rail controls, ignores double-tap, and fits 320px/2.0x cleanly',
+      (tester) async {
+        final scripturePassage = ThematicPassage(
+          bookId: 'bible',
+          bookTitle: 'Sacred Scripture',
+          author: 'Isaiah 11:1–3',
+          sectionId: 'confirmation_scripture_isaiah_11',
+          sectionTitle: 'The Seven Gifts of the Spirit',
+          itemIndex: 0,
+          primaryTheme: 'sacraments.confirmation',
+          keyExcerpt:
+              'And there shall come forth a rod out of the root of Jesse.',
+          oneSentenceSummary: 'Isaiah foretells the sevenfold Spirit.',
+          fullText:
+              'And there shall come forth a rod out of the root of Jesse.',
+          bibleLink: const BiblePassageLink(
+            bookName: 'Isaiah',
+            chapter: 11,
+            startVerse: 1,
+            endVerse: 3,
+          ),
+        );
+
+        bool bookmarkCalled = false;
+        bool openReaderCalled = false;
+        bool shareCalled = false;
+
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() async => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 640),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: Scaffold(
+                body: ThematicQuoteCard(
+                  passage: scripturePassage,
+                  isBookmarked: false,
+                  onToggleBookmark: () => bookmarkCalled = true,
+                  onOpenReaderContext: () => openReaderCalled = true,
+                  onShare: () => shareCalled = true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Read in Bible'), findsOneWidget);
+        expect(find.text('Read in Context'), findsNothing);
+        expect(
+          find.byKey(const Key('folio_rail_bible_button')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('folio_rail_book_cover')), findsNothing);
+        expect(find.byKey(const Key('folio_rail_star_button')), findsNothing);
+
+        // Double-tap on Scripture text must NOT call onToggleBookmark.
+        final quoteTextFinder = find.byWidgetPredicate(
+          (w) =>
+              w is RichText &&
+              w.text.toPlainText().contains('rod out of the root of Jesse'),
+        );
+        await tester.tap(quoteTextFinder);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(quoteTextFinder);
+        await tester.pumpAndSettle();
+        expect(bookmarkCalled, isFalse);
+
+        // Tapping Read in Bible triggers onOpenReaderContext.
+        await tester.tap(find.byKey(const Key('folio_read_context_button')));
+        await tester.pump();
+        expect(openReaderCalled, isTrue);
+
+        // Tapping Copy triggers onShare.
+        await tester.tap(find.byKey(const Key('folio_rail_share_button')));
+        await tester.pump();
+        expect(shareCalled, isTrue);
+      },
+    );
   });
 }

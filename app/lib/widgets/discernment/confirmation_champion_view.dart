@@ -6,11 +6,13 @@ import 'package:twelve_stars/widgets/confirmation_bracket_view.dart';
 class ConfirmationChampionView extends StatelessWidget {
   final TournamentState tournament;
   final VoidCallback onRestart;
+  final VoidCallback? onBackToHub;
 
   const ConfirmationChampionView({
     super.key,
     required this.tournament,
     required this.onRestart,
+    this.onBackToHub,
   });
 
   @override
@@ -22,6 +24,14 @@ class ConfirmationChampionView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: onBackToHub != null
+            ? IconButton(
+                key: const Key('discernment_back_to_hub_button'),
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Back to Confirmation Hub',
+                onPressed: onBackToHub,
+              )
+            : null,
         title: const Text('Confirmation Patron Chosen'),
         actions: [
           IconButton(

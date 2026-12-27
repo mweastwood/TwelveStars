@@ -176,6 +176,50 @@ class AppRoutes {
     return null;
   }
 
+  /// Resolves a [BiblePassageLink] to its canonical `/bible/...` route path, or
+  /// `null` if the book name or chapter is invalid.
+  static String? biblePathForLink(BiblePassageLink link) {
+    final book = findBibleBook(link.bookName);
+    if (book == null || link.chapter < 1 || link.chapter > book.chaptersCount) {
+      return null;
+    }
+    return biblePath(
+      bookSlug: bookSlug(book),
+      chapter: link.chapter,
+      verse: link.startVerse,
+      endVerse: link.endVerse,
+    );
+  }
+
+  /// Navigates to [link] in the Bible tab (using [onOpenBibleLink] if provided,
+  /// otherwise `GoRouter.go`, or showing a helpful snackbar if `GoRouter` is
+  /// unavailable in an imperative fallback route).
+  static void openBiblePassageLink(
+    BuildContext context,
+    BiblePassageLink link, {
+    void Function(BiblePassageLink link)? onOpenBibleLink,
+  }) {
+    if (onOpenBibleLink != null) {
+      onOpenBibleLink(link);
+      return;
+    }
+    final path = biblePathForLink(link);
+    if (path == null) return;
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(path);
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text('Open ${link.citation} in the Bible tab'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   static String biblePathForFavorite(FavoritePassage fav) {
     final book = catholicBooksByNumber[fav.bookNumber];
     if (book == null || fav.chapter < 1 || fav.chapter > book.chaptersCount) {

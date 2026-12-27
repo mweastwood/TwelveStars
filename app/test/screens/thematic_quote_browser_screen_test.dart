@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1048,6 +1050,138 @@ void main() {
 
         // Drain the 5-second temporary highlight timer cleanly before teardown.
         await tester.pump(const Duration(seconds: 6));
+      },
+    );
+
+    testWidgets(
+      'curated interleaved stream shuffles curated cards on manual reshuffle, highlights curated entry in theme picker, and preserves page on value-equal rebuilds',
+      (tester) async {
+        List<ThematicPassage> buildCurated() => [
+          for (int i = 0; i < 6; i++)
+            ThematicPassage(
+              bookId: 'bible',
+              bookTitle: 'Sacred Scripture',
+              author: 'Acts 1:${i + 1}',
+              sectionId: 'scripture_$i',
+              sectionTitle: 'Scripture Title $i',
+              itemIndex: i,
+              primaryTheme: 'sacraments.confirmation',
+              keyExcerpt: 'Curated Scripture verse $i.',
+              oneSentenceSummary: 'Summary $i.',
+              fullText: 'Curated Scripture verse $i.',
+              bibleLink: BiblePassageLink(
+                bookName: 'Acts',
+                chapter: 1,
+                startVerse: i + 1,
+              ),
+            ),
+        ];
+
+        ThematicHelper.mockPassages = [
+          ThematicPassage(
+            bookId: 'on_the_mysteries',
+            bookTitle: 'On the Mysteries',
+            author: 'St. Ambrose',
+            sectionId: 'ch7',
+            sectionTitle: 'The Seal',
+            itemIndex: 0,
+            primaryTheme: 'sacraments.confirmation',
+            keyExcerpt: 'Ambrose patristic seal.',
+            oneSentenceSummary: 'Patristic reflection.',
+            fullText: 'Ambrose patristic seal.',
+          ),
+          ThematicPassage(
+            bookId: 'summa_theologiae_iii',
+            bookTitle: 'Summa Theologiae',
+            author: 'St. Thomas Aquinas',
+            sectionId: 'q72',
+            sectionTitle: 'Confirmation',
+            itemIndex: 1,
+            primaryTheme: 'sacraments.confirmation',
+            keyExcerpt: 'Aquinas confirmation quote.',
+            oneSentenceSummary: 'Scholastic reflection.',
+            fullText: 'Aquinas confirmation quote.',
+          ),
+        ];
+        ThematicHelper.mockRandom = Random(7);
+        addTearDown(() => ThematicHelper.mockRandom = null);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ThematicQuoteBrowserScreen(
+              initialThemeId: 'sacraments.confirmation',
+              curatedPassages: buildCurated(),
+              customStreamTitle: 'Confirmation: Scripture & Fathers',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Initial page 0 is curated[0], total count is 6 curated + 2 patristic = 8
+        expect(find.text('1 / 8'), findsOneWidget);
+        expect(find.text('Acts 1:1'), findsOneWidget);
+
+        // Swipe to page 1 (patristic) and rebuild parent with freshly constructed
+        // value-equal curatedPassages list — page index must NOT reset to 0!
+        await tester.drag(find.byType(PageView), const Offset(0, -500));
+        await tester.pumpAndSettle();
+        expect(find.text('2 / 8'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ThematicQuoteBrowserScreen(
+              initialThemeId: 'sacraments.confirmation',
+              curatedPassages: buildCurated(),
+              customStreamTitle: 'Confirmation: Scripture & Fathers',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('2 / 8'), findsOneWidget);
+
+        // Open theme picker: curated stream tile is shown with accurate count (8)
+        // and highlighted; switching away & returning restores the curated stream.
+        await tester.tap(find.byKey(const Key('thematic_stream_selector')));
+        await tester.pumpAndSettle();
+        final curatedTile = find.byKey(
+          const Key('theme_picker_curated_stream'),
+        );
+        expect(curatedTile, findsOneWidget);
+        expect(tester.widget<ListTile>(curatedTile).selected, isTrue);
+
+        // Switch to All Passages (leaving curated stream)
+        await tester.tap(find.byKey(const Key('theme_picker_all_passages')));
+        await tester.pumpAndSettle();
+        expect(find.text('All Passages'), findsOneWidget);
+        expect(find.text('1 / 2'), findsOneWidget);
+
+        // Re-open picker and return cleanly to curated stream!
+        await tester.tap(find.byKey(const Key('thematic_stream_selector')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('theme_picker_curated_stream')));
+        await tester.pumpAndSettle();
+        expect(find.text('Confirmation: Scripture & Fathers'), findsOneWidget);
+        expect(find.text('1 / 8'), findsOneWidget);
+
+        // Tapping manual Reshuffle shuffles curatedPassages too so card 0 changes
+        // (guaranteed across at most a few shuffles with 6 curated passages).
+        final initialFirst = find.text('Acts 1:1').evaluate().isNotEmpty;
+        expect(initialFirst, isTrue);
+        bool cardZeroChanged = false;
+        for (int attempt = 0; attempt < 4; attempt++) {
+          await tester.tap(find.byTooltip('Reshuffle Passages'));
+          await tester.pumpAndSettle();
+          if (find.text('Acts 1:1').evaluate().isEmpty) {
+            cardZeroChanged = true;
+            break;
+          }
+        }
+        expect(
+          cardZeroChanged,
+          isTrue,
+          reason:
+              'Reshuffle must shuffle curatedPassages in interleaved streams',
+        );
       },
     );
   });

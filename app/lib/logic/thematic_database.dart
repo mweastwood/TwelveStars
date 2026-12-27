@@ -11,8 +11,34 @@ export 'package:twelve_stars/logic/thematic_models.dart';
 class ThematicHelper {
   static const String allPassagesStreamId = 'all';
   static const String deskPassagesStreamId = 'desk';
+  static const String curatedStreamId = 'curated';
   static const String pillarStreamPrefix = 'pillar:';
   static const String bookStreamPrefix = 'book:';
+
+  /// Interleaves [curated] passages with [streamItems] (1 curated passage
+  /// followed by [streamPerCurated] stream passages) so a vertical reader flows
+  /// naturally between Sacred Scripture and Church Fathers.
+  static List<ThematicPassage> interleavePassages({
+    required List<ThematicPassage> curated,
+    required List<ThematicPassage> streamItems,
+    int streamPerCurated = 2,
+  }) {
+    if (curated.isEmpty) return List<ThematicPassage>.from(streamItems);
+    if (streamItems.isEmpty) return List<ThematicPassage>.from(curated);
+    final step = streamPerCurated < 1 ? 1 : streamPerCurated;
+    final combined = <ThematicPassage>[];
+    int cIdx = 0;
+    int sIdx = 0;
+    while (cIdx < curated.length || sIdx < streamItems.length) {
+      if (cIdx < curated.length) {
+        combined.add(curated[cIdx++]);
+      }
+      for (int k = 0; k < step && sIdx < streamItems.length; k++) {
+        combined.add(streamItems[sIdx++]);
+      }
+    }
+    return combined;
+  }
 
   static List<ThematicPassage>? _cachedPassages;
   static Map<String, int>? _cachedThemeCounts;

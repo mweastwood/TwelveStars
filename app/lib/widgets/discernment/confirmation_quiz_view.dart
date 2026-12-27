@@ -5,12 +5,14 @@ class ConfirmationQuizView extends StatefulWidget {
   final List<DiscernmentQuestion> questions;
   final VoidCallback onRestart;
   final void Function(Map<String, int> selectedAnswers) onComplete;
+  final VoidCallback? onBackToHub;
 
   const ConfirmationQuizView({
     super.key,
     required this.questions,
     required this.onRestart,
     required this.onComplete,
+    this.onBackToHub,
   });
 
   @override
@@ -42,12 +44,23 @@ class _ConfirmationQuizViewState extends State<ConfirmationQuizView> {
     widget.onRestart();
   }
 
+  Widget? _buildLeadingBackButton() {
+    if (widget.onBackToHub == null) return null;
+    return IconButton(
+      key: const Key('discernment_back_to_hub_button'),
+      icon: const Icon(Icons.arrow_back),
+      tooltip: 'Back to Confirmation Hub',
+      onPressed: widget.onBackToHub,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (widget.questions.isEmpty) {
       return Scaffold(
         appBar: AppBar(
+          leading: _buildLeadingBackButton(),
           title: const Text('Confirmation Discernment'),
           actions: [
             TextButton.icon(
@@ -72,6 +85,7 @@ class _ConfirmationQuizViewState extends State<ConfirmationQuizView> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: _buildLeadingBackButton(),
         title: const Text('Confirmation Discernment'),
         actions: [
           TextButton.icon(
