@@ -700,11 +700,21 @@ void main() {
 
         expect(find.byType(ConfirmationDiscernmentScreen), findsOneWidget);
 
+        final hubScrollable = find.descendant(
+          of: find.byKey(const Key('confirmation_hub_scroll')),
+          matching: find.byType(Scrollable),
+        );
+
         // 1. Jump directly from Hub's "Read Isaiah 11:1–3 in Bible" button
         final isaiahBtn = find.byKey(
           const Key('confirmation_read_isaiah_button'),
         );
-        await tester.scrollUntilVisible(isaiahBtn, 250);
+        await tester.scrollUntilVisible(
+          isaiahBtn,
+          250,
+          scrollable: hubScrollable,
+        );
+        await tester.ensureVisible(isaiahBtn);
         await tester.tap(isaiahBtn);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
@@ -724,7 +734,11 @@ void main() {
         final quoteCard = find.byKey(
           const Key('confirmation_featured_quote_card'),
         );
-        await tester.scrollUntilVisible(quoteCard, 250);
+        await tester.scrollUntilVisible(
+          quoteCard,
+          250,
+          scrollable: hubScrollable,
+        );
         await tester.ensureVisible(quoteCard);
         await tester.tap(quoteCard);
         await tester.pump();

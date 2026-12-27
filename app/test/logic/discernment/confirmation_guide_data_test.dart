@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/discernment/confirmation_guide_data.dart';
+import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/thematic_models.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 
@@ -22,7 +26,114 @@ void main() {
     );
 
     test(
-      'all curated Scripture passages resolve cleanly to valid catholicBooks & Bible paths',
+      'provides all 5 chronological Confirmation Mass walkthrough steps with essential Chrism dialogue',
+      () {
+        final steps = ConfirmationGuideData.massWalkthroughSteps;
+        expect(steps.length, equals(5));
+        for (var i = 0; i < steps.length; i++) {
+          expect(steps[i].stepNumber, equals(i + 1));
+          expect(steps[i].shortLabel.trim(), isNotEmpty);
+          expect(steps[i].title.trim(), isNotEmpty);
+          expect(steps[i].timing.trim(), isNotEmpty);
+          expect(steps[i].description.trim(), isNotEmpty);
+        }
+        expect(
+          steps[3].dialogue,
+          contains('be sealed with the Gift of the Holy Spirit'),
+        );
+      },
+    );
+
+    test(
+      'provides 5 thinkers (including Aquinas Five Ways) with summaries, takeaways, and valid Library targets on disk',
+      () {
+        final thinkers = ConfirmationGuideData.godExistenceThinkers;
+        expect(thinkers.length, equals(5));
+        expect(thinkers.first.id, equals('aquinas'));
+        expect(thinkers.first.arguments.length, equals(5));
+
+        final catalogById = {
+          for (final book in LibraryHelper.getCatalog()) book.id: book,
+        };
+
+        void verifyLibraryLink(ConfirmationLibraryLink link) {
+          expect(link.label.trim(), isNotEmpty);
+          expect(link.subtitle.trim(), isNotEmpty);
+          final book = catalogById[link.bookId];
+          expect(
+            book,
+            isNotNull,
+            reason: 'Unknown Library bookId: ${link.bookId}',
+          );
+
+          final vol = book!.resolveVolume(volumeKey: link.volumeKey);
+          if (link.volumeKey != null) {
+            expect(
+              vol,
+              isNotNull,
+              reason:
+                  'Unknown volumeKey ${link.volumeKey} on book ${link.bookId}',
+            );
+          }
+
+          final assetPath = vol?.assetPath ?? book.defaultAssetPath;
+          if (assetPath != null && link.sectionId != null) {
+            final file = File(assetPath);
+            expect(
+              file.existsSync(),
+              isTrue,
+              reason: 'Missing bundled Library asset: $assetPath',
+            );
+            final rawBytes = file.readAsBytesSync();
+            final jsonText = assetPath.endsWith('.gz')
+                ? utf8.decode(gzip.decode(rawBytes))
+                : utf8.decode(rawBytes);
+            final decoded = jsonDecode(jsonText) as Map<String, dynamic>;
+            final sections = decoded['sections'] as List<dynamic>;
+            final matchedSection = sections
+                .cast<Map<String, dynamic>>()
+                .where((s) => s['id'] == link.sectionId)
+                .toList();
+            expect(
+              matchedSection,
+              isNotEmpty,
+              reason: 'Section ${link.sectionId} not found in $assetPath',
+            );
+            if (link.itemIndex != null) {
+              final content = matchedSection.first['content'] as List<dynamic>?;
+              expect(content, isNotNull);
+              expect(
+                link.itemIndex!,
+                inInclusiveRange(0, content!.length - 1),
+                reason:
+                    'itemIndex ${link.itemIndex} out of bounds in ${link.sectionId}',
+              );
+            }
+          }
+        }
+
+        for (final link in ConfirmationGuideData.sacramentLibraryLinks) {
+          verifyLibraryLink(link);
+        }
+
+        for (final thinker in thinkers) {
+          expect(thinker.tabLabel.trim(), isNotEmpty);
+          expect(thinker.author.trim(), isNotEmpty);
+          expect(thinker.workTitle.trim(), isNotEmpty);
+          expect(thinker.arguments, isNotEmpty);
+          for (final arg in thinker.arguments) {
+            expect(arg.shortLabel.trim(), isNotEmpty);
+            expect(arg.title.trim(), isNotEmpty);
+            expect(arg.summary.trim(), isNotEmpty);
+            expect(arg.whatWeLearn.trim(), isNotEmpty);
+            verifyLibraryLink(arg.libraryLink);
+          }
+        }
+      },
+    );
+
+    test(
+      'all curated Scripture passages and Bible links resolve cleanly to valid catholicBooks & Bible paths',
       () {
         expect(ConfirmationGuideData.scripturePassages.length, equals(12));
         final bookByName = {
@@ -52,6 +163,12 @@ void main() {
         }
 
         verifyLink(ConfirmationGuideData.sevenGiftsScriptureLink);
+        for (final item in ConfirmationGuideData.sacramentBibleLinks) {
+          verifyLink(item.link);
+        }
+        for (final item in ConfirmationGuideData.godExistenceBibleLinks) {
+          verifyLink(item.link);
+        }
         for (final p in ConfirmationGuideData.scripturePassages) {
           expect(p.isScripturePassage, isTrue);
           expect(p.bibleLink, isNotNull);

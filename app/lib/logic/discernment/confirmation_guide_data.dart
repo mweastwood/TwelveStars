@@ -20,6 +20,89 @@ class ConfirmationSpiritGift {
   });
 }
 
+/// Deep link into a specific book, volume, section, or item inside Twelve Stars'
+/// Library (offline [LibraryReaderScreen] or web [WebsiteViewerScreen]).
+class ConfirmationLibraryLink {
+  final String id;
+  final String bookId;
+  final String? volumeKey;
+  final String? sectionId;
+  final int? itemIndex;
+  final String label;
+  final String subtitle;
+
+  const ConfirmationLibraryLink({
+    required this.id,
+    required this.bookId,
+    this.volumeKey,
+    this.sectionId,
+    this.itemIndex,
+    required this.label,
+    required this.subtitle,
+  });
+}
+
+/// One chronological step in the Rite of Confirmation during Mass.
+class ConfirmationMassStep {
+  final int stepNumber;
+  final String shortLabel;
+  final String title;
+  final String timing;
+  final String description;
+  final String? dialogue;
+  final IconData icon;
+
+  const ConfirmationMassStep({
+    required this.stepNumber,
+    required this.shortLabel,
+    required this.title,
+    required this.timing,
+    required this.description,
+    this.dialogue,
+    required this.icon,
+  });
+}
+
+/// A single plain-English argument for the existence of God paired with what it
+/// reveals about God's nature and a direct link into Twelve Stars' Library.
+class GodArgumentEntry {
+  final String id;
+  final String shortLabel;
+  final String title;
+  final String summary;
+  final String whatWeLearn;
+  final ConfirmationLibraryLink libraryLink;
+
+  const GodArgumentEntry({
+    required this.id,
+    required this.shortLabel,
+    required this.title,
+    required this.summary,
+    required this.whatWeLearn,
+    required this.libraryLink,
+  });
+}
+
+/// Groups one or more arguments from a Catholic thinker (e.g. Aquinas's Five
+/// Ways or Anselm's Ontological Argument).
+class GodThinkerGroup {
+  final String id;
+  final String tabLabel;
+  final String author;
+  final String workTitle;
+  final IconData icon;
+  final List<GodArgumentEntry> arguments;
+
+  const GodThinkerGroup({
+    required this.id,
+    required this.tabLabel,
+    required this.author,
+    required this.workTitle,
+    required this.icon,
+    required this.arguments,
+  });
+}
+
 /// Concise catechetical overview of the Sacrament of Confirmation & Patron
 /// Saint discernment, grounded in Sacred Scripture and the Catechism
 /// (CCC 1285–1316).
@@ -153,6 +236,14 @@ class ConfirmationGuideData {
     ),
   ];
 
+  static const String discernmentPrayer =
+      'Lord Jesus, I bring You both my faith and my honest questions. Send '
+      'Your Holy Spirit to quiet my doubts, open my mind to truth, and give '
+      'me the courage to make this faith truly my own.\n\n'
+      'Prepare my heart to be sealed with Your gifts at Confirmation, and '
+      'guide me to a patron saint who will walk beside me as a friend and '
+      'intercessor for life. Amen.';
+
   static const String comeHolySpiritPrayer =
       'Come, Holy Spirit, fill the hearts of your faithful and kindle in them '
       'the fire of your love. Send forth your Spirit and they shall be '
@@ -174,6 +265,403 @@ class ConfirmationGuideData {
       'With love our hearts inflame,\n'
       'And with your strength which never decays\n'
       'Confirm our mortal frame. Amen.';
+
+  static const List<ConfirmationMassStep> massWalkthroughSteps = [
+    ConfirmationMassStep(
+      stepNumber: 1,
+      shortLabel: '1. Call',
+      title: 'Presentation of Candidates',
+      timing: 'Right after the Gospel',
+      description:
+          'Your pastor calls the Confirmation candidates forward by name. You '
+          'stand together before the Bishop so the Church sees you are ready '
+          'to receive the Sacrament.',
+      icon: Icons.record_voice_over_outlined,
+    ),
+    ConfirmationMassStep(
+      stepNumber: 2,
+      shortLabel: '2. Promises',
+      title: 'Renewal of Baptismal Promises',
+      timing: 'After the Bishop’s homily',
+      description:
+          'Your parents and godparents spoke these promises at your Baptism. '
+          'Now you stand and personally renounce sin and profess the Catholic '
+          'faith as your own.',
+      dialogue:
+          'Bishop: “Do you believe in God, the Father Almighty...?”\n'
+          'You: “I do.”',
+      icon: Icons.handshake_outlined,
+    ),
+    ConfirmationMassStep(
+      stepNumber: 3,
+      shortLabel: '3. Hands',
+      title: 'Laying On of Hands',
+      timing: 'Candidates stand together',
+      description:
+          'Just as the Apostles Peter and John laid hands on the baptized in '
+          'Samaria (Acts 8:17), the Bishop extends his hands over all '
+          'candidates and calls down the Seven Gifts of the Holy Spirit.',
+      dialogue:
+          'Prayer of Isaiah 11: Wisdom, Understanding, Counsel, Fortitude, '
+          'Knowledge, Piety, and Fear of the Lord.',
+      icon: Icons.front_hand_outlined,
+    ),
+    ConfirmationMassStep(
+      stepNumber: 4,
+      shortLabel: '4. Chrism',
+      title: 'Anointing with Sacred Chrism',
+      timing: 'The essential moment of the Sacrament',
+      description:
+          'You walk up with your sponsor, who rests their right hand on your '
+          'right shoulder and tells the Bishop your Confirmation name. The '
+          'Bishop dips his thumb in fragrant Chrism and traces a Cross on your '
+          'forehead.',
+      dialogue:
+          'Bishop: “[Name], be sealed with the Gift of the Holy Spirit.”\n'
+          'You: “Amen.”\n'
+          'Bishop: “Peace be with you.”  →  You: “And with your spirit.”',
+      icon: Icons.local_fire_department_rounded,
+    ),
+    ConfirmationMassStep(
+      stepNumber: 5,
+      shortLabel: '5. Mass',
+      title: 'Eucharist & Sending Forth',
+      timing: 'Liturgy of the Eucharist',
+      description:
+          'Now sealed with an indelible spiritual mark as a full witness of '
+          'Christ, you celebrate the Eucharist and go forth to live the Gospel '
+          'in daily life.',
+      icon: Icons.church_outlined,
+    ),
+  ];
+
+  static const List<({String id, String label, BiblePassageLink link})>
+  sacramentBibleLinks = [
+    (
+      id: 'acts_8',
+      label: 'Acts 8:14–17',
+      link: BiblePassageLink(
+        bookName: 'Acts',
+        chapter: 8,
+        startVerse: 14,
+        endVerse: 17,
+      ),
+    ),
+    (
+      id: '2cor_1',
+      label: '2 Cor 1:21–22',
+      link: BiblePassageLink(
+        bookName: '2 Corinthians',
+        chapter: 1,
+        startVerse: 21,
+        endVerse: 22,
+      ),
+    ),
+    (
+      id: 'acts_2',
+      label: 'Acts 2:1–4',
+      link: BiblePassageLink(
+        bookName: 'Acts',
+        chapter: 2,
+        startVerse: 1,
+        endVerse: 4,
+      ),
+    ),
+  ];
+
+  static const List<ConfirmationLibraryLink> sacramentLibraryLinks = [
+    ConfirmationLibraryLink(
+      id: 'ccc_confirmation',
+      bookId: 'ccc_usccb',
+      label: 'Catechism (CCC)',
+      subtitle: 'CCC 1285–1321 · The Sacrament of Confirmation',
+    ),
+    ConfirmationLibraryLink(
+      id: 'cyril_chrism',
+      bookId: 'cyril_catechetical_lectures',
+      volumeKey: 'vol4',
+      sectionId: 'sec_cyril_lectures_vol4_3',
+      label: 'St. Cyril · On Holy Chrism',
+      subtitle: 'Mystagogic Lecture III on Confirmation',
+    ),
+    ConfirmationLibraryLink(
+      id: 'baltimore_confirmation',
+      bookId: 'baltimore_catechism',
+      volumeKey: 'no2',
+      sectionId: 'sec_16',
+      label: 'Baltimore Catechism · Lesson 15',
+      subtitle: 'Clear Q&A on Confirmation',
+    ),
+    ConfirmationLibraryLink(
+      id: 'summa_confirmation',
+      bookId: 'summa_theologiae',
+      volumeKey: 'tertia_pars',
+      sectionId: 'q_72',
+      label: 'Summa III, q. 72',
+      subtitle: 'St. Thomas Aquinas on Confirmation',
+    ),
+  ];
+
+  static const List<({String id, String label, BiblePassageLink link})>
+  godExistenceBibleLinks = [
+    (
+      id: 'rom_1_20',
+      label: 'Romans 1:20',
+      link: BiblePassageLink(bookName: 'Romans', chapter: 1, startVerse: 20),
+    ),
+    (
+      id: 'wis_13_1_5',
+      label: 'Wisdom 13:1–5',
+      link: BiblePassageLink(
+        bookName: 'Wisdom',
+        chapter: 13,
+        startVerse: 1,
+        endVerse: 5,
+      ),
+    ),
+  ];
+
+  static const List<GodThinkerGroup> godExistenceThinkers = [
+    GodThinkerGroup(
+      id: 'aquinas',
+      tabLabel: 'St. Thomas Aquinas',
+      author: 'St. Thomas Aquinas (1225–1274)',
+      workTitle: 'Summa Theologiae I, q. 2, a. 3',
+      icon: Icons.account_balance_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'aquinas_motion',
+          shortLabel: '1. Motion',
+          title: 'The First Way: Change (The Unmoved Mover)',
+          summary:
+              'Things around us are constantly changing from potential to '
+              'actual — a cold mug only warms up because something already hot '
+              'heats it. A chain of purely borrowed movers cannot start '
+              'itself; there must be an Unchanged Source of all change.',
+          whatWeLearn:
+              'God is not one more domino inside the universe — He is Pure '
+              'Actuality, actively sustaining every moment of existence right '
+              'now.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'summa_i_q2_a3_motion',
+            bookId: 'summa_theologiae',
+            volumeKey: 'prima_pars',
+            sectionId: 'q_2',
+            itemIndex: 25,
+            label: 'Read Summa I, q. 2, a. 3',
+            subtitle: 'Whether God exists? (The Five Ways)',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'aquinas_cause',
+          shortLabel: '2. Cause',
+          title: 'The Second Way: First Efficient Cause',
+          summary:
+              'Every dependent cause relies on something else to operate right '
+              'now — like a lamp depending on wiring, depending on a power '
+              'plant. Remove a First Uncaused Cause and nothing downstream '
+              'could act or exist at all.',
+          whatWeLearn:
+              'God is the independent foundation behind every law of physics, '
+              'every star, and every breath we take.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'summa_i_q2_a3_cause',
+            bookId: 'summa_theologiae',
+            volumeKey: 'prima_pars',
+            sectionId: 'q_2',
+            itemIndex: 31,
+            label: 'Read Summa I, q. 2, a. 3',
+            subtitle: 'The Second Way — First Cause',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'aquinas_contingency',
+          shortLabel: '3. Necessity',
+          title: 'The Third Way: Contingency & Necessity',
+          summary:
+              'Everything we see — trees, planets, you and me — comes into '
+              'being and can pass away; none of us had to exist. If every '
+              'single thing in reality were optional (“contingent”), nothing '
+              'would explain why anything exists instead of pure nothingness.',
+          whatWeLearn:
+              'God is the one Necessary Being whose very essence is to exist '
+              '(“I AM WHO AM”, Exodus 3:14).',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'summa_i_q2_a3_contingency',
+            bookId: 'summa_theologiae',
+            volumeKey: 'prima_pars',
+            sectionId: 'q_2',
+            itemIndex: 32,
+            label: 'Read Summa I, q. 2, a. 3',
+            subtitle: 'The Third Way — Possibility & Necessity',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'aquinas_perfection',
+          shortLabel: '4. Perfection',
+          title: 'The Fourth Way: Degrees of Goodness & Truth',
+          summary:
+              'We instinctively recognize that some actions are genuinely '
+              'more just, truthful, or noble than others. Measuring “more” and '
+              '“less” points toward a real, ultimate standard of Goodness and '
+              'Truth itself.',
+          whatWeLearn:
+              'God is not merely “a good person” — He is Goodness, Truth, and '
+              'Beauty itself, the source of every virtue we admire.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'summa_i_q2_a3_perfection',
+            bookId: 'summa_theologiae',
+            volumeKey: 'prima_pars',
+            sectionId: 'q_2',
+            itemIndex: 33,
+            label: 'Read Summa I, q. 2, a. 3',
+            subtitle: 'The Fourth Way — Gradation of Being',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'aquinas_design',
+          shortLabel: '5. Design',
+          title: 'The Fifth Way: Governance & Purpose',
+          summary:
+              'Even non-conscious things — electrons, DNA, gravity — act with '
+              'remarkable regularity toward ordered ends. Just as an arrow '
+              'only hits a target because an archer directs it, cosmic order '
+              'points to a guiding Intelligence.',
+          whatWeLearn:
+              'The universe is not random noise; it reflects a Supreme Mind '
+              'who knows, orders, and wills your existence.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'summa_i_q2_a3_design',
+            bookId: 'summa_theologiae',
+            volumeKey: 'prima_pars',
+            sectionId: 'q_2',
+            itemIndex: 34,
+            label: 'Read Summa I, q. 2, a. 3',
+            subtitle: 'The Fifth Way — Governance of the World',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'anselm',
+      tabLabel: 'St. Anselm',
+      author: 'St. Anselm of Canterbury (1033–1109)',
+      workTitle: 'Proslogion, Ch. 2–3',
+      icon: Icons.psychology_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'anselm_ontological',
+          shortLabel: 'Ontological',
+          title: 'The Ontological Argument (Perfection Itself)',
+          summary:
+              'Anselm defines God as “that than which nothing greater can be '
+              'conceived.” Even a skeptic grasps that idea — yet a being who '
+              'exists only in your imagination is smaller than one who truly '
+              'exists in reality.',
+          whatWeLearn:
+              'God is not a giant superhero floating inside the universe. If '
+              'someone imagines an old man in the clouds, that is not the '
+              'infinite Being Catholics worship.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'anselm_proslogion_ch2',
+            bookId: 'anselm_proslogion',
+            sectionId: 'sec_anselm_proslogion_2',
+            label: 'Read Proslogion Ch. 2',
+            subtitle: 'St. Anselm · Faith Seeking Understanding',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'augustine',
+      tabLabel: 'St. Augustine',
+      author: 'St. Augustine of Hippo (354–430)',
+      workTitle: 'The Confessions, Book I',
+      icon: Icons.favorite_border_rounded,
+      arguments: [
+        GodArgumentEntry(
+          id: 'augustine_restless_heart',
+          shortLabel: 'Restless Heart',
+          title: 'Eternal Truth & the Restless Heart',
+          summary:
+              'Augustine spent years as a skeptic before noticing two stubborn '
+              'clues: unchanging truths of math and morality stand above our '
+              'shifting minds, and no finite pleasure, status, or achievement '
+              'ever fully satisfies human longing.',
+          whatWeLearn:
+              'Your hunger for infinite love, justice, and meaning is not a '
+              'flaw — it is a compass pointing home: “Our hearts are restless '
+              'until they rest in You.”',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'augustine_confessions_b1',
+            bookId: 'augustine_confessions',
+            volumeKey: 'book1',
+            sectionId: 'sec_augustine_confessions_b1_1',
+            label: 'Read Confessions Book I',
+            subtitle: 'St. Augustine · Book I, Ch. 1',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'damascene',
+      tabLabel: 'St. John Damascene',
+      author: 'St. John of Damascus (c. 675–749)',
+      workTitle: 'Exact Exposition of the Orthodox Faith, I.3',
+      icon: Icons.public_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'damascene_harmony',
+          shortLabel: 'Cosmic Harmony',
+          title: 'Cosmic Harmony & Universal Conscience',
+          summary:
+              'Opposing elements — fire, water, earth, and air — hold together '
+              'in one habitable cosmos rather than tearing it apart, and '
+              'across every age humanity carries an inner sense of moral law.',
+          whatWeLearn:
+              'Creation is sustained by one wise, unified Creator — not blind '
+              'chaos — who also wrote goodness onto the human conscience.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'damascene_orthodox_b1_ch3',
+            bookId: 'john_damascene_orthodox_faith',
+            volumeKey: 'book1',
+            sectionId: 'sec_damascene_orthodox_faith_b1_3',
+            label: 'Read Orthodox Faith I.3',
+            subtitle: 'Proof that there is a God',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'chesterton',
+      tabLabel: 'G. K. Chesterton',
+      author: 'G. K. Chesterton (1874–1936)',
+      workTitle: 'Orthodoxy, Ch. 3',
+      icon: Icons.auto_stories_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'chesterton_reason',
+          shortLabel: 'Reason & Wonder',
+          title: 'The Argument from Reason & Gratitude',
+          summary:
+              'If human thoughts were purely blind collisions of atoms shaped '
+              'only for survival, why trust our reasoning at all — even when '
+              'arguing against God? And why do we feel an irrepressible urge '
+              'to thank someone for a sunrise?',
+          whatWeLearn:
+              'Faith is not turning off your brain; believing in a rational '
+              'Creator is what makes logic, science, and wonder trustworthy.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'chesterton_orthodoxy_ch3',
+            bookId: 'chesterton_orthodoxy',
+            sectionId: 'ch_3',
+            label: 'Read Orthodoxy Ch. 3',
+            subtitle: 'The Suicide of Thought',
+          ),
+        ),
+      ],
+    ),
+  ];
 
   static const String _isaiah11Text =
       'And there shall come forth a rod out of the root of Jesse, and a '
