@@ -120,6 +120,13 @@ class LibraryBookStyles {
 
   static const Map<String, ({String shortTitle, Color color, double height})>
   _curated = {
+    // Sacred Scripture (used by curated Bible cards in the vertical reader)
+    'sacred-scripture': (
+      shortTitle: 'Sacred\nScripture',
+      color: _crimson,
+      height: 132,
+    ),
+
     // Catechisms
     'baltimore_catechism': (
       shortTitle: 'Baltimore\nCatechism',

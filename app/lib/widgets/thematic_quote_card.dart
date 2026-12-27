@@ -450,7 +450,10 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                                         ],
                                         GestureDetector(
                                           behavior: HitTestBehavior.opaque,
-                                          onDoubleTap: _handleDoubleTap,
+                                          onDoubleTap:
+                                              widget.passage.isScripturePassage
+                                              ? null
+                                              : _handleDoubleTap,
                                           child: Text.rich(
                                             _buildIlluminatedQuoteSpan(
                                               quoteText,

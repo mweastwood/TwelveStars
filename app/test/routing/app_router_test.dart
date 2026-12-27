@@ -8,6 +8,7 @@ import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/psalm_response_service.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/search/search_models.dart';
+import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
@@ -661,5 +662,75 @@ void main() {
 
       expect(find.byType(HomeScreen), findsOneWidget);
     });
+
+    testWidgets(
+      'Confirmation Hub and pushed Scripture swipe reader jump cleanly to Bible chapter & verse via GoRouter',
+      (tester) async {
+        final previousDb = BibleDatabaseHelper.db;
+        final testDb = BibleDatabase(NativeDatabase.memory());
+        BibleDatabaseHelper.db = testDb;
+        ThematicHelper.mockPassages = const [];
+        addTearDown(() async {
+          ThematicHelper.mockPassages = null;
+          BibleDatabaseHelper.db = previousDb;
+          await testDb.close();
+        });
+
+        final router = createAppRouter(initialLocation: AppRoutes.discernment);
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ConfirmationDiscernmentScreen), findsOneWidget);
+
+        // 1. Jump directly from Hub's "Read Isaiah 11:1–3 in Bible" button
+        final isaiahBtn = find.byKey(
+          const Key('confirmation_read_isaiah_button'),
+        );
+        await tester.scrollUntilVisible(isaiahBtn, 250);
+        await tester.tap(isaiahBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/bible/isaiah/11?v=1&end=3'),
+        );
+
+        // 2. Navigate back to /discernment, push ThematicQuoteBrowserScreen via
+        // Featured Quote card, and tap "Read in Bible" on Isaiah 11:1–3!
+        router.go(AppRoutes.discernment);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+
+        final quoteCard = find.byKey(
+          const Key('confirmation_featured_quote_card'),
+        );
+        await tester.scrollUntilVisible(quoteCard, 250);
+        await tester.ensureVisible(quoteCard);
+        await tester.tap(quoteCard);
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 150)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
+        expect(find.text('Read in Bible'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('folio_read_context_button')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/bible/isaiah/11?v=1&end=3'),
+        );
+        expect(find.byType(HomeScreen), findsOneWidget);
+      },
+    );
   });
 }

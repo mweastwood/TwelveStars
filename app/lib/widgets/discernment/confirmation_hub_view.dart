@@ -69,15 +69,29 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
     final text = _showVeniCreator
         ? 'Veni Creator Spiritus\n\n${ConfirmationGuideData.veniCreatorExcerpt}'
         : 'Come, Holy Spirit\n\n${ConfirmationGuideData.comeHolySpiritPrayer}';
-    await Clipboard.setData(ClipboardData(text: text));
-    HapticFeedback.selectionClick();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Prayer copied to clipboard'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      HapticFeedback.selectionClick();
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('Prayer copied to clipboard'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('Could not copy prayer'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   @override
@@ -370,43 +384,71 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: gold.withValues(alpha: 0.55)),
                 ),
-                child: Row(
-                  children: [
-                    SaintSpriteImage(
-                      assetPath: champion.saint.primarySpriteAssetPath,
-                      size: 40,
-                      fallbackIcon: champion.saint.categoryIcon,
-                      fallbackColor: champion.saint.categoryColor(theme),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'CHOSEN PATRON THIS SESSION',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                              color: isDark ? gold : const Color(0xFF7B5608),
-                            ),
+                child: LayoutBuilder(
+                  builder: (bannerCtx, bannerConstraints) {
+                    final scale = MediaQuery.textScalerOf(bannerCtx).scale(1.0);
+                    final stackAction =
+                        bannerConstraints.maxWidth < 290 || scale >= 1.4;
+                    final infoRow = Row(
+                      children: [
+                        SaintSpriteImage(
+                          assetPath: champion.saint.primarySpriteAssetPath,
+                          size: 40,
+                          fallbackIcon: champion.saint.categoryIcon,
+                          fallbackColor: champion.saint.categoryColor(theme),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'CHOSEN PATRON THIS SESSION',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.8,
+                                  color: isDark
+                                      ? gold
+                                      : const Color(0xFF7B5608),
+                                ),
+                              ),
+                              Text(
+                                champion.saint.name,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            champion.saint.name,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+                        ),
+                        if (!stackAction && widget.onViewChampion != null)
+                          TextButton(
+                            key: const Key('confirmation_view_champion_button'),
+                            onPressed: widget.onViewChampion,
+                            child: const Text('View'),
                           ),
-                        ],
-                      ),
-                    ),
-                    if (widget.onViewChampion != null)
-                      TextButton(
-                        key: const Key('confirmation_view_champion_button'),
-                        onPressed: widget.onViewChampion,
-                        child: const Text('View'),
-                      ),
-                  ],
+                      ],
+                    );
+
+                    if (!stackAction || widget.onViewChampion == null) {
+                      return infoRow;
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        infoRow,
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton(
+                            key: const Key('confirmation_view_champion_button'),
+                            onPressed: widget.onViewChampion,
+                            child: const Text('View'),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
@@ -651,7 +693,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                 title: 'Scripture & Fathers on Confirmation',
                 subtitle: patristicCount != null && patristicCount > 0
                     ? '$totalCombined interleaved Bible & Patristic passages'
-                    : '${ConfirmationGuideData.scripturePassages.length} Scripture & Patristic passages',
+                    : 'Interleaved Bible & Patristic passages',
                 onTap: () => widget.onOpenQuoteReader(
                   ConfirmationQuoteStreamMode.scriptureAndFathers,
                 ),
@@ -792,6 +834,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                 for (final item in ConfirmationGuideData.sevenGifts)
                   ChoiceChip(
                     key: Key('confirmation_gift_${item.id}'),
+                    showCheckmark: false,
                     avatar: Icon(
                       item.icon,
                       size: 16,

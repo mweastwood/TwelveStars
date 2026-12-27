@@ -1,6 +1,5 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
 import 'package:twelve_stars/logic/discernment/confirmation_guide_data.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
@@ -30,7 +29,11 @@ class ConfirmationDiscernmentScreen extends StatefulWidget {
     this.initialQuestions,
     this.initialStage = DiscernmentStage.hub,
     this.onOpenBibleLink,
-  });
+  }) : assert(
+         initialStage == DiscernmentStage.hub ||
+             initialStage == DiscernmentStage.quiz,
+         'initialStage must be hub or quiz because tournament state is created after completing the quiz',
+       );
 
   @override
   State<ConfirmationDiscernmentScreen> createState() =>
@@ -52,7 +55,11 @@ class _ConfirmationDiscernmentScreenState
   @override
   void initState() {
     super.initState();
-    _stage = widget.initialStage;
+    _stage =
+        (widget.initialStage == DiscernmentStage.hub ||
+            widget.initialStage == DiscernmentStage.quiz)
+        ? widget.initialStage
+        : DiscernmentStage.hub;
     _initialize();
   }
 
@@ -98,7 +105,8 @@ class _ConfirmationDiscernmentScreenState
       _activeQuestions =
           widget.initialQuestions ??
           ConfirmationDiscernmentEngine.selectQuestions(count: 14);
-      _tournament = null;
+      // Preserve any existing _tournament until a new quiz completes so
+      // backing out to the Hub never accidentally discards session progress.
     });
   }
 
@@ -151,29 +159,11 @@ class _ConfirmationDiscernmentScreenState
   }
 
   void _openBibleLink(BiblePassageLink link) {
-    if (widget.onOpenBibleLink != null) {
-      widget.onOpenBibleLink!(link);
-      return;
-    }
-    final normalized = link.bookName.trim().toLowerCase();
-    BibleBook? matched;
-    for (final book in catholicBooks) {
-      if (book.bookName.toLowerCase() == normalized) {
-        matched = book;
-        break;
-      }
-    }
-    if (matched == null) return;
-    final router = GoRouter.maybeOf(context);
-    final path = AppRoutes.biblePath(
-      bookSlug: AppRoutes.bookSlug(matched),
-      chapter: link.chapter,
-      verse: link.startVerse,
-      endVerse: link.endVerse,
+    AppRoutes.openBiblePassageLink(
+      context,
+      link,
+      onOpenBibleLink: widget.onOpenBibleLink,
     );
-    if (router != null) {
-      router.go(path);
-    }
   }
 
   void _openQuoteReader(ConfirmationQuoteStreamMode mode) {
@@ -220,6 +210,23 @@ class _ConfirmationDiscernmentScreenState
     }
   }
 
+  Widget _buildHubView() {
+    return ConfirmationHubView(
+      saintCount: _allSaints.length,
+      confirmationPatristicCount: _confirmationPatristicCount,
+      holySpiritPassageCount: _holySpiritPassageCount,
+      activeTournament: _tournament,
+      onStartQuiz: _startFreshQuiz,
+      onResumeTournament: _tournament != null && !_tournament!.isComplete
+          ? _resumeTournament
+          : null,
+      onViewChampion: _tournament?.champion != null ? _resumeTournament : null,
+      onOpenQuoteReader: _openQuoteReader,
+      onOpenBibleLink: _openBibleLink,
+      onBrowseSaints: _openSaintsScreen,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -261,22 +268,7 @@ class _ConfirmationDiscernmentScreenState
     Widget stageView;
     switch (_stage) {
       case DiscernmentStage.hub:
-        stageView = ConfirmationHubView(
-          saintCount: _allSaints.length,
-          confirmationPatristicCount: _confirmationPatristicCount,
-          holySpiritPassageCount: _holySpiritPassageCount,
-          activeTournament: _tournament,
-          onStartQuiz: _startFreshQuiz,
-          onResumeTournament: _tournament != null && !_tournament!.isComplete
-              ? _resumeTournament
-              : null,
-          onViewChampion: _tournament?.champion != null
-              ? _resumeTournament
-              : null,
-          onOpenQuoteReader: _openQuoteReader,
-          onOpenBibleLink: _openBibleLink,
-          onBrowseSaints: _openSaintsScreen,
-        );
+        stageView = _buildHubView();
       case DiscernmentStage.quiz:
         stageView = ConfirmationQuizView(
           questions: _activeQuestions,
@@ -286,20 +278,22 @@ class _ConfirmationDiscernmentScreenState
         );
       case DiscernmentStage.tournament:
         final tournament = _tournament;
-        if (tournament == null) return const SizedBox.shrink();
-        stageView = ConfirmationTournamentView(
-          tournament: tournament,
-          onSelectWinner: _selectWinner,
-          onBackToHub: backToHubCallback,
-        );
+        stageView = tournament == null
+            ? _buildHubView()
+            : ConfirmationTournamentView(
+                tournament: tournament,
+                onSelectWinner: _selectWinner,
+                onBackToHub: backToHubCallback,
+              );
       case DiscernmentStage.champion:
         final tournament = _tournament;
-        if (tournament == null) return const SizedBox.shrink();
-        stageView = ConfirmationChampionView(
-          tournament: tournament,
-          onRestart: _startFreshQuiz,
-          onBackToHub: backToHubCallback,
-        );
+        stageView = tournament == null
+            ? _buildHubView()
+            : ConfirmationChampionView(
+                tournament: tournament,
+                onRestart: _startFreshQuiz,
+                onBackToHub: backToHubCallback,
+              );
     }
 
     final canPopDirectly =

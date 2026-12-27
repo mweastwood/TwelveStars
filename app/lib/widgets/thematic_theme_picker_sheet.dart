@@ -32,6 +32,9 @@ class ThematicThemePickerSheet extends StatelessWidget {
   final int? totalPassageCount;
   final int? deskPassageCount;
   final int deskBookCount;
+  final String? curatedStreamTitle;
+  final String? curatedStreamSubtitle;
+  final int? curatedStreamCount;
   final ValueChanged<String> onThemeSelected;
 
   const ThematicThemePickerSheet({
@@ -41,6 +44,9 @@ class ThematicThemePickerSheet extends StatelessWidget {
     this.totalPassageCount,
     this.deskPassageCount,
     this.deskBookCount = 0,
+    this.curatedStreamTitle,
+    this.curatedStreamSubtitle,
+    this.curatedStreamCount,
     required this.onThemeSelected,
   });
 
@@ -52,6 +58,9 @@ class ThematicThemePickerSheet extends StatelessWidget {
     int? totalPassageCount,
     int? deskPassageCount,
     int deskBookCount = 0,
+    String? curatedStreamTitle,
+    String? curatedStreamSubtitle,
+    int? curatedStreamCount,
     required ValueChanged<String> onThemeSelected,
   }) {
     return showModalBottomSheet(
@@ -67,6 +76,9 @@ class ThematicThemePickerSheet extends StatelessWidget {
         totalPassageCount: totalPassageCount,
         deskPassageCount: deskPassageCount,
         deskBookCount: deskBookCount,
+        curatedStreamTitle: curatedStreamTitle,
+        curatedStreamSubtitle: curatedStreamSubtitle,
+        curatedStreamCount: curatedStreamCount,
         onThemeSelected: onThemeSelected,
       ),
     );
@@ -215,6 +227,22 @@ class ThematicThemePickerSheet extends StatelessWidget {
                   vertical: 10,
                 ),
                 children: [
+                  if (curatedStreamTitle != null &&
+                      curatedStreamTitle!.isNotEmpty) ...[
+                    _buildQuickStreamTile(
+                      ctx,
+                      theme,
+                      key: const Key('theme_picker_curated_stream'),
+                      streamId: ThematicHelper.curatedStreamId,
+                      icon: Icons.local_fire_department_rounded,
+                      title: curatedStreamTitle!,
+                      subtitle:
+                          curatedStreamSubtitle ??
+                          'Curated Scripture & Church Fathers stream',
+                      count: curatedStreamCount,
+                    ),
+                    const SizedBox(height: 4),
+                  ],
                   _buildQuickStreamTile(
                     ctx,
                     theme,

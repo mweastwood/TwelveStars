@@ -1,9 +1,8 @@
-import 'package:flutter/foundation.dart' show listEquals, setEquals;
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
-import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/thematic_bookmark_helper.dart';
@@ -115,7 +114,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
             !_samePassage(widget.initialPassage!, oldWidget.initialPassage!));
     final curatedChanged =
         widget.curatedPassagesOnly != oldWidget.curatedPassagesOnly ||
-        !listEquals(widget.curatedPassages, oldWidget.curatedPassages);
+        !_samePassageList(widget.curatedPassages, oldWidget.curatedPassages);
     if (nextTheme != oldTheme || passageChanged || curatedChanged) {
       _selectedThemeId = nextTheme;
       _isOnCuratedStream = _hasCuratedPassages;
@@ -180,7 +179,17 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
         a.sectionId == b.sectionId &&
         a.itemIndex == b.itemIndex &&
         a.keyExcerpt == b.keyExcerpt &&
-        a.primaryTheme == b.primaryTheme;
+        a.primaryTheme == b.primaryTheme &&
+        a.bibleLink == b.bibleLink;
+  }
+
+  bool _samePassageList(List<ThematicPassage>? a, List<ThematicPassage>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (!_samePassage(a[i], b[i])) return false;
+    }
+    return true;
   }
 
   String _bookmarkLockKey(ThematicPassage p) =>
@@ -242,7 +251,14 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
         shuffle: reshuffle,
       );
       if (_isOnCuratedStream && _hasCuratedPassages) {
-        items = _interleaveCurated(widget.curatedPassages!, items);
+        final curated = List<ThematicPassage>.from(widget.curatedPassages!);
+        if (reshuffle && !pinInitialPassage && curated.length > 1) {
+          curated.shuffle(ThematicHelper.mockRandom);
+        }
+        items = ThematicHelper.interleavePassages(
+          curated: curated,
+          streamItems: items,
+        );
       }
     }
 
@@ -274,27 +290,17 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     }
   }
 
-  List<ThematicPassage> _interleaveCurated(
-    List<ThematicPassage> curated,
-    List<ThematicPassage> streamItems,
-  ) {
-    if (curated.isEmpty) return streamItems;
-    if (streamItems.isEmpty) return List<ThematicPassage>.from(curated);
-    final combined = <ThematicPassage>[];
-    int cIdx = 0;
-    int sIdx = 0;
-    while (cIdx < curated.length || sIdx < streamItems.length) {
-      if (cIdx < curated.length) {
-        combined.add(curated[cIdx++]);
-      }
-      for (int k = 0; k < 2 && sIdx < streamItems.length; k++) {
-        combined.add(streamItems[sIdx++]);
-      }
-    }
-    return combined;
-  }
-
   void _selectTheme(String themeId) {
+    if (themeId == ThematicHelper.curatedStreamId && _hasCuratedPassages) {
+      if (_isOnCuratedStream) return;
+      setState(() {
+        _selectedThemeId =
+            widget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
+        _isOnCuratedStream = true;
+      });
+      _loadThemeData(reshuffle: true, pinInitialPassage: true);
+      return;
+    }
     if (_selectedThemeId == themeId && !_isOnCuratedStream) return;
     setState(() {
       _selectedThemeId = themeId;
@@ -434,29 +440,11 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
   }
 
   void _openBibleLink(BiblePassageLink link) {
-    if (widget.onOpenBibleLink != null) {
-      widget.onOpenBibleLink!(link);
-      return;
-    }
-    final normalized = link.bookName.trim().toLowerCase();
-    BibleBook? matched;
-    for (final b in catholicBooks) {
-      if (b.bookName.toLowerCase() == normalized) {
-        matched = b;
-        break;
-      }
-    }
-    if (matched == null) return;
-    final router = GoRouter.maybeOf(context);
-    final path = AppRoutes.biblePath(
-      bookSlug: AppRoutes.bookSlug(matched),
-      chapter: link.chapter,
-      verse: link.startVerse,
-      endVerse: link.endVerse,
+    AppRoutes.openBiblePassageLink(
+      context,
+      link,
+      onOpenBibleLink: widget.onOpenBibleLink,
     );
-    if (router != null) {
-      router.go(path);
-    }
   }
 
   void _openReaderContext(ThematicPassage passage) {
@@ -586,17 +574,48 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     }
   }
 
+  int? _curatedStreamPassageCount() {
+    if (!_hasCuratedPassages) return null;
+    final curatedCount = widget.curatedPassages!.length;
+    if (widget.curatedPassagesOnly) return curatedCount;
+    final baseTheme =
+        widget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
+    final int? baseCount;
+    if (baseTheme == ThematicHelper.allPassagesStreamId) {
+      baseCount = _totalPassageCount;
+    } else if (baseTheme == ThematicHelper.deskPassagesStreamId) {
+      baseCount = _deskPassageCount;
+    } else {
+      baseCount = _themeCounts[baseTheme];
+    }
+    if (baseCount != null) return curatedCount + baseCount;
+    return _isOnCuratedStream ? _passages.length : curatedCount;
+  }
+
   Future<void> _showThemePickerSheet() async {
     if (_isOpeningModal) return;
     _isOpeningModal = true;
     try {
+      final curatedTitle = _hasCuratedPassages
+          ? (widget.customStreamTitle ??
+                ThematicHelper.getStreamTitle(
+                  widget.initialThemeId ?? ThematicHelper.allPassagesStreamId,
+                ))
+          : null;
       await ThematicThemePickerSheet.show(
         context,
-        selectedThemeId: _selectedThemeId,
+        selectedThemeId: _isOnCuratedStream
+            ? ThematicHelper.curatedStreamId
+            : _selectedThemeId,
         themeCounts: _themeCounts,
         totalPassageCount: _totalPassageCount,
         deskPassageCount: _deskPassageCount,
         deskBookCount: _deskBookIds.length,
+        curatedStreamTitle: curatedTitle,
+        curatedStreamSubtitle: widget.curatedPassagesOnly
+            ? 'Curated Sacred Scripture passages with direct Bible links'
+            : 'Interleaved Sacred Scripture & Church Fathers',
+        curatedStreamCount: _curatedStreamPassageCount(),
         onThemeSelected: _selectTheme,
       );
     } finally {

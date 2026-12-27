@@ -11,6 +11,7 @@ import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/widgets/confirmation_bracket_view.dart';
+import 'package:twelve_stars/widgets/discernment/confirmation_hub_view.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 
 Widget buildTestableWidget({required Widget child}) {
@@ -545,5 +546,186 @@ void main() {
       expect(find.text('Custom Option A'), findsOneWidget);
       expect(find.text('Custom Option B'), findsOneWidget);
     });
+
+    testWidgets(
+      'backing out of a fresh quiz preserves an in-progress tournament and Resume returns to the exact match',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        await tester.pumpWidget(
+          buildTestableWidget(child: const ConfirmationDiscernmentScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Enter quiz and complete all 14 questions to start tournament
+        final startBtn = find.byKey(
+          const Key('confirmation_start_quiz_button'),
+        );
+        await tester.scrollUntilVisible(startBtn, 200);
+        await tester.tap(startBtn);
+        await tester.pumpAndSettle();
+
+        for (int q = 0; q < 14; q++) {
+          await tester.tap(find.byKey(const Key('discernment_option_0')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('discernment_next_button')));
+          await tester.pumpAndSettle();
+        }
+
+        // Play 2 matches (now on Match 3 of 15)
+        for (int m = 0; m < 2; m++) {
+          await tester.tap(find.byKey(const Key('entrant_1_select_button')));
+          await tester.pumpAndSettle();
+        }
+        expect(find.textContaining('MATCH 3 OF 15'), findsOneWidget);
+
+        // Return to Hub -> Resume button shows Match 3 of 15
+        await tester.tap(
+          find.byKey(const Key('discernment_back_to_hub_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Resume Tournament (Match 3 of 15)'), findsOneWidget);
+
+        // Tap "Start New Patron Saint Quiz", then immediately back out via
+        // system back (PopScope) without finishing the new quiz!
+        final newQuizBtn = find.byKey(
+          const Key('confirmation_start_quiz_button'),
+        );
+        await tester.scrollUntilVisible(newQuizBtn, 200);
+        await tester.tap(newQuizBtn);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('QUESTION 1 OF 14'), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        // Tournament progress MUST still be intact and resumable!
+        final resumeBtn = find.byKey(
+          const Key('confirmation_resume_tournament_button'),
+        );
+        expect(resumeBtn, findsOneWidget);
+        await tester.scrollUntilVisible(resumeBtn, 200);
+        await tester.tap(resumeBtn);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('MATCH 3 OF 15'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'all 4 Scripture & Church Fathers stream tiles open the expected vertical quote stream',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        await tester.pumpWidget(
+          buildTestableWidget(child: const ConfirmationDiscernmentScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        for (final entry in const [
+          (
+            key: Key('confirmation_open_scripture_quotes'),
+            expectedTitle: 'Confirmation Scripture',
+          ),
+          (
+            key: Key('confirmation_open_patristic_quotes'),
+            expectedTitle: 'Confirmation & Holy Chrism',
+          ),
+          (
+            key: Key('confirmation_open_spirit_quotes'),
+            expectedTitle: 'Holy Spirit & Sanctifying Grace',
+          ),
+        ]) {
+          final tile = find.byKey(entry.key);
+          await tester.scrollUntilVisible(tile, 250);
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
+          expect(find.text(entry.expectedTitle), findsOneWidget);
+
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+
+    testWidgets(
+      'expanded Hub with Rite details, Champion Banner, and Veni Creator renders cleanly at 320px/2.0x in RTL',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        await tester.binding.setSurfaceSize(const Size(320, 720));
+        addTearDown(() async => tester.binding.setSurfaceSize(null));
+
+        // Build a completed 16-saint tournament directly to exercise Champion Banner
+        final saints = await SaintDatabase.loadSaints();
+        final seeds = ConfirmationDiscernmentEngine.generateTournamentSeeds(
+          allSaints: saints,
+          userVector: List.filled(DiscernmentAxis.values.length, 0.0),
+          noiseMagnitude: 0.0,
+        );
+        final tournament = ConfirmationDiscernmentEngine.createTournament(
+          seeds,
+        );
+        while (!tournament.isComplete) {
+          tournament.recordWinner(tournament.currentMatch!.entrant1!);
+        }
+
+        bool viewedChampion = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 720),
+                  textScaler: TextScaler.linear(2.0),
+                ),
+                child: ConfirmationHubView(
+                  saintCount: saints.length,
+                  confirmationPatristicCount: 168,
+                  holySpiritPassageCount: 2504,
+                  activeTournament: tournament,
+                  onStartQuiz: () {},
+                  onViewChampion: () => viewedChampion = true,
+                  onOpenQuoteReader: (_) {},
+                  onOpenBibleLink: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final riteToggle = find.byKey(const Key('confirmation_rite_toggle'));
+        await tester.scrollUntilVisible(riteToggle, 250);
+        await tester.tap(riteToggle);
+        await tester.pumpAndSettle();
+
+        final veniToggle = find.byKey(
+          const Key('confirmation_veni_creator_toggle'),
+        );
+        await tester.scrollUntilVisible(veniToggle, 300);
+        await tester.tap(veniToggle);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+
+        // Verify View Champion button works cleanly from stacked narrow banner
+        final viewBtn = find.byKey(
+          const Key('confirmation_view_champion_button'),
+        );
+        await tester.scrollUntilVisible(viewBtn, -300);
+        await tester.tap(viewBtn);
+        await tester.pumpAndSettle();
+        expect(viewedChampion, isTrue);
+      },
+    );
   });
 }

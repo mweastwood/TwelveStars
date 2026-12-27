@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:twelve_stars/logic/thematic_models.dart';
+import 'package:twelve_stars/logic/thematic_database.dart';
 
 /// Represents one of the Seven Gifts of the Holy Spirit (Isaiah 11:2–3).
 class ConfirmationSpiritGift {
@@ -27,10 +27,6 @@ class ConfirmationGuideData {
   const ConfirmationGuideData._();
 
   static const String heroTitle = 'Sealed with the Gift of the Holy Spirit';
-  static const String heroSubtitle =
-      'Prepare your heart for the outpouring of the Spirit, meditate on '
-      'Scripture and the Church Fathers, and discern a Confirmation patron '
-      'saint to walk beside you.';
 
   static const String introWhatIsConfirmation =
       'Together with Baptism and the Eucharist, Confirmation completes the '
@@ -179,10 +175,86 @@ class ConfirmationGuideData {
       'And with your strength which never decays\n'
       'Confirm our mortal frame. Amen.';
 
+  static const String _isaiah11Text =
+      'And there shall come forth a rod out of the root of Jesse, and a '
+      'flower shall rise up out of his root. And the spirit of the Lord '
+      'shall rest upon him: the spirit of wisdom, and of understanding, '
+      'the spirit of counsel, and of fortitude, the spirit of knowledge, '
+      'and of godliness. And he shall be filled with the spirit of the '
+      'fear of the Lord.';
+
+  static const String _acts8Text =
+      'Now when the apostles, who were in Jerusalem, had heard that '
+      'Samaria had received the word of God, they sent unto them Peter '
+      'and John. Who, when they were come, prayed for them, that they '
+      'might receive the Holy Ghost. For he was not as yet come upon any '
+      'of them; but they were only baptized in the name of the Lord Jesus. '
+      'Then they laid their hands upon them, and they received the Holy '
+      'Ghost.';
+
+  static const String _twoCor1Text =
+      'Now he that confirmeth us with you in Christ, and that hath '
+      'anointed us, is God: Who also hath sealed us, and given the pledge '
+      'of the Spirit in our hearts.';
+
+  static const String _acts1Text =
+      'But you shall receive the power of the Holy Ghost coming upon you, '
+      'and you shall be witnesses unto me in Jerusalem, and in all Judea, '
+      'and Samaria, and even to the uttermost part of the earth.';
+
+  static const String _acts2Text =
+      'And when the days of the Pentecost were accomplished, they were all '
+      'together in one place: And suddenly there came a sound from heaven, '
+      'as of a mighty wind coming, and it filled the whole house where '
+      'they were sitting. And there appeared to them parted tongues as it '
+      'were of fire, and it sat upon every one of them: And they were all '
+      'filled with the Holy Ghost, and they began to speak with divers '
+      'tongues, according as the Holy Ghost gave them to speak.';
+
+  static const String _eph1Text =
+      'In whom you also, after you had heard the word of truth, (the '
+      'gospel of your salvation;) in whom also believing, you were signed '
+      'with the holy Spirit of promise, Who is the pledge of our '
+      'inheritance, unto the redemption of acquisition, unto the praise '
+      'of his glory.';
+
+  static const String _twoTim1Text =
+      'For which cause I admonish thee, that thou stir up the grace of '
+      'God which is in thee, by the imposition of my hands. For God hath '
+      'not given us the spirit of fear: but of power, and of love, and of '
+      'sobriety.';
+
+  static const String _john14Text =
+      'But the Paraclete, the Holy Ghost, whom the Father will send in my '
+      'name, he will teach you all things, and bring all things to your '
+      'mind, whatsoever I shall have said to you.';
+
+  static const String _acts19Text =
+      'Having heard these things, they were baptized in the name of the '
+      'Lord Jesus. And when Paul had imposed his hands on them, the Holy '
+      'Ghost came upon them, and they spoke with tongues and prophesied.';
+
+  static const String _romans8Text =
+      'For whosoever are led by the Spirit of God, they are the sons of '
+      'God. For you have not received the spirit of bondage again in fear; '
+      'but you have received the spirit of adoption of sons, whereby we '
+      'cry: Abba (Father). For the Spirit himself giveth testimony to our '
+      'spirit, that we are the sons of God.';
+
+  static const String _gal5Text =
+      'But the fruit of the Spirit is, charity, joy, peace, patience, '
+      'benignity, goodness, longanimity, mildness, faith, modesty, '
+      'continency, chastity. Against such there is no law.';
+
+  static const String _heb12Text =
+      'And therefore we also having so great a cloud of witnesses over '
+      'our head, laying aside every weight and sin which surrounds us, '
+      'let us run by patience to the fight proposed to us.';
+
   /// Curated public-domain Sacred Scripture passages (Douay-Rheims) illuminating
   /// Confirmation, the Seven Gifts, the laying on of hands, and the Cloud of
   /// Witnesses. Each passage carries a [BiblePassageLink] to jump directly to
-  /// the Bible tab in context.
+  /// the Bible tab in context and includes every cited verse verbatim.
   static final List<ThematicPassage> scripturePassages = List.unmodifiable([
     ThematicPassage(
       bookId: 'bible',
@@ -193,22 +265,12 @@ class ConfirmationGuideData {
       itemIndex: 0,
       primaryTheme: 'sacraments.confirmation',
       secondaryThemes: const ['theology.holy_spirit_grace'],
-      keyExcerpt:
-          'And the spirit of the Lord shall rest upon him: the spirit of '
-          'wisdom, and of understanding, the spirit of counsel, and of '
-          'fortitude, the spirit of knowledge, and of godliness. And he shall '
-          'be filled with the spirit of the fear of the Lord.',
+      keyExcerpt: _isaiah11Text,
       oneSentenceSummary:
           'Isaiah foretells the sevenfold outpouring of the Holy Spirit resting '
           'upon the Messiah — the very gifts bestowed upon the faithful in '
           'Confirmation.',
-      fullText:
-          'And there shall come forth a rod out of the root of Jesse, and a '
-          'flower shall rise up out of his root. And the spirit of the Lord '
-          'shall rest upon him: the spirit of wisdom, and of understanding, '
-          'the spirit of counsel, and of fortitude, the spirit of knowledge, '
-          'and of godliness. And he shall be filled with the spirit of the '
-          'fear of the Lord.',
+      fullText: _isaiah11Text,
       bibleLink: const BiblePassageLink(
         bookName: 'Isaiah',
         chapter: 11,
@@ -225,24 +287,12 @@ class ConfirmationGuideData {
       itemIndex: 1,
       primaryTheme: 'sacraments.confirmation',
       secondaryThemes: const ['ecclesiology.apostolic_succession'],
-      keyExcerpt:
-          'Now when the apostles, who were in Jerusalem, had heard that '
-          'Samaria had received the word of God, they sent unto them Peter '
-          'and John. Who, when they were come, prayed for them, that they '
-          'might receive the Holy Ghost... Then they laid their hands upon '
-          'them, and they received the Holy Ghost.',
+      keyExcerpt: _acts8Text,
       oneSentenceSummary:
           'Even after Baptism in Samaria, the Apostles Peter and John laid '
           'hands on the new believers to impart the fullness of the Holy '
           'Spirit — the apostolic origin of Confirmation.',
-      fullText:
-          'Now when the apostles, who were in Jerusalem, had heard that '
-          'Samaria had received the word of God, they sent unto them Peter '
-          'and John. Who, when they were come, prayed for them, that they '
-          'might receive the Holy Ghost. For he was not as yet come upon any '
-          'of them; but they were only baptized in the name of the Lord Jesus. '
-          'Then they laid their hands upon them, and they received the Holy '
-          'Ghost.',
+      fullText: _acts8Text,
       bibleLink: const BiblePassageLink(
         bookName: 'Acts',
         chapter: 8,
@@ -259,17 +309,11 @@ class ConfirmationGuideData {
       itemIndex: 2,
       primaryTheme: 'sacraments.confirmation',
       secondaryThemes: const ['theology.holy_spirit_grace'],
-      keyExcerpt:
-          'Now he that confirmeth us with you in Christ, and that hath '
-          'anointed us, is God: Who also hath sealed us, and given the pledge '
-          'of the Spirit in our hearts.',
+      keyExcerpt: _twoCor1Text,
       oneSentenceSummary:
           'St. Paul unites the very vocabulary of Confirmation — confirming, '
           'anointing, and sealing — as the work of God in the Christian soul.',
-      fullText:
-          'Now he that confirmeth us with you in Christ, and that hath '
-          'anointed us, is God: Who also hath sealed us, and given the pledge '
-          'of the Spirit in our hearts.',
+      fullText: _twoCor1Text,
       bibleLink: const BiblePassageLink(
         bookName: '2 Corinthians',
         chapter: 1,
@@ -286,17 +330,11 @@ class ConfirmationGuideData {
       itemIndex: 3,
       primaryTheme: 'sacraments.confirmation',
       secondaryThemes: const ['theology.holy_spirit_grace'],
-      keyExcerpt:
-          'But you shall receive the power of the Holy Ghost coming upon you, '
-          'and you shall be witnesses unto me in Jerusalem, and in all Judea, '
-          'and Samaria, and even to the uttermost part of the earth.',
+      keyExcerpt: _acts1Text,
       oneSentenceSummary:
           'Confirmation equips the baptized with Pentecostal strength to bear '
           'courageous witness to Christ in every corner of daily life.',
-      fullText:
-          'But you shall receive the power of the Holy Ghost coming upon you, '
-          'and you shall be witnesses unto me in Jerusalem, and in all Judea, '
-          'and Samaria, and even to the uttermost part of the earth.',
+      fullText: _acts1Text,
       bibleLink: const BiblePassageLink(
         bookName: 'Acts',
         chapter: 1,
@@ -312,22 +350,11 @@ class ConfirmationGuideData {
       itemIndex: 4,
       primaryTheme: 'sacraments.confirmation',
       secondaryThemes: const ['theology.holy_spirit_grace'],
-      keyExcerpt:
-          'And there appeared to them parted tongues as it were of fire, and '
-          'it sat upon every one of them: And they were all filled with the '
-          'Holy Ghost, and they began to speak with divers tongues, according '
-          'as the Holy Ghost gave them to speak.',
+      keyExcerpt: _acts2Text,
       oneSentenceSummary:
           'Confirmation perpetuates the grace of Pentecost in the Church, '
           'sending forth each disciple with the fire of the Spirit.',
-      fullText:
-          'And when the days of the Pentecost were accomplished, they were all '
-          'together in one place: And suddenly there came a sound from heaven, '
-          'as of a mighty wind coming, and it filled the whole house where '
-          'they were sitting. And there appeared to them parted tongues as it '
-          'were of fire, and it sat upon every one of them: And they were all '
-          'filled with the Holy Ghost, and they began to speak with divers '
-          'tongues, according as the Holy Ghost gave them to speak.',
+      fullText: _acts2Text,
       bibleLink: const BiblePassageLink(
         bookName: 'Acts',
         chapter: 2,
@@ -344,20 +371,11 @@ class ConfirmationGuideData {
       itemIndex: 5,
       primaryTheme: 'sacraments.confirmation',
       secondaryThemes: const ['theology.holy_spirit_grace'],
-      keyExcerpt:
-          'In whom you also, after you had heard the word of truth, (the '
-          'gospel of your salvation;) in whom also believing, you were signed '
-          'with the holy Spirit of promise, Who is the pledge of our '
-          'inheritance.',
+      keyExcerpt: _eph1Text,
       oneSentenceSummary:
           'Being signed with the Holy Spirit is God’s own pledge and down '
           'payment of eternal life with Him.',
-      fullText:
-          'In whom you also, after you had heard the word of truth, (the '
-          'gospel of your salvation;) in whom also believing, you were signed '
-          'with the holy Spirit of promise, Who is the pledge of our '
-          'inheritance, unto the redemption of acquisition, unto the praise '
-          'of his glory.',
+      fullText: _eph1Text,
       bibleLink: const BiblePassageLink(
         bookName: 'Ephesians',
         chapter: 1,
@@ -374,20 +392,12 @@ class ConfirmationGuideData {
       itemIndex: 6,
       primaryTheme: 'sacraments.confirmation',
       secondaryThemes: const ['combat.spiritual_warfare'],
-      keyExcerpt:
-          'For which cause I admonish thee, that thou stir up the grace of '
-          'God which is in thee, by the imposition of my hands. For God hath '
-          'not given us the spirit of fear: but of power, and of love, and of '
-          'sobriety.',
+      keyExcerpt: _twoTim1Text,
       oneSentenceSummary:
           'St. Paul reminds St. Timothy to fan into flame the grace received '
           'through the laying on of hands — a spirit of courage, love, and '
           'self-mastery.',
-      fullText:
-          'For which cause I admonish thee, that thou stir up the grace of '
-          'God which is in thee, by the imposition of my hands. For God hath '
-          'not given us the spirit of fear: but of power, and of love, and of '
-          'sobriety.',
+      fullText: _twoTim1Text,
       bibleLink: const BiblePassageLink(
         bookName: '2 Timothy',
         chapter: 1,
@@ -404,17 +414,11 @@ class ConfirmationGuideData {
       itemIndex: 7,
       primaryTheme: 'theology.holy_spirit_grace',
       secondaryThemes: const ['sacraments.confirmation'],
-      keyExcerpt:
-          'But the Paraclete, the Holy Ghost, whom the Father will send in my '
-          'name, he will teach you all things, and bring all things to your '
-          'mind, whatsoever I shall have said to you.',
+      keyExcerpt: _john14Text,
       oneSentenceSummary:
           'Jesus promises the Paraclete — Advocate and Teacher — to make His '
           'words living and interior in the heart of every disciple.',
-      fullText:
-          'But the Paraclete, the Holy Ghost, whom the Father will send in my '
-          'name, he will teach you all things, and bring all things to your '
-          'mind, whatsoever I shall have said to you.',
+      fullText: _john14Text,
       bibleLink: const BiblePassageLink(
         bookName: 'John',
         chapter: 14,
@@ -430,17 +434,11 @@ class ConfirmationGuideData {
       itemIndex: 8,
       primaryTheme: 'sacraments.confirmation',
       secondaryThemes: const ['sacraments.baptism'],
-      keyExcerpt:
-          'Having heard these things, they were baptized in the name of the '
-          'Lord Jesus. And when Paul had imposed his hands on them, the Holy '
-          'Ghost came upon them.',
+      keyExcerpt: _acts19Text,
       oneSentenceSummary:
           'At Ephesus, St. Paul distinguishes Baptism in Christ from the '
           'apostolic imposition of hands that seals believers with the Spirit.',
-      fullText:
-          'Having heard these things, they were baptized in the name of the '
-          'Lord Jesus. And when Paul had imposed his hands on them, the Holy '
-          'Ghost came upon them, and they spoke with tongues and prophesied.',
+      fullText: _acts19Text,
       bibleLink: const BiblePassageLink(
         bookName: 'Acts',
         chapter: 19,
@@ -457,20 +455,11 @@ class ConfirmationGuideData {
       itemIndex: 9,
       primaryTheme: 'theology.holy_spirit_grace',
       secondaryThemes: const ['sacraments.confirmation'],
-      keyExcerpt:
-          'For whosoever are led by the Spirit of God, they are the sons of '
-          'God. For you have not received the spirit of bondage again in fear; '
-          'but you have received the spirit of adoption of sons, whereby we '
-          'cry: Abba (Father).',
+      keyExcerpt: _romans8Text,
       oneSentenceSummary:
           'The Spirit confirms our identity as beloved sons and daughters of '
           'the Father, freeing us from fear.',
-      fullText:
-          'For whosoever are led by the Spirit of God, they are the sons of '
-          'God. For you have not received the spirit of bondage again in fear; '
-          'but you have received the spirit of adoption of sons, whereby we '
-          'cry: Abba (Father). For the Spirit himself giveth testimony to our '
-          'spirit, that we are the sons of God.',
+      fullText: _romans8Text,
       bibleLink: const BiblePassageLink(
         bookName: 'Romans',
         chapter: 8,
@@ -487,17 +476,11 @@ class ConfirmationGuideData {
       itemIndex: 10,
       primaryTheme: 'theology.holy_spirit_grace',
       secondaryThemes: const ['virtues.faith_hope_charity'],
-      keyExcerpt:
-          'But the fruit of the Spirit is, charity, joy, peace, patience, '
-          'benignity, goodness, longanimity, mildness, faith, modesty, '
-          'continency, chastity.',
+      keyExcerpt: _gal5Text,
       oneSentenceSummary:
           'When we cooperate with the Gifts of the Holy Spirit, our lives '
           'ripen with these twelve unmistakable spiritual fruits.',
-      fullText:
-          'But the fruit of the Spirit is, charity, joy, peace, patience, '
-          'benignity, goodness, longanimity, mildness, faith, modesty, '
-          'continency, chastity. Against such there is no law.',
+      fullText: _gal5Text,
       bibleLink: const BiblePassageLink(
         bookName: 'Galatians',
         chapter: 5,
@@ -514,17 +497,11 @@ class ConfirmationGuideData {
       itemIndex: 11,
       primaryTheme: 'devotion.angels_communion_of_saints',
       secondaryThemes: const ['sacraments.confirmation'],
-      keyExcerpt:
-          'And therefore we also having so great a cloud of witnesses over '
-          'our head, laying aside every weight and sin which surrounds us, '
-          'let us run by patience to the fight proposed to us.',
+      keyExcerpt: _heb12Text,
       oneSentenceSummary:
           'In choosing a Confirmation patron, you join the Communion of Saints '
           '— a living cloud of witnesses cheering you on toward heaven.',
-      fullText:
-          'And therefore we also having so great a cloud of witnesses over '
-          'our head, laying aside every weight and sin which surrounds us, '
-          'let us run by patience to the fight proposed to us.',
+      fullText: _heb12Text,
       bibleLink: const BiblePassageLink(
         bookName: 'Hebrews',
         chapter: 12,
@@ -533,30 +510,15 @@ class ConfirmationGuideData {
     ),
   ]);
 
-  /// Interleaves curated [scripture] passages with [patristic] quotes (1 Bible
-  /// passage followed by [patristicPerScripture] patristic passages) so a
-  /// vertical swipe reader flows naturally between Sacred Scripture and the
-  /// Church Fathers.
+  /// Interleaves curated [scripture] passages with [patristic] quotes via
+  /// [ThematicHelper.interleavePassages].
   static List<ThematicPassage> interleavePassages({
     required List<ThematicPassage> scripture,
     required List<ThematicPassage> patristic,
     int patristicPerScripture = 2,
-  }) {
-    if (scripture.isEmpty) return List<ThematicPassage>.from(patristic);
-    if (patristic.isEmpty) return List<ThematicPassage>.from(scripture);
-    final step = patristicPerScripture < 1 ? 1 : patristicPerScripture;
-    final combined = <ThematicPassage>[];
-    int sIdx = 0;
-    int pIdx = 0;
-
-    while (sIdx < scripture.length || pIdx < patristic.length) {
-      if (sIdx < scripture.length) {
-        combined.add(scripture[sIdx++]);
-      }
-      for (int k = 0; k < step && pIdx < patristic.length; k++) {
-        combined.add(patristic[pIdx++]);
-      }
-    }
-    return combined;
-  }
+  }) => ThematicHelper.interleavePassages(
+    curated: scripture,
+    streamItems: patristic,
+    streamPerCurated: patristicPerScripture,
+  );
 }
