@@ -339,6 +339,10 @@ Future<void> showReverseCitationsModal({
                                                     item.questionNumber,
                                                 initialItemIndex:
                                                     item.itemIndex,
+                                                initialHighlightText:
+                                                    item.snippet.isNotEmpty
+                                                    ? item.snippet
+                                                    : null,
                                                 navigationSessionId: sessionId,
                                               ),
                                             );
@@ -360,6 +364,12 @@ Future<void> showReverseCitationsModal({
                                                           item.questionNumber,
                                                       initialItemIndex:
                                                           item.itemIndex,
+                                                      initialHighlightText:
+                                                          item
+                                                              .snippet
+                                                              .isNotEmpty
+                                                          ? item.snippet
+                                                          : null,
                                                       navigationSessionId:
                                                           sessionId,
                                                     ),

@@ -382,6 +382,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
       sectionId: target.initialSectionId,
       itemIndex: passage.itemIndex,
       questionNumber: target.initialQuestionNumber,
+      highlightText: passage.keyExcerpt.isNotEmpty ? passage.keyExcerpt : null,
     );
   }
 
@@ -393,6 +394,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     int? sectionIndex,
     int? itemIndex,
     int? questionNumber,
+    String? highlightText,
   }) {
     final webTarget = matchedBook.resolveWebTarget(
       volumeKey: volumeKey,
@@ -436,6 +438,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
               initialSectionIndex: sectionIndex,
               initialItemIndex: itemIndex,
               initialQuestionNumber: questionNumber,
+              initialHighlightText: highlightText,
               navigationSessionId: sessionId,
             ),
           )
@@ -450,6 +453,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
                 initialSectionIndex: sectionIndex,
                 initialItemIndex: itemIndex,
                 initialQuestionNumber: questionNumber,
+                initialHighlightText: highlightText,
                 navigationSessionId: sessionId,
               ),
             ),

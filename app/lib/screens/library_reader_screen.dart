@@ -27,6 +27,7 @@ class LibraryReaderScreen extends StatefulWidget {
   final int? initialQuestionNumber;
   final int? initialItemIndex;
   final int? initialSubIndex;
+  final String? initialHighlightText;
   final String? navigationSessionId;
   final VoidCallback? onFavoriteSaved;
 
@@ -40,6 +41,7 @@ class LibraryReaderScreen extends StatefulWidget {
     this.initialQuestionNumber,
     this.initialItemIndex,
     this.initialSubIndex,
+    this.initialHighlightText,
     this.navigationSessionId,
     this.onFavoriteSaved,
   });
@@ -241,6 +243,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     int? itemIndex,
     int? subIndex,
     int? questionNumber,
+    String? highlightText,
     String? navigationSessionId,
   }) {
     final hasValidSection =
@@ -257,6 +260,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
         itemIndex: itemIndex,
         subIndex: subIndex,
         questionNumber: questionNumber,
+        highlightText: highlightText,
       );
     } else if (itemIndex != null) {
       highlightRange = (start: itemIndex, end: itemIndex);
@@ -297,7 +301,10 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
 
   void _scrollToAndHighlightTarget() {
     final hasTarget =
-        widget.initialItemIndex != null || widget.initialQuestionNumber != null;
+        widget.initialItemIndex != null ||
+        widget.initialQuestionNumber != null ||
+        (widget.initialHighlightText != null &&
+            widget.initialHighlightText!.trim().isNotEmpty);
     if (!_selectionController.shouldProcessTarget(
       hasTarget: hasTarget,
       navigationSessionId: widget.navigationSessionId,
@@ -309,6 +316,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       itemIndex: widget.initialItemIndex,
       subIndex: widget.initialSubIndex,
       questionNumber: widget.initialQuestionNumber,
+      highlightText: widget.initialHighlightText,
       navigationSessionId: widget.navigationSessionId,
     );
   }
@@ -332,6 +340,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     int? targetQuestionNumber,
     int? targetItemIndex,
     int? targetSubIndex,
+    String? targetHighlightText,
   }) async {
     final generation = ++_loadGeneration;
     setState(() {
@@ -344,9 +353,15 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
 
     try {
       BookReadingPosition? savedPos;
+      final hasInitialHighlightText =
+          widget.initialHighlightText != null &&
+          widget.initialHighlightText!.trim().isNotEmpty;
       if (isInitialLoad &&
           widget.initialSectionIndex == null &&
-          widget.initialSectionId == null) {
+          widget.initialSectionId == null &&
+          widget.initialQuestionNumber == null &&
+          widget.initialItemIndex == null &&
+          !hasInitialHighlightText) {
         savedPos = await _adapter.getReadingPosition();
         if (!mounted || generation != _loadGeneration) return;
       }
@@ -384,6 +399,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
               currentVolumeKey: _currentVolumeKey,
               initialSectionId: widget.initialSectionId,
               initialSectionIndex: widget.initialSectionIndex,
+              initialQuestionNumber: widget.initialQuestionNumber,
               savedPos: savedPos,
               fallbackIndex: initialSectionIndex,
             )
@@ -393,6 +409,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
               currentVolumeKey: _currentVolumeKey,
               initialSectionId: targetSectionId,
               initialSectionIndex: initialSectionIndex,
+              initialQuestionNumber: targetQuestionNumber,
               fallbackIndex: initialSectionIndex,
             );
 
@@ -408,15 +425,19 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       _scheduleDisposeController(oldController);
 
       _saveReadingPosition(resolvedIndex);
-      if (targetItemIndex != null || targetQuestionNumber != null) {
+      if (targetItemIndex != null ||
+          targetQuestionNumber != null ||
+          (targetHighlightText != null &&
+              targetHighlightText.trim().isNotEmpty)) {
         _highlightAndScrollTo(
           itemIndex: targetItemIndex,
           subIndex: targetSubIndex,
           questionNumber: targetQuestionNumber,
+          highlightText: targetHighlightText,
           navigationSessionId:
               'volswitch_${DateTime.now().microsecondsSinceEpoch}',
         );
-      } else {
+      } else if (isInitialLoad) {
         _scrollToAndHighlightTarget();
       }
     } catch (e) {
@@ -436,6 +457,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     int? targetQuestionNumber,
     int? targetItemIndex,
     int? targetSubIndex,
+    String? targetHighlightText,
   }) {
     if (_currentVolumeKey == vol.volumeKey) {
       ++_loadGeneration;
@@ -447,6 +469,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
           currentVolumeKey: _currentVolumeKey,
           initialSectionId: targetSectionId,
           initialSectionIndex: initialSectionIndex,
+          initialQuestionNumber: targetQuestionNumber,
           fallbackIndex: initialSectionIndex,
         );
       }
@@ -457,12 +480,16 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
           () => _selectionController.clear(clearTemporaryHighlight: true),
         );
       }
-      if (targetItemIndex != null || targetQuestionNumber != null) {
+      if (targetItemIndex != null ||
+          targetQuestionNumber != null ||
+          (targetHighlightText != null &&
+              targetHighlightText.trim().isNotEmpty)) {
         _populateKeys(_bookData, resolvedIndex);
         _highlightAndScrollTo(
           itemIndex: targetItemIndex,
           subIndex: targetSubIndex,
           questionNumber: targetQuestionNumber,
+          highlightText: targetHighlightText,
           navigationSessionId:
               'crossref_${DateTime.now().microsecondsSinceEpoch}',
         );
@@ -487,6 +514,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       targetQuestionNumber: targetQuestionNumber,
       targetItemIndex: targetItemIndex,
       targetSubIndex: targetSubIndex,
+      targetHighlightText: targetHighlightText,
     );
   }
 
@@ -851,6 +879,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     int? itemIndex,
     int? subIndex,
     int? questionNumber,
+    String? highlightText,
   }) {
     if (!mounted) return;
     if (widget.bookItem.isSeries && widget.bookItem.volumes != null) {
@@ -890,6 +919,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
           targetQuestionNumber: questionNumber,
           targetItemIndex: itemIndex,
           targetSubIndex: subIndex,
+          targetHighlightText: highlightText,
         );
         return;
       }
@@ -903,17 +933,21 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       currentVolumeKey: _currentVolumeKey,
       initialSectionId: sectionId,
       initialSectionIndex: sectionIndex,
+      initialQuestionNumber: questionNumber,
       fallbackIndex: _currentSectionIndex,
     );
     if (resolvedIdx != _currentSectionIndex) {
       _jumpToSection(resolvedIdx);
     }
-    if (itemIndex != null || questionNumber != null) {
+    if (itemIndex != null ||
+        questionNumber != null ||
+        (highlightText != null && highlightText.trim().isNotEmpty)) {
       _populateKeys(book, resolvedIdx);
       _highlightAndScrollTo(
         itemIndex: itemIndex,
         subIndex: subIndex,
         questionNumber: questionNumber,
+        highlightText: highlightText,
         navigationSessionId: 'notes_${DateTime.now().microsecondsSinceEpoch}',
       );
     }
@@ -972,6 +1006,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       int? sectionIndex,
       int? itemIndex,
       int? questionNumber,
+      String? highlightText,
     }) {
       _jumpFromSavedSheet(
         volumeKey: volumeKey,
@@ -980,6 +1015,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
         sectionId: sectionId,
         itemIndex: itemIndex,
         questionNumber: questionNumber,
+        highlightText: highlightText,
       );
     }
 

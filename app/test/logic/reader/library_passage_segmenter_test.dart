@@ -813,4 +813,498 @@ void main() {
       },
     );
   });
+
+  group('SegmentedBookSection.resolveHighlightRange with highlightText', () {
+    test(
+      'exact repro: Irenaeus Against Heresies Book IV Ch 32 resolves to Passage 7 only',
+      () {
+        final rawJson =
+            jsonDecode(
+                  File(
+                    'assets/catechism/json/irenaeus_against_heresies_book4.json',
+                  ).readAsStringSync(),
+                )
+                as Map<String, dynamic>;
+        final book = ParsedBookData.fromJson(rawJson);
+        final sec = book.sections.firstWhere(
+          (s) => s.id == 'sec_irenaeus_book4_32',
+        );
+        final segmented = LibraryPassageSegmenter.segmentSection(sec);
+
+        const quote =
+            'And then shall every word also seem consistent to him, if he for '
+            'his part diligently read the Scriptures in company with those who '
+            'are presbyters in the Church, among whom is the apostolic '
+            'doctrine, as I have pointed out.';
+
+        // Without highlightText, itemIndex: 0 highlights all 7 segmented passages (0..6).
+        final fullRange = segmented.resolveHighlightRange(itemIndex: 0);
+        expect(fullRange, isNotNull);
+        expect(fullRange!.start, equals(0));
+        expect(fullRange.end, equals(6));
+
+        // With highlightText, resolves precisely to displayIndex 6 (Passage 7).
+        final narrowed = segmented.resolveHighlightRange(
+          itemIndex: 0,
+          highlightText: quote,
+        );
+        expect(narrowed, equals((start: 6, end: 6)));
+        expect(segmented.rows[6].passageNumber, equals(7));
+        expect(
+          segmented.rows[6].text,
+          contains('And then shall every word also seem consistent'),
+        );
+      },
+    );
+
+    test(
+      'Stage 2 cross-item match: Ambrose On the Sacraments recovers excerpt from adjacent item',
+      () {
+        final rawJson =
+            jsonDecode(
+                  File(
+                    'assets/catechism/json/ambrose_on_the_sacraments.json',
+                  ).readAsStringSync(),
+                )
+                as Map<String, dynamic>;
+        final book = ParsedBookData.fromJson(rawJson);
+        final sec = book.sections.firstWhere(
+          (s) => s.id == 'sec_ambrose_sacraments_2',
+        );
+        final segmented = LibraryPassageSegmenter.segmentSection(sec);
+
+        const excerptInItem9 =
+            'It is, then, the same baptism which our Lord Jesus Christ speaks '
+            'of in his Gospel to the Apostles';
+
+        final resolved = segmented.resolveHighlightRange(
+          itemIndex: 8,
+          highlightText: excerptInItem9,
+        );
+        expect(resolved, isNotNull);
+        expect(segmented.rows[resolved!.start].sourceItemIndex, equals(9));
+        expect(
+          segmented.rows[resolved.start].text,
+          contains('same baptism which our Lord Jesus Christ speaks'),
+        );
+      },
+    );
+
+    test(
+      'Baltimore Catechism No. 3: resolves section by questionNumber when sectionId mismatches and locks Q&A highlight',
+      () {
+        final rawJson =
+            jsonDecode(
+                  File(
+                    'assets/catechism/json/baltimore_3.json',
+                  ).readAsStringSync(),
+                )
+                as Map<String, dynamic>;
+        final book = ParsedBookData.fromJson(rawJson);
+        final bookItem = LibraryBookItem(
+          id: 'baltimore_catechism',
+          title: 'Baltimore Catechism',
+          subtitle: 'No. 3',
+          category: 'Catechisms',
+          author: 'Third Plenary Council of Baltimore',
+          description: 'Test',
+          defaultAssetPath: 'assets/catechism/json/baltimore_3.json',
+        );
+
+        final sectionIdx = LibraryReaderAdapter.resolveInitialSectionIndex(
+          book,
+          bookItem: bookItem,
+          initialSectionId: 'lesson_02', // Mismatched ID from thematic index
+          initialQuestionNumber: 162,
+        );
+        expect(book.sections[sectionIdx].id, equals('sec_4'));
+
+        final segmented = LibraryPassageSegmenter.segmentSection(
+          book.sections[sectionIdx],
+        );
+        final range = segmented.resolveHighlightRange(
+          itemIndex: 2, // Points to a different question in the section
+          questionNumber: 162,
+          highlightText: 'Some slightly paraphrased or unrelated excerpt text',
+        );
+        expect(range, isNotNull);
+        expect(range!.start, equals(range.end));
+        expect(
+          segmented.rows[range.start].sourceItem.questionNumber,
+          equals(162),
+        );
+      },
+    );
+
+    test(
+      'handles multi-row excerpts, HTML/smart quotes, ellipses, OOB itemIndex, word-overlap fallback, and explicit subIndex precedence',
+      () {
+        final section = BookSection(
+          id: 'sec_synthetic',
+          title: 'Chapter 1',
+          subtitle: '',
+          content: [
+            ContentItem(
+              type: 'text',
+              text:
+                  'First substantial opening sentence describing the foundations of apostolic discipline across all the ancient churches of the Roman world, carefully handed down from generation to generation by faithful shepherds who guarded the deposit of truth. '
+                  'Second substantial sentence teaching how the bishops preserve the unbroken tradition handed down from the blessed Apostles without addition or loss, remaining in communion with the See of Peter through every storm and controversy of history. '
+                  'Third substantial sentence explaining that charity is the bond of perfection and the fulfillment of the entire law of Christ our Savior, uniting every member of the mystical body in one spirit of self-giving love and mercy. '
+                  'Fourth substantial sentence concluding with a solemn exhortation to steadfast perseverance in prayer, fasting, and almsgiving every day, watching with trimmed lamps for the glorious appearing of our Lord and King.',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  'A separate paragraph on humility and meekness in the monastic rule of life.',
+            ),
+          ],
+        );
+        final segmented = LibraryPassageSegmenter.segmentSection(section);
+        final item0Range = segmented.displayRangeBySourceItem[0]!;
+        expect(item0Range.end, greaterThanOrEqualTo(3));
+
+        // 1. Multi-row excerpt spanning rows 1 and 2.
+        final row1Tail = segmented.rows[1].text.substring(
+          segmented.rows[1].text.length ~/ 2,
+        );
+        final row2Head = segmented.rows[2].text.substring(
+          0,
+          segmented.rows[2].text.length ~/ 2,
+        );
+        final multiRow = segmented.resolveHighlightRange(
+          itemIndex: 0,
+          highlightText: '...\u201C$row1Tail\u201D <mark>$row2Head</mark>...',
+        );
+        expect(multiRow, equals((start: 1, end: 2)));
+
+        // 2. Internal ellipsis snippet spanning rows 1..2.
+        final ellipsisMatch = segmented.resolveHighlightRange(
+          itemIndex: 0,
+          highlightText:
+              'unbroken tradition handed down...bond of perfection and the fulfillment',
+        );
+        expect(ellipsisMatch, equals((start: 1, end: 2)));
+
+        // 3. Out-of-bounds itemIndex recovered via Stage 2 section-wide match.
+        final oob = segmented.resolveHighlightRange(
+          itemIndex: 99,
+          highlightText:
+              'separate paragraph on humility and meekness in the monastic rule',
+        );
+        expect(oob, isNotNull);
+        expect(segmented.rows[oob!.start].sourceItemIndex, equals(1));
+
+        // 4. Word-overlap Stage 3 fallback inside itemIndex when slightly reworded.
+        final fuzzy = segmented.resolveHighlightRange(
+          itemIndex: 0,
+          highlightText:
+              'solemn exhortation steadfast perseverance prayer fasting almsgiving',
+        );
+        expect(fuzzy, isNotNull);
+        expect(fuzzy!.start, equals(fuzzy.end));
+        expect(
+          segmented.rows[fuzzy.start].text,
+          contains('perseverance in prayer'),
+        );
+
+        // 5. Explicit subIndex always overrides highlightText.
+        final explicitSub = segmented.resolveHighlightRange(
+          itemIndex: 0,
+          subIndex: 0,
+          highlightText: 'charity is the bond of perfection',
+        );
+        expect(explicitSub, equals((start: 0, end: 0)));
+      },
+    );
+
+    test(
+      'Baltimore Catechism 1/2/3 shifted sectionIds (sec_22, sec_1) yield to canonical questionNumber while non-Q&A sections keep sectionId',
+      () {
+        final baltimore1 = ParsedBookData.fromJson(
+          jsonDecode(
+                File(
+                  'assets/catechism/json/baltimore_1.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>,
+        );
+        final baltimore2 = ParsedBookData.fromJson(
+          jsonDecode(
+                File(
+                  'assets/catechism/json/baltimore_2.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>,
+        );
+        final baltimore3 = ParsedBookData.fromJson(
+          jsonDecode(
+                File(
+                  'assets/catechism/json/baltimore_3.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>,
+        );
+        final bookItem = LibraryBookItem(
+          id: 'baltimore_catechism',
+          title: 'Baltimore Catechism',
+          subtitle: 'Series',
+          category: 'Catechisms',
+          author: 'Third Plenary Council of Baltimore',
+          description: 'Test',
+          defaultAssetPath: 'assets/catechism/json/baltimore_1.json',
+        );
+
+        // baltimore_1: sec_22 exists (Lesson 21), but Q. 282 lives in sec_23.
+        final b1Idx = LibraryReaderAdapter.resolveInitialSectionIndex(
+          baltimore1,
+          bookItem: bookItem,
+          initialSectionId: 'sec_22',
+          initialQuestionNumber: 282,
+        );
+        expect(baltimore1.sections[b1Idx].id, equals('sec_23'));
+        expect(
+          baltimore1.sections[b1Idx].content.any(
+            (c) => c.type == 'qa' && c.questionNumber == 282,
+          ),
+          isTrue,
+        );
+
+        // baltimore_2: sec_1 exists (Prayers), but Q. 1 lives in sec_2.
+        final b2Idx = LibraryReaderAdapter.resolveInitialSectionIndex(
+          baltimore2,
+          bookItem: bookItem,
+          initialSectionId: 'sec_1',
+          initialQuestionNumber: 1,
+        );
+        expect(baltimore2.sections[b2Idx].id, equals('sec_2'));
+
+        // baltimore_3: sec_1 exists (Prayers), but Q. 126 lives in sec_3.
+        final b3Idx = LibraryReaderAdapter.resolveInitialSectionIndex(
+          baltimore3,
+          bookItem: bookItem,
+          initialSectionId: 'sec_1',
+          initialQuestionNumber: 126,
+        );
+        expect(baltimore3.sections[b3Idx].id, equals('sec_3'));
+
+        // Non-Q&A prose book (e.g. Summa with article numbers) preserves matched initialSectionId.
+        final proseBook = ParsedBookData(
+          bookId: 'summa_test',
+          title: 'Summa',
+          subtitle: '',
+          author: 'St. Thomas Aquinas',
+          toc: const [],
+          sections: [
+            BookSection(
+              id: 'q_1',
+              title: 'Question 1',
+              subtitle: '',
+              content: [ContentItem(type: 'text', text: 'Article 1 body.')],
+            ),
+            BookSection(
+              id: 'q_2',
+              title: 'Question 2',
+              subtitle: '',
+              content: [ContentItem(type: 'text', text: 'Article 3 body.')],
+            ),
+          ],
+        );
+        final proseIdx = LibraryReaderAdapter.resolveInitialSectionIndex(
+          proseBook,
+          bookItem: bookItem,
+          initialSectionId: 'q_2',
+          initialQuestionNumber: 3,
+        );
+        expect(proseIdx, equals(1));
+      },
+    );
+
+    test(
+      'matches highlightText starting with stripped sequential prefixes (1. , 2. ) on real corpus assets',
+      () {
+        final irenaeus = ParsedBookData.fromJson(
+          jsonDecode(
+                File(
+                  'assets/catechism/json/irenaeus_against_heresies_book4.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>,
+        );
+        final irenaeusSec = irenaeus.sections.firstWhere(
+          (s) => s.id == 'sec_irenaeus_book4_32',
+        );
+        final irenaeusSeg = LibraryPassageSegmenter.segmentSection(irenaeusSec);
+        expect(irenaeusSeg.strippedSequentialPrefixes, isTrue);
+
+        final irenaeusMatch = irenaeusSeg.resolveHighlightRange(
+          itemIndex: 0,
+          highlightText:
+              '1. I.. After this fashion also did a presbyter, a disciple of the apostles...',
+        );
+        expect(irenaeusMatch, equals((start: 0, end: 0)));
+
+        final anselm = ParsedBookData.fromJson(
+          jsonDecode(
+                File(
+                  'assets/catechism/json/anselm_proslogion.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>,
+        );
+        final anselmSec = anselm.sections.firstWhere(
+          (s) => s.id == 'sec_anselm_proslogion_20',
+        );
+        final anselmSeg = LibraryPassageSegmenter.segmentSection(anselmSec);
+        final anselmMatch = anselmSeg.resolveHighlightRange(
+          itemIndex: 0,
+          highlightText:
+              '1. HENCE, you do permeate and embrace all things. You are before all, and do transcend all.',
+        );
+        expect(anselmMatch, equals((start: 0, end: 0)));
+      },
+    );
+
+    test(
+      'preserves Greek/Unicode, folds Latin ligatures/diacritics, enforces short-query word boundaries, respects proximity in Stage 2, and avoids backwards ellipsis shrinkage & stop-word bias',
+      () {
+        final section = BookSection(
+          id: 'sec_edge_cases',
+          title: 'Edge Cases',
+          subtitle: '',
+          content: [
+            ContentItem(
+              type: 'text',
+              text:
+                  'This person speaks about things that have been written with much care from those ancient manuscripts which shall remain unto posterity.',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  'Render therefore unto Cæsar the things that are Cæsar’s, and contemplate the divine œconomy of salvation with reverence. '
+                  'As St. Francis de Sales teaches, "Qui se plaint, péché," and the Greek fathers distinguish Λατρεία from veneration while praying for ἐπιούσιος bread. '
+                  'Truly the Son of God is eternal, and episcopal presbyterate communion guards the apostolic deposit.',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  'Blessed are the pure in heart for they shall see God in everlasting glory.',
+            ),
+            ContentItem(
+              type: 'text',
+              text: 'An intervening paragraph introducing the second witness.',
+            ),
+            ContentItem(
+              type: 'text',
+              text:
+                  'Blessed are the pure in heart for they shall see God in everlasting glory.',
+            ),
+          ],
+        );
+        final seg = LibraryPassageSegmenter.segmentSection(section);
+
+        // 1. Short query "son" must not match "person" in row 0; matches "Son" on word boundary.
+        final shortWord = seg.resolveHighlightRange(
+          itemIndex: 0,
+          highlightText: 'son',
+        );
+        // "son" is not a whole word in item 0 ("person" only), so Stage 1 rejects mid-word match
+        // and Stage 2 requires >= 20 chars, leaving item 0 range intact rather than a wrong row.
+        expect(shortWord, equals(seg.displayRangeBySourceItem[0]));
+
+        // Within item 1 (which has multiple rows), "son" jumps to the exact row containing "Son".
+        final item1Range = seg.displayRangeBySourceItem[1]!;
+        expect(item1Range.end, greaterThan(item1Range.start));
+        final sonInItem1 = seg.resolveHighlightRange(
+          itemIndex: 1,
+          highlightText: 'son',
+        );
+        expect(sonInItem1, isNotNull);
+        expect(sonInItem1!.start, equals(sonInItem1.end));
+        expect(seg.rows[sonInItem1.start].text, contains('Son of God'));
+
+        // 2. Ligatures & diacritics ("Caesar", "oeconomy", "peche") and Greek NFC/NFD match strictly.
+        final ligature = seg.resolveHighlightRange(
+          itemIndex: 1,
+          highlightText: 'Render therefore unto Caesar the things',
+        );
+        expect(ligature, isNotNull);
+        expect(seg.rows[ligature!.start].text, contains('Cæsar'));
+
+        final accented = seg.resolveHighlightRange(
+          itemIndex: 1,
+          highlightText: 'Qui se plaint, peche',
+        );
+        expect(accented, isNotNull);
+        expect(seg.rows[accented!.start].text, contains('péché'));
+
+        // NFD combining acute on Greek Λατρε\u0301ια matches NFC Λατρεία.
+        final greek = seg.resolveHighlightRange(
+          itemIndex: 1,
+          highlightText: 'Greek fathers distinguish Λατρει\u0301α',
+        );
+        expect(greek, isNotNull);
+        expect(seg.rows[greek!.start].text, contains('Λατρεία'));
+
+        // 3. Stage 2 repeated phrase prefers occurrence closest to itemIndex (item 4 vs item 2).
+        final repeatedNearItem3 = seg.resolveHighlightRange(
+          itemIndex: 3,
+          highlightText:
+              'Blessed are the pure in heart for they shall see God in everlasting glory.',
+        );
+        expect(repeatedNearItem3, isNotNull);
+        expect(seg.rows[repeatedNearItem3!.start].sourceItemIndex, equals(4));
+
+        // 4. Stop-word filtering in Stage 3 fuzzy match prefers content words ("episcopal presbyterate communion")
+        // over stop-word-heavy earlier rows.
+        final stopWordSection = BookSection(
+          id: 'sec_stopwords',
+          title: 'Stopwords',
+          subtitle: '',
+          content: [
+            ContentItem(
+              type: 'text',
+              text:
+                  'That which they have from those things with their own hearts shall also be upon them unto that very day when these words were spoken before the elders and scribes who gathered in the outer courtyard to hear what would be proclaimed. '
+                  'The faithful uphold episcopal presbyterate communion across every apostolic diocese with steadfast charity, humble obedience, and unceasing vigilance in Christ our Lord throughout every generation of the Church militant.',
+            ),
+          ],
+        );
+        final swSeg = LibraryPassageSegmenter.segmentSection(stopWordSection);
+        expect(swSeg.rows.length, greaterThanOrEqualTo(2));
+        final fuzzy = swSeg.resolveHighlightRange(
+          itemIndex: 0,
+          highlightText:
+              'that which they have from those episcopal presbyterate communion',
+        );
+        expect(fuzzy, isNotNull);
+        expect(swSeg.rows[fuzzy!.start].text, contains('episcopal'));
+
+        // 5. Pass 3 ellipsis matching never shrinks lastRow backwards.
+        final ellipsisSection = BookSection(
+          id: 'sec_ellipsis',
+          title: 'Ellipsis',
+          subtitle: '',
+          content: [
+            ContentItem(
+              type: 'text',
+              text:
+                  'First opening paragraph establishes the immutable rule of apostolic faith handed down through the centuries to all believers everywhere, carefully preserved in the public liturgies and catechetical preaching of every ancient see. '
+                  'Second clause repeats the golden witness of ancient tradition faithfully preserved across all the Eastern and Western churches alike, bearing harmonious testimony to the teaching received from the glorious Apostles of Christ. '
+                  'Third concluding clause confirms the sacred covenant of sacramental unity established by Christ our eternal High Priest forevermore, uniting pastors and faithful together in one baptism, one altar, and one confession of hope.',
+            ),
+          ],
+        );
+        final elSeg = LibraryPassageSegmenter.segmentSection(ellipsisSection);
+        expect(elSeg.rows.length, greaterThanOrEqualTo(3));
+        final elMatch = elSeg.resolveHighlightRange(
+          itemIndex: 0,
+          highlightText:
+              'immutable rule of apostolic faith...sacred covenant of sacramental unity...golden witness of ancient tradition',
+        );
+        expect(elMatch, isNotNull);
+        expect(elMatch!.start, equals(0));
+        expect(elMatch.end, equals(2));
+      },
+    );
+  });
 }

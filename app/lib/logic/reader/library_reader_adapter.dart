@@ -70,13 +70,38 @@ class LibraryReaderAdapter implements ReaderAdapter {
     String? currentVolumeKey,
     String? initialSectionId,
     int? initialSectionIndex,
+    int? initialQuestionNumber,
     BookReadingPosition? savedPos,
     int fallbackIndex = 0,
   }) {
     int resolvedIndex = fallbackIndex;
+    bool sectionHasQuestion(BookSection section, int questionNumber) {
+      return section.content.any(
+        (item) => item.type == 'qa' && item.questionNumber == questionNumber,
+      );
+    }
+
+    int? findQuestionSectionIndex(int questionNumber) {
+      final qSecIdx = data.sections.indexWhere(
+        (s) => sectionHasQuestion(s, questionNumber),
+      );
+      return qSecIdx >= 0 ? qSecIdx : null;
+    }
+
     if (initialSectionId != null && initialSectionId.isNotEmpty) {
       final idx = data.sections.indexWhere((s) => s.id == initialSectionId);
-      if (idx >= 0) return idx;
+      if (idx >= 0) {
+        if (initialQuestionNumber != null &&
+            !sectionHasQuestion(data.sections[idx], initialQuestionNumber)) {
+          final qSecIdx = findQuestionSectionIndex(initialQuestionNumber);
+          if (qSecIdx != null) return qSecIdx;
+        }
+        return idx;
+      }
+    }
+    if (initialQuestionNumber != null) {
+      final qSecIdx = findQuestionSectionIndex(initialQuestionNumber);
+      if (qSecIdx != null) return qSecIdx;
     }
     if (initialSectionIndex != null) {
       return initialSectionIndex.clamp(0, max(0, data.sections.length - 1));

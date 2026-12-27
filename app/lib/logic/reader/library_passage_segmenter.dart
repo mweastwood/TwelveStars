@@ -72,6 +72,10 @@ class SegmentedBookSection {
   /// as *1 Clement*, *The Didache*, or short aphoristic chapters).
   final bool showParagraphMarkers;
 
+  /// Whether sequential paragraph prefixes (`1. `, `2. `, ...) were stripped
+  /// from prose rows during segmentation.
+  final bool strippedSequentialPrefixes;
+
   final Map<int, int> firstDisplayIndexBySourceItem;
   final Map<int, ({int start, int end})> displayRangeBySourceItem;
   final Map<int, int> firstDisplayIndexByQuestionNumber;
@@ -84,6 +88,7 @@ class SegmentedBookSection {
     required this.paragraphCount,
     required this.estimatedMinutes,
     required this.showParagraphMarkers,
+    required this.strippedSequentialPrefixes,
     required this.firstDisplayIndexBySourceItem,
     required this.displayRangeBySourceItem,
     required this.firstDisplayIndexByQuestionNumber,
@@ -122,14 +127,29 @@ class SegmentedBookSection {
   ///
   /// When [subIndex] is explicitly specified (e.g. a saved passage bookmark or
   /// comment on a specific sub-passage), only that single passage is
-  /// highlighted. When [subIndex] is omitted (e.g. a legacy bookmark, reverse
-  /// citation, or thematic passage pointing at a whole source item), the full
-  /// range of rows belonging to [itemIndex] is highlighted.
+  /// highlighted. When [subIndex] is omitted and [highlightText] is provided
+  /// (e.g. a thematic quote excerpt or search snippet), resolves the exact
+  /// segmented sub-passage(s) containing [highlightText]—checking within
+  /// [itemIndex] first and falling back to a strict match across the section
+  /// when the excerpt comes from an adjacent item. Otherwise falls back to the
+  /// full range of rows belonging to [itemIndex] or [questionNumber].
   ({int start, int end})? resolveHighlightRange({
     int? itemIndex,
     int? subIndex,
     int? questionNumber,
+    String? highlightText,
   }) {
+    final qIdx = questionNumber != null
+        ? firstDisplayIndexByQuestionNumber[questionNumber]
+        : null;
+
+    // When a Q&A question number is explicitly requested (e.g. Baltimore
+    // Catechism) and resolves to a canonical Q&A row in this section, lock
+    // onto that exact row unless an explicit subIndex targets itemIndex.
+    if (qIdx != null && subIndex == null) {
+      return (start: qIdx, end: qIdx);
+    }
+
     if (itemIndex != null) {
       final range = displayRangeBySourceItem[itemIndex];
       if (range != null) {
@@ -140,12 +160,385 @@ class SegmentedBookSection {
           );
           return (start: clamped, end: clamped);
         }
+
+        if (highlightText != null && highlightText.trim().isNotEmpty) {
+          // Stage 1: Exact / punctuation-insensitive / ellipsis match inside itemIndex.
+          final strictInItem = _matchHighlightRangeStrict(
+            range.start,
+            range.end,
+            highlightText,
+            minQueryLength: 3,
+          );
+          if (strictInItem != null) return strictInItem;
+
+          // Stage 2: Strict match across the whole section (handles multi-paragraph
+          // thematic windows where keyExcerpt comes from an adjacent itemIndex),
+          // preferring the match closest to itemIndex if a phrase repeats.
+          if (rows.length > (range.end - range.start + 1)) {
+            final strictInSection = _matchHighlightRangeStrict(
+              0,
+              rows.length - 1,
+              highlightText,
+              minQueryLength: 20,
+              preferredRow: range.start,
+            );
+            if (strictInSection != null) return strictInSection;
+          }
+
+          // Stage 3: Best word-overlap row within itemIndex.
+          final fuzzyInItem = _matchHighlightRowByWords(
+            range.start,
+            range.end,
+            highlightText,
+          );
+          if (fuzzyInItem != null) {
+            return (start: fuzzyInItem, end: fuzzyInItem);
+          }
+        }
         return range;
       }
     }
-    if (questionNumber != null) {
-      final idx = firstDisplayIndexByQuestionNumber[questionNumber];
-      if (idx != null) return (start: idx, end: idx);
+
+    if (qIdx != null) {
+      return (start: qIdx, end: qIdx);
+    }
+
+    if (highlightText != null &&
+        highlightText.trim().isNotEmpty &&
+        rows.isNotEmpty) {
+      final strictInSection = _matchHighlightRangeStrict(
+        0,
+        rows.length - 1,
+        highlightText,
+        minQueryLength: 20,
+      );
+      if (strictInSection != null) return strictInSection;
+    }
+
+    return null;
+  }
+
+  static final RegExp _htmlTagRegex = RegExp(r'<[^>]+>');
+  static final RegExp _edgeEllipsisRegex = RegExp(
+    r'^(?:(?:\.\.\.|…)\s*)+|(?:\s*(?:\.\.\.|…))+$',
+  );
+  static final RegExp _internalEllipsisRegex = RegExp(r'(?:\.\.\.|…)');
+  static final RegExp _whitespaceCollapseRegex = RegExp(r'\s+');
+  static final RegExp _combiningMarksRegex = RegExp(
+    r'[\u0300-\u036F\u1DC0-\u1DFF]',
+  );
+  static final RegExp _nonAlnumRegex = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+  static final RegExp _leadingNumericPrefixRegex = RegExp(r'^\d+\.\s+');
+
+  static const Set<String> _fuzzyStopWords = {
+    'that',
+    'this',
+    'with',
+    'from',
+    'they',
+    'them',
+    'their',
+    'there',
+    'these',
+    'those',
+    'which',
+    'what',
+    'when',
+    'where',
+    'have',
+    'hath',
+    'been',
+    'were',
+    'will',
+    'shall',
+    'should',
+    'would',
+    'could',
+    'into',
+    'unto',
+    'upon',
+    'also',
+    'then',
+    'than',
+    'such',
+    'more',
+    'most',
+    'some',
+    'only',
+    'very',
+    'even',
+    'both',
+    'each',
+    'much',
+    'many',
+    'other',
+    'being',
+    'through',
+  };
+
+  static String _stripHtmlAndEdgeEllipses(String input) {
+    return input
+        .replaceAll(_htmlTagRegex, ' ')
+        .replaceAll('\u00A0', ' ')
+        .trim()
+        .replaceAll(_edgeEllipsisRegex, '')
+        .replaceAll(_whitespaceCollapseRegex, ' ')
+        .trim();
+  }
+
+  static String _foldLatinDiacriticsAndLigatures(String input) {
+    final withoutCombining = input.replaceAll(_combiningMarksRegex, '');
+    final sb = StringBuffer();
+    for (int i = 0; i < withoutCombining.length; i++) {
+      final ch = withoutCombining[i];
+      switch (ch) {
+        case 'æ':
+          sb.write('ae');
+        case 'œ':
+          sb.write('oe');
+        case 'ß':
+          sb.write('ss');
+        case 'à':
+        case 'á':
+        case 'â':
+        case 'ã':
+        case 'ä':
+        case 'å':
+        case 'ā':
+          sb.write('a');
+        case 'è':
+        case 'é':
+        case 'ê':
+        case 'ë':
+        case 'ē':
+          sb.write('e');
+        case 'ì':
+        case 'í':
+        case 'î':
+        case 'ï':
+        case 'ī':
+          sb.write('i');
+        case 'ò':
+        case 'ó':
+        case 'ô':
+        case 'õ':
+        case 'ö':
+        case 'ø':
+        case 'ō':
+          sb.write('o');
+        case 'ù':
+        case 'ú':
+        case 'û':
+        case 'ü':
+        case 'ū':
+          sb.write('u');
+        case 'ç':
+          sb.write('c');
+        case 'ñ':
+          sb.write('n');
+        case 'ý':
+        case 'ÿ':
+          sb.write('y');
+        default:
+          sb.write(ch);
+      }
+    }
+    return sb.toString();
+  }
+
+  static String _normalizeForMatching(String input) {
+    return _stripHtmlAndEdgeEllipses(input)
+        .replaceAll('\u2018', "'")
+        .replaceAll('\u2019', "'")
+        .replaceAll('\u201C', '"')
+        .replaceAll('\u201D', '"')
+        .replaceAll('\u2013', '-')
+        .replaceAll('\u2014', '-')
+        .toLowerCase();
+  }
+
+  static String _normalizeAlnum(String input) {
+    return _foldLatinDiacriticsAndLigatures(_normalizeForMatching(input))
+        .replaceAll(_nonAlnumRegex, ' ')
+        .replaceAll(_whitespaceCollapseRegex, ' ')
+        .trim();
+  }
+
+  String _rowSearchText(LibraryDisplayRow row) {
+    if (row.kind == LibraryDisplayRowKind.qa) {
+      final parts = <String>[
+        if (row.sourceItem.question != null) row.sourceItem.question!,
+        if (row.sourceItem.answer != null) row.sourceItem.answer!,
+        if (row.sourceItem.explanation != null) row.sourceItem.explanation!,
+        row.text,
+      ];
+      return parts.join(' ');
+    }
+    return row.text;
+  }
+
+  _NormalizedRowBuffer _buildNormalizedBuffer(
+    int startRow,
+    int endRow,
+    String Function(String) normalizer,
+  ) {
+    final spans = <({int rowIdx, int charStart, int charEnd})>[];
+    final buffer = StringBuffer();
+    for (int d = startRow; d <= endRow; d++) {
+      final normRow = normalizer(_rowSearchText(rows[d]));
+      if (normRow.isEmpty) continue;
+      if (buffer.isNotEmpty) buffer.write(' ');
+      final cStart = buffer.length;
+      buffer.write(normRow);
+      spans.add((rowIdx: d, charStart: cStart, charEnd: buffer.length));
+    }
+    return _NormalizedRowBuffer(buffer.toString(), spans);
+  }
+
+  List<String> _buildQueryCandidates(String highlightText) {
+    final cleaned = _stripHtmlAndEdgeEllipses(highlightText);
+    if (cleaned.isEmpty) return const [];
+    final candidates = <String>[cleaned];
+    if (strippedSequentialPrefixes) {
+      final match = _leadingNumericPrefixRegex.firstMatch(cleaned);
+      if (match != null && match.end < cleaned.length) {
+        final withoutPrefix = cleaned.substring(match.end).trimLeft();
+        if (withoutPrefix.isNotEmpty && withoutPrefix != cleaned) {
+          candidates.add(withoutPrefix);
+        }
+      }
+    }
+    return candidates;
+  }
+
+  ({int start, int end})? _matchHighlightRangeStrict(
+    int startRow,
+    int endRow,
+    String highlightText, {
+    int minQueryLength = 1,
+    int? preferredRow,
+  }) {
+    final candidates = _buildQueryCandidates(highlightText);
+    if (candidates.isEmpty) return null;
+
+    // Pass 1: Normalized text contiguous match (built once across startRow..endRow).
+    final exactBuffer = _buildNormalizedBuffer(
+      startRow,
+      endRow,
+      _normalizeForMatching,
+    );
+    for (final candidate in candidates) {
+      final normQuery = _normalizeForMatching(candidate);
+      final exact = exactBuffer.findMatch(
+        normQuery,
+        minQueryLength: minQueryLength,
+        preferredRow: preferredRow,
+      );
+      if (exact != null) return exact;
+    }
+
+    // Pass 2: Punctuation-insensitive Unicode/diacritic-folded contiguous match
+    // (buffer built once and reused for Pass 3).
+    final alnumBuffer = _buildNormalizedBuffer(
+      startRow,
+      endRow,
+      _normalizeAlnum,
+    );
+    for (final candidate in candidates) {
+      final normQuery = _normalizeAlnum(candidate);
+      final alnum = alnumBuffer.findMatch(
+        normQuery,
+        minQueryLength: minQueryLength,
+        preferredRow: preferredRow,
+      );
+      if (alnum != null) return alnum;
+    }
+
+    // Pass 3: Snippets with genuine internal ellipses ("..."), reusing alnumBuffer.
+    final chunkMinLen = minQueryLength > 12 ? minQueryLength : 12;
+    for (final candidate in candidates) {
+      if (!_internalEllipsisRegex.hasMatch(candidate)) continue;
+      final chunks = candidate
+          .split(_internalEllipsisRegex)
+          .map(_normalizeAlnum)
+          .where((c) => c.length >= chunkMinLen)
+          .toList(growable: false);
+      if (chunks.length < 2) continue;
+
+      int? firstRow;
+      int? lastRow;
+      for (final chunk in chunks) {
+        final m = alnumBuffer.findMatch(
+          chunk,
+          minQueryLength: chunkMinLen,
+          minRow: lastRow ?? startRow,
+          preferredRow: firstRow == null ? preferredRow : lastRow,
+        );
+        if (m != null) {
+          firstRow ??= m.start;
+          lastRow = (lastRow == null || m.end > lastRow) ? m.end : lastRow;
+        }
+      }
+      if (firstRow != null && lastRow != null) {
+        if (lastRow - firstRow <= 5) {
+          return (start: firstRow, end: lastRow);
+        }
+        // If separate chunks matched far apart across a long section,
+        // anchor on the longest chunk instead of highlighting a huge span.
+        final sortedByLength = List<String>.from(chunks)
+          ..sort((a, b) => b.length.compareTo(a.length));
+        for (final chunk in sortedByLength) {
+          final m = alnumBuffer.findMatch(
+            chunk,
+            minQueryLength: chunkMinLen,
+            preferredRow: preferredRow,
+          );
+          if (m != null) return m;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  int? _matchHighlightRowByWords(
+    int startRow,
+    int endRow,
+    String highlightText,
+  ) {
+    if (startRow >= endRow) return null;
+    final allTokens = _normalizeAlnum(
+      highlightText,
+    ).split(' ').where((w) => w.isNotEmpty).toList();
+    final contentTokens = allTokens
+        .where((w) => w.length >= 4 && !_fuzzyStopWords.contains(w))
+        .toSet();
+    final longTokens = allTokens.where((w) => w.length >= 4).toSet();
+    final queryWords = contentTokens.length >= 2
+        ? contentTokens
+        : (longTokens.length >= 2 ? longTokens : allTokens.toSet());
+    if (queryWords.isEmpty) return null;
+
+    int? bestRow;
+    int bestScore = 0;
+    for (int d = startRow; d <= endRow; d++) {
+      final rowWords = _normalizeAlnum(
+        _rowSearchText(rows[d]),
+      ).split(' ').toSet();
+      int score = 0;
+      for (final w in queryWords) {
+        if (rowWords.contains(w)) score++;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestRow = d;
+      }
+    }
+    final minMatches = queryWords.length == 1
+        ? 1
+        : (queryWords.length * 0.4).ceil().clamp(2, queryWords.length);
+    if (bestRow != null && bestScore >= minMatches) {
+      return bestRow;
     }
     return null;
   }
@@ -174,6 +567,113 @@ class SegmentedBookSection {
       }
     }
     return bestSub;
+  }
+}
+
+class _NormalizedRowBuffer {
+  static final RegExp _wordCharRegex = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+  final String joined;
+  final List<({int rowIdx, int charStart, int charEnd})> spans;
+
+  const _NormalizedRowBuffer(this.joined, this.spans);
+
+  bool _isWordBoundary(int charStart, int charEndExclusive) {
+    final startOk =
+        charStart == 0 || !_wordCharRegex.hasMatch(joined[charStart - 1]);
+    if (!startOk) return false;
+    final endOk =
+        charEndExclusive >= joined.length ||
+        !_wordCharRegex.hasMatch(joined[charEndExclusive]);
+    return endOk;
+  }
+
+  ({int start, int end})? _spanRangeFor(int matchStartChar, int matchEndChar) {
+    int? firstRow;
+    int? lastRow;
+    for (final span in spans) {
+      if (span.charEnd <= matchStartChar) continue;
+      if (span.charStart > matchEndChar) break;
+      firstRow ??= span.rowIdx;
+      lastRow = span.rowIdx;
+    }
+    if (firstRow == null || lastRow == null) return null;
+    return (start: firstRow, end: lastRow);
+  }
+
+  ({int start, int end})? findMatch(
+    String normQuery, {
+    int minQueryLength = 1,
+    int? minRow,
+    int? preferredRow,
+  }) {
+    if (normQuery.length < minQueryLength || spans.isEmpty) return null;
+
+    int searchFrom = 0;
+    if (minRow != null) {
+      int? offset;
+      for (final span in spans) {
+        if (span.rowIdx >= minRow) {
+          offset = span.charStart;
+          break;
+        }
+      }
+      if (offset == null) return null;
+      searchFrom = offset;
+    }
+
+    ({int start, int end})? bestBoundary;
+    int bestBoundaryDist = 1 << 30;
+    ({int start, int end})? bestRaw;
+    int bestRawDist = 1 << 30;
+
+    int pos = searchFrom;
+    while (pos <= joined.length - normQuery.length) {
+      final idx = joined.indexOf(normQuery, pos);
+      if (idx < 0) break;
+      final endExclusive = idx + normQuery.length;
+      final range = _spanRangeFor(idx, endExclusive - 1);
+      if (range != null) {
+        final dist = preferredRow != null
+            ? (range.start - preferredRow).abs()
+            : 0;
+        if (_isWordBoundary(idx, endExclusive)) {
+          final isBetter =
+              bestBoundary == null ||
+              dist < bestBoundaryDist ||
+              (dist == bestBoundaryDist &&
+                  preferredRow != null &&
+                  bestBoundary.start < preferredRow &&
+                  range.start >= preferredRow);
+          if (isBetter) {
+            bestBoundary = range;
+            bestBoundaryDist = dist;
+            if (preferredRow == null || dist == 0) {
+              return bestBoundary;
+            }
+          }
+        } else {
+          final isBetterRaw =
+              bestRaw == null ||
+              dist < bestRawDist ||
+              (dist == bestRawDist &&
+                  preferredRow != null &&
+                  bestRaw.start < preferredRow &&
+                  range.start >= preferredRow);
+          if (isBetterRaw) {
+            bestRaw = range;
+            bestRawDist = dist;
+          }
+        }
+      }
+      pos = idx + 1;
+    }
+
+    if (bestBoundary != null) return bestBoundary;
+    // Allow raw substring fallback only for longer snippets (e.g. clipped KWIC
+    // excerpts); short queries must match on word boundaries to avoid mid-word
+    // false positives like "son" matching "person".
+    return normQuery.length >= 12 ? bestRaw : null;
   }
 }
 
@@ -430,6 +930,7 @@ class LibraryPassageSegmenter {
       paragraphCount: paragraphCount,
       estimatedMinutes: estimatedMinutes,
       showParagraphMarkers: showParagraphMarkers,
+      strippedSequentialPrefixes: stripScraperNumbers,
       firstDisplayIndexBySourceItem: Map.unmodifiable(firstBySource),
       displayRangeBySourceItem: Map.unmodifiable(rangeBySource),
       firstDisplayIndexByQuestionNumber: Map.unmodifiable(firstByQuestion),
