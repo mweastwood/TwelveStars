@@ -736,15 +736,37 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _buildDrawerSectionHeader(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+        child: Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.2,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildDrawer(BuildContext context) {
     return Drawer(
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          DrawerHeader(
-            child: Align(
-              alignment: Alignment.bottomLeft,
+          SafeArea(
+            bottom: false,
+            child: Container(
+              height: 160.0,
+              margin: const EdgeInsets.only(bottom: 8.0),
+              padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 8.0),
+              alignment: AlignmentDirectional.bottomStart,
               child: Text(
                 'Menu',
                 style: Theme.of(context).textTheme.headlineSmall,
@@ -760,23 +782,8 @@ class _HomeScreenState extends State<HomeScreen>
               _openUnifiedSearch(initialCorpus: null);
             },
           ),
-          ListTile(
-            key: const Key('drawer_saints_tile'),
-            leading: const Icon(Icons.workspace_premium_outlined),
-            title: const Text('Saint Database'),
-            onTap: () {
-              final router = GoRouter.maybeOf(context);
-              Navigator.pop(context); // Close drawer
-              if (router != null) {
-                router.push(AppRoutes.saints);
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SaintsScreen()),
-                );
-              }
-            },
-          ),
+          const Divider(height: 1),
+          _buildDrawerSectionHeader(context, 'SACRAMENTS'),
           ListTile(
             key: const Key('drawer_confirmation_tile'),
             leading: const Icon(Icons.psychology_alt_outlined),
@@ -796,10 +803,29 @@ class _HomeScreenState extends State<HomeScreen>
               }
             },
           ),
+          const Divider(height: 1),
+          _buildDrawerSectionHeader(context, 'DATABASES'),
+          ListTile(
+            key: const Key('drawer_saints_tile'),
+            leading: const Icon(Icons.groups_rounded),
+            title: const Text('Communion of Saints'),
+            onTap: () {
+              final router = GoRouter.maybeOf(context);
+              Navigator.pop(context); // Close drawer
+              if (router != null) {
+                router.push(AppRoutes.saints);
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const SaintsScreen()),
+                );
+              }
+            },
+          ),
           ListTile(
             key: const Key('drawer_bible_notes_tile'),
             leading: const Icon(Icons.edit_note_rounded),
-            title: const Text('Notes & Favorites'),
+            title: const Text('Notes and Favorites'),
             onTap: () {
               final router = GoRouter.maybeOf(context);
               Navigator.pop(context); // Close drawer
@@ -825,6 +851,7 @@ class _HomeScreenState extends State<HomeScreen>
               }
             },
           ),
+          const Divider(height: 1),
           ListTile(
             key: const Key('drawer_settings_tile'),
             leading: const Icon(Icons.settings),
@@ -848,7 +875,6 @@ class _HomeScreenState extends State<HomeScreen>
               }
             },
           ),
-          const Divider(),
           ListTile(
             key: const Key('drawer_version_tile'),
             leading: const Icon(Icons.info_outline),

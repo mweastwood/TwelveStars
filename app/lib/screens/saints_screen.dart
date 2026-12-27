@@ -1,19 +1,16 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
-import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
-import 'package:twelve_stars/routing/app_router.dart';
-import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
-import 'package:twelve_stars/widgets/saint_card.dart';
-import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
+import 'package:twelve_stars/widgets/saints/saint_crowd_view.dart';
 import 'package:twelve_stars/widgets/saints/saints_filter_header.dart';
 import 'package:twelve_stars/widgets/saints/saints_sort_sheet.dart';
 import 'package:twelve_stars/widgets/scripture_footer_quote.dart';
-import 'package:twelve_stars/widgets/two_column_sliver_list.dart';
 
 class SaintsScreen extends StatefulWidget {
-  const SaintsScreen({super.key});
+  /// Optional date override for deterministic feast-day highlighting in tests.
+  final DateTime? referenceDate;
+
+  const SaintsScreen({super.key, this.referenceDate});
 
   @override
   State<SaintsScreen> createState() => _SaintsScreenState();
@@ -25,6 +22,7 @@ class _SaintsScreenState extends State<SaintsScreen> {
   bool _loading = true;
   String? _error;
   String _searchQuery = '';
+  bool _feastTodayOnly = false;
   bool _doctorsOnly = false;
   String? _selectedGender;
   SaintCategory? _selectedCategory;
@@ -67,6 +65,7 @@ class _SaintsScreenState extends State<SaintsScreen> {
     setState(() {
       _searchController.clear();
       _searchQuery = '';
+      _feastTodayOnly = false;
       _doctorsOnly = false;
       _selectedGender = null;
       _selectedCategory = null;
@@ -99,18 +98,18 @@ class _SaintsScreenState extends State<SaintsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isWide = isWideScreen(context);
+    final today = widget.referenceDate ?? DateTime.now();
 
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Saint Database')),
+        appBar: AppBar(title: const Text('Communion of Saints')),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Saint Database')),
+        appBar: AppBar(title: const Text('Communion of Saints')),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -133,7 +132,7 @@ class _SaintsScreenState extends State<SaintsScreen> {
       );
     }
 
-    final filteredSaints = SaintDatabase.searchSaints(
+    final baseFiltered = SaintDatabase.searchSaints(
       _allSaints,
       query: _searchQuery,
       doctorsOnly: _doctorsOnly,
@@ -144,8 +143,15 @@ class _SaintsScreenState extends State<SaintsScreen> {
       sortBy: _sortOption,
     );
 
+    final filteredSaints = _feastTodayOnly
+        ? baseFiltered
+              .where((s) => s.hasFeastOnDate(today.month, today.day))
+              .toList(growable: false)
+        : baseFiltered;
+
     final hasActiveFilters =
         _searchQuery.isNotEmpty ||
+        _feastTodayOnly ||
         _doctorsOnly ||
         _selectedGender != null ||
         _selectedCategory != null ||
@@ -154,32 +160,8 @@ class _SaintsScreenState extends State<SaintsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Saint Database'),
+        title: const Text('Communion of Saints'),
         actions: [
-          IconButton(
-            key: const Key('confirmation_discernment_button'),
-            icon: const Icon(Icons.psychology_alt_outlined),
-            tooltip: 'Confirmation Saint Discernment',
-            onPressed: () {
-              final router = GoRouter.maybeOf(context);
-              if (router != null) {
-                router.push(AppRoutes.discernment);
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const ConfirmationDiscernmentScreen(),
-                  ),
-                );
-              }
-            },
-          ),
-          IconButton(
-            key: const Key('saints_sort_button'),
-            icon: Icon(_sortOption.icon),
-            tooltip: 'Sort: ${_sortOption.label}',
-            onPressed: () => _openSortDialog(context),
-          ),
           if (hasActiveFilters)
             IconButton(
               icon: const Icon(Icons.filter_alt_off_outlined),
@@ -202,6 +184,14 @@ class _SaintsScreenState extends State<SaintsScreen> {
               setState(() {
                 _searchController.clear();
                 _searchQuery = '';
+              });
+            },
+            sortOption: _sortOption,
+            onOpenSort: () => _openSortDialog(context),
+            feastTodayOnly: _feastTodayOnly,
+            onFeastTodayOnlyChanged: (selected) {
+              setState(() {
+                _feastTodayOnly = selected;
               });
             },
             doctorsOnly: _doctorsOnly,
@@ -236,32 +226,23 @@ class _SaintsScreenState extends State<SaintsScreen> {
             },
           ),
 
-          // 3. Count & Active Info Row
+          // 3. Compact Count Row
           Padding(
-            padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${filteredSaints.length} ${filteredSaints.length == 1 ? "saint" : "saints"}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
+            padding: const EdgeInsets.fromLTRB(16.0, 2.0, 16.0, 6.0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '${filteredSaints.length} ${filteredSaints.length == 1 ? "saint" : "saints"}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
-                Text(
-                  _sortOption.label,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
           const Divider(height: 1),
 
-          // 4. Saints Cards List
+          // 4. Whimsical Overlapping Crowd of Saints
           Expanded(
             child: filteredSaints.isEmpty
                 ? Center(
@@ -283,7 +264,9 @@ class _SaintsScreenState extends State<SaintsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            _doctorsOnly && _selectedGender != null
+                            _feastTodayOnly
+                                ? 'No matching saints have a feast day today.'
+                                : _doctorsOnly && _selectedGender != null
                                 ? 'No ${_selectedGender == "male" ? "male" : "female"} Doctors of the Church match your query.'
                                 : _doctorsOnly
                                 ? 'No Doctors of the Church match your query.'
@@ -309,36 +292,11 @@ class _SaintsScreenState extends State<SaintsScreen> {
                       ),
                     ),
                   )
-                : isWide
-                ? CustomScrollView(
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 12.0,
-                        ),
-                        sliver: TwoColumnSliverList(
-                          itemCount: filteredSaints.length,
-                          itemBuilder: (context, index) =>
-                              SaintCard(saint: filteredSaints[index]),
-                        ),
-                      ),
-                      SliverToBoxAdapter(child: _buildFooterQuote(theme)),
-                    ],
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16.0,
-                      vertical: 12.0,
-                    ),
-                    itemCount: filteredSaints.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == filteredSaints.length) {
-                        return _buildFooterQuote(theme);
-                      }
-                      final saint = filteredSaints[index];
-                      return SaintCard(saint: saint);
-                    },
+                : SaintCrowdView(
+                    saints: filteredSaints,
+                    referenceDate: today,
+                    sortOption: _sortOption,
+                    footer: _buildFooterQuote(theme),
                   ),
           ),
         ],

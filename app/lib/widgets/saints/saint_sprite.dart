@@ -88,6 +88,7 @@ class SaintSpriteImage extends StatelessWidget {
   final IconData fallbackIcon;
   final Color fallbackColor;
   final double? fallbackIconSize;
+  final double opacity;
 
   const SaintSpriteImage({
     super.key,
@@ -96,10 +97,12 @@ class SaintSpriteImage extends StatelessWidget {
     required this.fallbackIcon,
     required this.fallbackColor,
     this.fallbackIconSize,
+    this.opacity = 1.0,
   });
 
   @override
   Widget build(BuildContext context) {
+    final clampedOpacity = opacity.clamp(0.0, 1.0);
     return Image.asset(
       assetPath,
       width: size,
@@ -107,10 +110,17 @@ class SaintSpriteImage extends StatelessWidget {
       fit: BoxFit.contain,
       filterQuality: FilterQuality.none,
       isAntiAlias: false,
+      opacity: clampedOpacity < 1.0
+          ? AlwaysStoppedAnimation<double>(clampedOpacity)
+          : null,
       errorBuilder: (context, error, stackTrace) {
         return Icon(
           fallbackIcon,
-          color: fallbackColor,
+          color: clampedOpacity < 1.0
+              ? fallbackColor.withValues(
+                  alpha: fallbackColor.a * clampedOpacity,
+                )
+              : fallbackColor,
           size: fallbackIconSize ?? (size * 0.6),
         );
       },

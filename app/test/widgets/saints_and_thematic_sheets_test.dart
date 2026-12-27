@@ -16,6 +16,9 @@ void main() {
         addTearDown(searchController.dispose);
         String searchQuery = '';
         bool cleared = false;
+        SaintSortOption sortOption = SaintSortOption.nameAsc;
+        bool sortOpened = false;
+        bool feastTodayOnly = false;
         bool doctorsOnly = false;
         String? selectedGender;
         SaintCategory? selectedCategory;
@@ -36,6 +39,11 @@ void main() {
                       searchController.clear();
                       searchQuery = '';
                     }),
+                    sortOption: sortOption,
+                    onOpenSort: () => setState(() => sortOpened = true),
+                    feastTodayOnly: feastTodayOnly,
+                    onFeastTodayOnlyChanged: (val) =>
+                        setState(() => feastTodayOnly = val),
                     doctorsOnly: doctorsOnly,
                     onDoctorsOnlyChanged: (val) =>
                         setState(() => doctorsOnly = val),
@@ -78,23 +86,43 @@ void main() {
         expect(cleared, isTrue);
         expect(searchQuery, '');
 
-        // Doctors filter chip
-        await tester.tap(find.byKey(const Key('doctor_filter_chip')));
+        // Sort chip is first in the carousel
+        await tester.tap(find.byKey(const Key('saints_sort_button')));
         await tester.pump();
-        expect(doctorsOnly, isTrue);
+        expect(sortOpened, isTrue);
+
+        // Feast Day Today filter chip
+        await tester.tap(find.byKey(const Key('feast_today_filter_chip')));
+        await tester.pump();
+        expect(feastTodayOnly, isTrue);
 
         // Gender filter chips
-        await tester.tap(find.byKey(const Key('men_filter_chip')));
+        final menChip = find.byKey(const Key('men_filter_chip'));
+        await tester.ensureVisible(menChip);
+        await tester.pumpAndSettle();
+        await tester.tap(menChip);
         await tester.pump();
         expect(selectedGender, 'male');
 
-        await tester.tap(find.byKey(const Key('women_filter_chip')));
+        final womenChip = find.byKey(const Key('women_filter_chip'));
+        await tester.ensureVisible(womenChip);
+        await tester.pumpAndSettle();
+        await tester.tap(womenChip);
         await tester.pump();
         expect(selectedGender, 'female');
 
-        await tester.tap(find.byKey(const Key('women_filter_chip')));
+        await tester.tap(womenChip);
         await tester.pump();
         expect(selectedGender, isNull);
+
+        // Doctors of the Church filter chip (canonical slot in categories)
+        final doctorChip = find.byKey(const Key('doctor_filter_chip'));
+        await tester.ensureVisible(doctorChip);
+        await tester.pumpAndSettle();
+        expect(find.text('Doctors of the Church'), findsOneWidget);
+        await tester.tap(doctorChip);
+        await tester.pump();
+        expect(doctorsOnly, isTrue);
 
         // Category filter chip
         final priestsChip = find.byKey(Key(SaintCategory.priest.filterChipKey));
