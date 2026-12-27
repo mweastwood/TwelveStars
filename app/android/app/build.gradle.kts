@@ -9,7 +9,8 @@ plugins {
 
 android {
     namespace = "com.mweastwood.twelve_stars"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications >= 23.2.0 / androidx.core 1.19.0 require API 37+.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -43,31 +44,28 @@ android {
         }
     }
 
+    val hasReleaseSigning = !System.getenv("ANDROID_KEYSTORE_PATH").isNullOrBlank() ||
+        rootProject.file("key.properties").exists()
+
     signingConfigs {
-        create("release") {
-            val storeFileEnv = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (storeFileEnv != null) {
-                storeFile = file(storeFileEnv)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            } else {
-                val keystorePropertiesFile = rootProject.file("key.properties")
-                if (keystorePropertiesFile.exists()) {
+        if (hasReleaseSigning) {
+            create("release") {
+                val storeFileEnv = System.getenv("ANDROID_KEYSTORE_PATH")
+                if (!storeFileEnv.isNullOrBlank()) {
+                    storeFile = file(storeFileEnv)
+                    storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                    keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                    keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                        ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                } else {
+                    val keystorePropertiesFile = rootProject.file("key.properties")
                     val properties = Properties().apply {
-                        load(keystorePropertiesFile.inputStream())
+                        keystorePropertiesFile.inputStream().use { load(it) }
                     }
                     storeFile = file(properties.getProperty("storeFile"))
                     storePassword = properties.getProperty("storePassword")
                     keyAlias = properties.getProperty("keyAlias")
                     keyPassword = properties.getProperty("keyPassword")
-                } else {
-                    // Fallback to debug configuration so local development runs don't break
-                    val debugConfig = signingConfigs.getByName("debug")
-                    storeFile = debugConfig.storeFile
-                    storePassword = debugConfig.storePassword
-                    keyAlias = debugConfig.keyAlias
-                    keyPassword = debugConfig.keyPassword
                 }
             }
         }
@@ -75,7 +73,9 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(
+                if (hasReleaseSigning) "release" else "debug",
+            )
         }
     }
 }
