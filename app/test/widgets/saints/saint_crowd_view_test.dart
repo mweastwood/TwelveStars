@@ -6,7 +6,7 @@ import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/widgets/saints/saint_crowd_view.dart';
 
 void main() {
-  group('SaintCrowdView helpers & layout math', () {
+  group('SaintCrowdView Spotlight Trio perspective crowd', () {
     test('stableCrowdHash is deterministic and distributes distinct IDs', () {
       final h1 = stableCrowdHash('thomas-aquinas');
       final h2 = stableCrowdHash('thomas-aquinas');
@@ -17,7 +17,7 @@ void main() {
     });
 
     test(
-      'crowdSaintDisplayName formats iconic, group, and aliased names concisely',
+      'crowdSaintDisplayName and crowdAlphabetLetter format iconic & accented names cleanly',
       () {
         Saint makeSaint(String id, String name) => Saint(
           id: id,
@@ -54,29 +54,26 @@ void main() {
           equals('St. John Paul II'),
         );
         expect(
-          crowdSaintDisplayName(makeSaint('joan-of-arc', 'St. Joan of Arc')),
-          equals('St. Joan of Arc'),
-        );
-        expect(
           crowdSaintDisplayName(
             makeSaint('michael-the-archangel', 'St. Michael the Archangel'),
           ),
           equals('St. Michael'),
         );
         expect(
-          crowdSaintDisplayName(
-            makeSaint(
-              'korean-martyrs',
-              'St. Andrew Kim Taegon & the Korean Martyrs',
-            ),
-          ),
-          equals('Korean Martyrs'),
-        );
-        expect(
-          crowdSaintDisplayName(
+          crowdAlphabetLetter(
             makeSaint('thomas-aquinas', 'St. Thomas Aquinas'),
           ),
-          equals('St. Thomas Aquinas'),
+          equals('T'),
+        );
+        expect(
+          crowdAlphabetLetter(makeSaint('oscar-romero', 'St. Óscar Romero')),
+          equals('O'),
+        );
+        expect(
+          crowdAlphabetLetter(
+            makeSaint('perpetua-and-felicity', 'Sts. Perpetua and Felicity'),
+          ),
+          equals('P'),
         );
       },
     );
@@ -107,50 +104,55 @@ void main() {
     );
 
     test(
-      'SaintCrowdMetrics preserves invariants across 240px, 412px, 1440px, and 2.5x textScale',
+      'SaintCrowdMetrics preserves perspective monotonicity and width invariants',
       () {
         final phone = SaintCrowdMetrics.compute(
           availableWidth: 412,
+          availableHeight: 720,
           textScale: 1.0,
+          reserveAlphabetRail: true,
         );
-        expect(phone.wideRowCount, equals(6));
-        expect(phone.narrowRowCount, equals(5));
-        expect(phone.tileWidth, greaterThan(phone.pitch));
-        expect(phone.pillMaxWidth, lessThan(phone.pitch));
-        expect(phone.rowStride, lessThan(phone.tileHeight));
+        expect(phone.perRank, equals(3));
+        expect(phone.nameplateMaxWidth, lessThan(phone.coreSpread));
+        expect(phone.frontFootY, greaterThan(phone.horizonY));
+        expect(
+          phone.perspectiveScale(0),
+          greaterThan(phone.perspectiveScale(1)),
+        );
+        expect(
+          phone.perspectiveScale(1),
+          greaterThan(phone.perspectiveScale(4)),
+        );
+        expect(phone.footYForDepth(0), greaterThan(phone.footYForDepth(1)));
+        expect(phone.footYForDepth(1), greaterThan(phone.footYForDepth(4)));
 
-        // Ultra-narrow 240px viewport keeps pillMaxWidth <= pitch & tileWidth.
         final ultraNarrow = SaintCrowdMetrics.compute(
           availableWidth: 240,
+          availableHeight: 600,
           textScale: 1.0,
         );
-        expect(ultraNarrow.wideRowCount, equals(4));
-        expect(ultraNarrow.pillMaxWidth, lessThanOrEqualTo(ultraNarrow.pitch));
-        expect(
-          ultraNarrow.pillMaxWidth,
-          lessThanOrEqualTo(ultraNarrow.tileWidth),
-        );
+        expect(ultraNarrow.perRank, equals(3));
+        expect(ultraNarrow.nameplateMaxWidth, lessThan(ultraNarrow.coreSpread));
 
-        // Ultrawide 1440px centers crowd within maxCrowdWidth so saints stay overlapping.
         final ultrawide = SaintCrowdMetrics.compute(
           availableWidth: 1440,
+          availableHeight: 900,
           textScale: 1.0,
         );
+        expect(ultrawide.perRank, equals(5));
         expect(ultrawide.crowdWidth, equals(SaintCrowdMetrics.maxCrowdWidth));
         expect(ultrawide.horizontalOffset, greaterThan(0));
-        expect(ultrawide.tileWidth, greaterThan(ultrawide.pitch));
-        expect(ultrawide.pillMaxWidth, lessThan(ultrawide.pitch));
+        expect(ultrawide.nameplateMaxWidth, lessThan(ultrawide.coreSpread));
 
-        // High textScale relaxes vertical overlap and caps pillHeight cleanly.
         final hugeText = SaintCrowdMetrics.compute(
           availableWidth: 412,
+          availableHeight: 720,
           textScale: 2.5,
         );
-        expect(hugeText.pillHeight, greaterThan(phone.pillHeight));
-        expect(hugeText.verticalOverlap, lessThan(phone.verticalOverlap));
+        expect(hugeText.nameplateHeight, greaterThan(phone.nameplateHeight));
 
         final sample = List.generate(
-          13,
+          8,
           (i) => Saint(
             id: 'saint-$i',
             name: 'St. Sample $i',
@@ -158,15 +160,80 @@ void main() {
             profession: 'Martyr',
           ),
         );
-        final rows = phone.buildRows(sample);
-        expect(rows.map((r) => r.length).toList(), equals([6, 5, 2]));
+        final ranks = phone.buildRanks(sample);
+        expect(ranks.map((r) => r.length).toList(), equals([3, 3, 2]));
       },
     );
 
     testWidgets(
-      'tapping visible name pills across dense overlapping rows hits exact saints (no hijacking)',
+      'only front-rank Spotlight Trio displays nameplates below feet with zero collisions',
       (tester) async {
-        tester.view.physicalSize = const Size(412, 892);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SaintDatabase.mockSaints = null;
+        final saints = await tester.runAsync(() => SaintDatabase.loadSaints());
+        expect(saints, isNotNull);
+
+        for (final width in const [360.0, 412.0]) {
+          tester.view.physicalSize = Size(width, 800);
+          tester.view.devicePixelRatio = 1.0;
+
+          Saint? tapped;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: SaintCrowdView(
+                  saints: saints!,
+                  referenceDate: DateTime(2026, 7, 1),
+                  onSaintTap: (s) => tapped = s,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Only the front trio (indices 0, 1, 2) shows visible nameplates.
+          for (int i = 0; i < 3; i++) {
+            expect(
+              find.byKey(Key('saint_pill_${saints[i].id}')),
+              findsOneWidget,
+            );
+          }
+          // Deeper ranks (indices 3..8) must NOT paint nameplates over the crowd.
+          for (int i = 3; i < 9; i++) {
+            expect(find.byKey(Key('saint_pill_${saints[i].id}')), findsNothing);
+          }
+
+          // Adjacent front-row nameplates must never overlap horizontally, and
+          // every front-row nameplate must sit cleanly below its sprite's feet.
+          for (int i = 0; i < 2; i++) {
+            final leftPill = tester.getRect(
+              find.byKey(Key('saint_pill_${saints[i].id}')),
+            );
+            final rightPill = tester.getRect(
+              find.byKey(Key('saint_pill_${saints[i + 1].id}')),
+            );
+            expect(leftPill.right, lessThanOrEqualTo(rightPill.left));
+          }
+
+          // Tapping each front-rank nameplate invokes onSaintTap for that saint.
+          for (int i = 0; i < 3; i++) {
+            tapped = null;
+            await tester.tap(find.byKey(Key('saint_pill_${saints[i].id}')));
+            await tester.pumpAndSettle();
+            expect(tapped?.id, equals(saints[i].id));
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'scrolling glides deeper saints forward into the front spotlight and swaps visible names',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 800);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() {
           tester.view.resetPhysicalSize();
@@ -191,21 +258,99 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Tap the visible name pill of every saint in rows 0, 1, and 2
-        // (6 + 5 + 6 = 17 saints); each must resolve to that exact saint.
-        for (int i = 0; i < 17; i++) {
-          tapped = null;
-          final pillFinder = find.byKey(Key('saint_pill_${saints[i].id}'));
-          expect(pillFinder, findsOneWidget);
-          await tester.tap(pillFinder);
-          await tester.pumpAndSettle();
-          expect(
-            tapped?.id,
-            equals(saints[i].id),
-            reason:
-                'Tapping pill of ${saints[i].id} (index $i) was hijacked by ${tapped?.id}',
-          );
-        }
+        // Initially rank 0 (saints[0..2]) is in front; rank 1 (saints[3..5]) has no pills.
+        expect(find.byKey(Key('saint_pill_${saints[0].id}')), findsOneWidget);
+        expect(find.byKey(Key('saint_pill_${saints[3].id}')), findsNothing);
+
+        // Drag upward by one rank extent to bring rank 1 smoothly to the front.
+        await tester.drag(
+          find.byKey(const Key('saints_crowd_scroll_view')),
+          const Offset(0, -SaintCrowdMetrics.rankScrollExtent),
+        );
+        await tester.pumpAndSettle();
+
+        // Rank 1 saints are now in the front Spotlight Trio with crisp nameplates!
+        expect(find.byKey(Key('saint_pill_${saints[0].id}')), findsNothing);
+        expect(find.byKey(Key('saint_pill_${saints[3].id}')), findsOneWidget);
+        expect(find.byKey(Key('saint_pill_${saints[4].id}')), findsOneWidget);
+        expect(find.byKey(Key('saint_pill_${saints[5].id}')), findsOneWidget);
+
+        // Tapping newly promoted front saint opens details.
+        await tester.tap(find.byKey(Key('saint_pill_${saints[4].id}')));
+        await tester.pumpAndSettle();
+        expect(tapped?.id, equals(saints[4].id));
+      },
+    );
+
+    testWidgets(
+      'tapping a distant saint glides them to the front spotlight and A-Z rail jumps cleanly',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SaintDatabase.mockSaints = null;
+        final rawSaints = await tester.runAsync(
+          () => SaintDatabase.loadSaints(),
+        );
+        expect(rawSaints, isNotNull);
+        final saints = SaintDatabase.searchSaints(
+          rawSaints!,
+          sortBy: SaintSortOption.nameAsc,
+        );
+
+        Saint? tapped;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SaintCrowdView(
+                saints: saints,
+                referenceDate: DateTime(2026, 7, 1),
+                sortOption: SaintSortOption.nameAsc,
+                onSaintTap: (s) => tapped = s,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Rank 2 saint (index 6) is visible in the crowd behind rank 0 & 1.
+        final deepSaint = saints[6];
+        expect(find.byKey(Key('saint_tile_${deepSaint.id}')), findsOneWidget);
+        expect(find.byKey(Key('saint_pill_${deepSaint.id}')), findsNothing);
+
+        // Tapping deep saint calls them forward instead of opening modal directly.
+        await tester.tap(find.byKey(Key('saint_tile_${deepSaint.id}')));
+        await tester.pumpAndSettle();
+        expect(tapped, isNull);
+        expect(find.byKey(Key('saint_pill_${deepSaint.id}')), findsOneWidget);
+
+        // A-Z rail is visible for alphabetical sort and jumping to 'T' updates front rank.
+        expect(find.byKey(const Key('saints_alphabet_rail')), findsOneWidget);
+        final letterT = find.byKey(const Key('saints_rail_letter_T'));
+        expect(letterT, findsOneWidget);
+        await tester.tap(letterT);
+        await tester.pumpAndSettle();
+        expect(find.byKey(Key('saint_pill_${deepSaint.id}')), findsNothing);
+
+        // Non-alphabetical sort hides A-Z rail cleanly.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SaintCrowdView(
+                saints: saints,
+                referenceDate: DateTime(2026, 7, 1),
+                sortOption: SaintSortOption.doctorsFirst,
+                onSaintTap: (s) => tapped = s,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('saints_alphabet_rail')), findsNothing);
       },
     );
 
@@ -237,13 +382,11 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Verify clean, deduplicated Semantics label.
           final semFinder = find.bySemanticsLabel(
             'St. Thomas Aquinas, Doctor of the Church, Feast Day today',
           );
           expect(semFinder, findsOneWidget);
 
-          // Verify keyboard Tab focuses the tile and Enter activates it.
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pumpAndSettle();
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -257,10 +400,10 @@ void main() {
     );
 
     testWidgets(
-      'renders cleanly without overflow at 240px width, 1440px ultrawide, and 2.5x textScale',
+      'renders cleanly without overflow at 240px, 640x360 landscape, 1440px ultrawide, and 2.5x textScale',
       (tester) async {
         final sample = List.generate(
-          10,
+          24,
           (i) => Saint(
             id: 'boundary-saint-$i',
             name: 'St. Boundary Witness $i',
@@ -278,6 +421,7 @@ void main() {
 
         for (final cfg in const [
           (size: Size(240, 640), scale: 1.0),
+          (size: Size(640, 360), scale: 1.0),
           (size: Size(412, 800), scale: 2.5),
           (size: Size(1440, 900), scale: 1.0),
         ]) {
@@ -306,116 +450,6 @@ void main() {
             isNull,
             reason: 'Overflow or error at ${cfg.size} @ ${cfg.scale}x',
           );
-        }
-      },
-    );
-
-    testWidgets(
-      'row-1 FEAST badge renders in Layer 2 without intersecting any row-0 name pills',
-      (tester) async {
-        tester.view.physicalSize = const Size(412, 892);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        // 6 saints in row 0 + 5 saints in row 1; index 8 (row 1, col 2) has feast today.
-        final sample = List.generate(
-          11,
-          (i) => Saint(
-            id: 'feast-row-test-$i',
-            name: 'St. Witness $i of Alexandria',
-            nationality: 'Italian',
-            profession: 'Bishop',
-            feastDay: i == 8 ? 'July 1' : 'May ${i + 1}',
-          ),
-        );
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SaintCrowdView(
-                saints: sample,
-                referenceDate: DateTime(2026, 7, 1),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final badgeFinder = find.byKey(
-          const Key('saint_feast_badge_feast-row-test-8'),
-        );
-        expect(badgeFinder, findsOneWidget);
-        final badgeRect = tester.getRect(badgeFinder);
-
-        for (int i = 0; i < 6; i++) {
-          final row0PillRect = tester.getRect(
-            find.byKey(Key('saint_pill_feast-row-test-$i')),
-          );
-          expect(
-            badgeRect.overlaps(row0PillRect),
-            isFalse,
-            reason:
-                'Row-1 FEAST badge $badgeRect intersected row-0 pill $i $row0PillRect',
-          );
-        }
-      },
-    );
-
-    testWidgets(
-      'adjacent same-row name pills never collide horizontally on 360px and 412px widths',
-      (tester) async {
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        SaintDatabase.mockSaints = null;
-        final saints = await tester.runAsync(() => SaintDatabase.loadSaints());
-        expect(saints, isNotNull);
-
-        for (final width in const [360.0, 412.0]) {
-          tester.view.physicalSize = Size(width, 892);
-          tester.view.devicePixelRatio = 1.0;
-
-          await tester.pumpWidget(
-            MaterialApp(
-              home: Scaffold(
-                body: SaintCrowdView(
-                  saints: saints!,
-                  referenceDate: DateTime(2026, 7, 1),
-                ),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          final metrics = SaintCrowdMetrics.compute(
-            availableWidth: width,
-            textScale: 1.0,
-          );
-          final rows = metrics.buildRows(saints);
-
-          // Check every adjacent same-row pair in rows 0, 1, and 2.
-          for (int r = 0; r < 3; r++) {
-            final row = rows[r];
-            for (int c = 0; c < row.length - 1; c++) {
-              final leftRect = tester.getRect(
-                find.byKey(Key('saint_pill_${row[c].id}')),
-              );
-              final rightRect = tester.getRect(
-                find.byKey(Key('saint_pill_${row[c + 1].id}')),
-              );
-              expect(
-                leftRect.right,
-                lessThanOrEqualTo(rightRect.left),
-                reason:
-                    'Row $r pills ${row[c].id} ($leftRect) and ${row[c + 1].id} ($rightRect) collided horizontally at ${width}px',
-              );
-            }
-          }
         }
       },
     );

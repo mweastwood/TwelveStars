@@ -1194,10 +1194,10 @@ void main() {
           find.byKey(const Key('saint_tile_mary-mother-of-god')),
           findsOneWidget,
         );
-        expect(find.text('Our Lady'), findsOneWidget);
-
-        // Verify tapping a visible name pill in the crowd opens SaintDetailsSheet cleanly.
-        await tester.tap(find.byKey(const Key('saint_pill_synthetic-saint-1')));
+        // Under Doctors & Apostles first sort, Doctor saints stand in the front
+        // Spotlight Trio (synthetic-saint-2, synthetic-saint-4, ...); tapping a
+        // front-rank nameplate opens SaintDetailsSheet cleanly.
+        await tester.tap(find.byKey(const Key('saint_pill_synthetic-saint-2')));
         await tester.pumpAndSettle();
         expect(find.byType(SaintDetailsSheet), findsOneWidget);
       },

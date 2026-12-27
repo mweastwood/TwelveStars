@@ -295,6 +295,7 @@ class _SaintsScreenState extends State<SaintsScreen> {
                 : SaintCrowdView(
                     saints: filteredSaints,
                     referenceDate: today,
+                    sortOption: _sortOption,
                     footer: _buildFooterQuote(theme),
                   ),
           ),
