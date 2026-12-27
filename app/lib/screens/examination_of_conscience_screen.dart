@@ -41,6 +41,7 @@ class _ExaminationOfConscienceScreenState
       ExaminationDraftController.instance;
 
   late ExaminationStage _stage;
+  int _activeSectionIndex = 0;
   bool _loading = true;
   Prayer? _actOfContrition;
   PrayerLanguage _primaryLanguage = PrayerLanguage.english;
@@ -52,14 +53,18 @@ class _ExaminationOfConscienceScreenState
     _initialize();
   }
 
+  @override
+  void dispose() {
+    _controller.flushPendingWrites();
+    super.dispose();
+  }
+
   Future<void> _initialize() async {
     try {
       await _controller.load();
     } catch (_) {}
 
     Prayer? actPrayer;
-    PrayerLanguage preferredLang =
-        UserSettingsController.instance.value.primaryLanguage;
     try {
       final prayers = await PrayerDatabase.loadPrayers();
       for (final prayer in prayers) {
@@ -68,10 +73,19 @@ class _ExaminationOfConscienceScreenState
           break;
         }
       }
-      final settings = await PrayerDatabase.loadSettings();
-      preferredLang = settings.primaryLanguage;
     } catch (_) {
       // Non-fatal: ConfessionGuideView includes a verbatim English fallback.
+    }
+
+    PrayerLanguage preferredLang =
+        UserSettingsController.instance.value.primaryLanguage;
+    try {
+      final settings = UserSettingsController.instance.isInitialized
+          ? UserSettingsController.instance.value
+          : await UserSettingsController.instance.load();
+      preferredLang = settings.primaryLanguage;
+    } catch (_) {
+      // Non-fatal: falls back to current UserSettingsController value.
     }
 
     if (!mounted) return;
@@ -83,19 +97,26 @@ class _ExaminationOfConscienceScreenState
   }
 
   void _startGuide(ExaminationGuideId guideId) {
+    final guideChanged = _controller.draft.value.guideId != guideId;
     _controller.selectGuide(guideId);
-    setState(() => _stage = ExaminationStage.examine);
+    setState(() {
+      if (guideChanged) _activeSectionIndex = 0;
+      _stage = ExaminationStage.examine;
+    });
   }
 
   void _openConfessionGuide() {
+    _controller.flushPendingWrites();
     setState(() => _stage = ExaminationStage.confess);
   }
 
   void _returnToHub() {
+    _controller.flushPendingWrites();
     setState(() => _stage = ExaminationStage.hub);
   }
 
   void _openBibleLink(BiblePassageLink link) {
+    _controller.flushPendingWrites();
     AppRoutes.openBiblePassageLink(
       context,
       link,
@@ -115,6 +136,7 @@ class _ExaminationOfConscienceScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
+        scrollable: true,
         title: const Text('Erase Examination Notes?'),
         content: const Text(
           'This permanently deletes all marked responses, personal notes, and '
@@ -136,8 +158,25 @@ class _ExaminationOfConscienceScreenState
     );
     if (confirmed != true || !mounted) return;
 
-    await _controller.eraseAll();
+    try {
+      await _controller.eraseAll();
+    } catch (_) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not erase notes from device storage. Please try again.',
+          ),
+          duration: Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
     if (!mounted) return;
+    _activeSectionIndex = 0;
     if (showCompletionScreen) {
       setState(() => _stage = ExaminationStage.complete);
     } else {
@@ -250,6 +289,8 @@ class _ExaminationOfConscienceScreenState
             stageView = ExaminationQuestionsView(
               guide: guide,
               draft: draft,
+              initialSectionIndex: _activeSectionIndex,
+              onSectionChanged: (idx) => _activeSectionIndex = idx,
               onBackToHub: _returnToHub,
               onOpenConfessionGuide: _openConfessionGuide,
               onOpenBibleLink: _openBibleLink,
@@ -283,7 +324,8 @@ class _ExaminationOfConscienceScreenState
 
         final canPopDirectly =
             _stage == ExaminationStage.hub ||
-            _stage == ExaminationStage.complete;
+            _stage == ExaminationStage.complete ||
+            widget.initialStage != ExaminationStage.hub;
 
         return PopScope(
           canPop: canPopDirectly,

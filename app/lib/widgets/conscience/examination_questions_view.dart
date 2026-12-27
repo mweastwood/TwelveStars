@@ -10,6 +10,8 @@ import 'package:twelve_stars/logic/thematic_models.dart';
 class ExaminationQuestionsView extends StatefulWidget {
   final ExaminationGuide guide;
   final ExaminationDraft draft;
+  final int initialSectionIndex;
+  final ValueChanged<int>? onSectionChanged;
   final VoidCallback onBackToHub;
   final VoidCallback onOpenConfessionGuide;
   final ValueChanged<BiblePassageLink> onOpenBibleLink;
@@ -24,6 +26,8 @@ class ExaminationQuestionsView extends StatefulWidget {
     super.key,
     required this.guide,
     required this.draft,
+    this.initialSectionIndex = 0,
+    this.onSectionChanged,
     required this.onBackToHub,
     required this.onOpenConfessionGuide,
     required this.onOpenBibleLink,
@@ -40,7 +44,7 @@ class ExaminationQuestionsView extends StatefulWidget {
 }
 
 class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
-  int _sectionIndex = 0;
+  late int _sectionIndex;
   final ScrollController _scrollController = ScrollController();
   final Map<String, TextEditingController> _noteControllers = {};
   final TextEditingController _customItemController = TextEditingController();
@@ -49,10 +53,22 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
   static const Color _penitentialVioletDark = Color(0xFFB99EE0);
 
   @override
+  void initState() {
+    super.initState();
+    _sectionIndex = widget.initialSectionIndex.clamp(
+      0,
+      widget.guide.sections.length - 1,
+    );
+  }
+
+  @override
   void didUpdateWidget(covariant ExaminationQuestionsView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.guide.id != widget.guide.id) {
-      _sectionIndex = 0;
+      _sectionIndex = widget.initialSectionIndex.clamp(
+        0,
+        widget.guide.sections.length - 1,
+      );
       _scrollToTop();
     } else if (_sectionIndex >= widget.guide.sections.length) {
       _sectionIndex = widget.guide.sections.length - 1;
@@ -96,6 +112,7 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
   void _goToSection(int index) {
     if (index < 0 || index >= widget.guide.sections.length) return;
     setState(() => _sectionIndex = index);
+    widget.onSectionChanged?.call(index);
     _scrollToTop();
   }
 
@@ -125,38 +142,27 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
           icon: const Icon(Icons.arrow_back),
           onPressed: widget.onBackToHub,
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.guide.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              'Section ${_sectionIndex + 1} of ${sections.length}',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+        title: Text(
+          widget.guide.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: ActionChip(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: IconButton(
               key: const Key('examination_top_confess_chip'),
-              avatar: Icon(
-                Icons.auto_stories_outlined,
-                size: 16,
-                color: violet,
-              ),
-              label: Text(
-                markedTotal > 0 ? 'Confess ($markedTotal)' : 'Guide',
-                style: TextStyle(color: violet, fontWeight: FontWeight.w700),
-              ),
-              side: BorderSide(color: violet.withValues(alpha: 0.45)),
+              tooltip: markedTotal > 0
+                  ? 'Open Confession Guide ($markedTotal marked)'
+                  : 'Open Confession Guide',
               onPressed: widget.onOpenConfessionGuide,
+              icon: Badge(
+                isLabelVisible: markedTotal > 0,
+                backgroundColor: violet,
+                textColor: isDark ? Colors.black : Colors.white,
+                label: Text('$markedTotal'),
+                child: Icon(Icons.auto_stories_outlined, color: violet),
+              ),
             ),
           ),
         ],
@@ -169,6 +175,35 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
               minHeight: 3,
               color: violet,
               backgroundColor: violet.withValues(alpha: 0.14),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      'Section ${_sectionIndex + 1} of ${sections.length}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (markedTotal > 0)
+                      Text(
+                        '$markedTotal marked to confess',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: violet,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -189,8 +224,8 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
                               false;
                         }).length;
                         final label = secMarked > 0
-                            ? '${idx + 1}. ${sec.title} ($secMarked)'
-                            : '${idx + 1}. ${sec.title}';
+                            ? '${sec.title} ($secMarked)'
+                            : sec.title;
                         return ChoiceChip(
                           key: Key('examination_section_pill_${sec.id}'),
                           showCheckmark: false,
@@ -579,27 +614,26 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
                 ),
             ],
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('examination_custom_item_field'),
-                    controller: _customItemController,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _submitCustomItem(),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'Write a private note to confess…',
-                      filled: true,
-                      fillColor: theme.colorScheme.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+            LayoutBuilder(
+              builder: (ctx, constraints) {
+                final scale = MediaQuery.textScalerOf(ctx).scale(1.0);
+                final stack = constraints.maxWidth < 290 || scale >= 1.5;
+                final field = TextField(
+                  key: const Key('examination_custom_item_field'),
+                  controller: _customItemController,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submitCustomItem(),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Write a private note to confess…',
+                    filled: true,
+                    fillColor: theme.colorScheme.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
+                );
+                final addButton = FilledButton(
                   key: const Key('examination_add_custom_item_button'),
                   onPressed: _submitCustomItem,
                   style: FilledButton.styleFrom(
@@ -607,8 +641,21 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
                     foregroundColor: isDark ? Colors.black : Colors.white,
                   ),
                   child: const Text('Add'),
-                ),
-              ],
+                );
+                if (stack) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [field, const SizedBox(height: 8), addButton],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: field),
+                    const SizedBox(width: 8),
+                    addButton,
+                  ],
+                );
+              },
             ),
           ],
         ),

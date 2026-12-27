@@ -9,6 +9,9 @@ import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/thematic_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/screens/examination_of_conscience_screen.dart';
+import 'package:twelve_stars/widgets/conscience/confession_guide_view.dart';
+import 'package:twelve_stars/widgets/conscience/examination_hub_view.dart';
+import 'package:twelve_stars/widgets/conscience/examination_questions_view.dart';
 
 Prayer _mockActOfContritionPrayer() {
   return Prayer.mock(
@@ -30,6 +33,9 @@ Prayer _mockActOfContritionPrayer() {
               'Deus meus, ex toto corde paenitet me omnium meorum peccatorum, eaque detestor.',
         ),
       ],
+      PrayerLanguage.traditionalChinese: [
+        PrayerTranslation(title: '痛悔經', text: '我的天主，我的慈父，我犯罪得罪了您，求您垂憐我，寬赦我。'),
+      ],
     },
   );
 }
@@ -47,6 +53,7 @@ void main() {
     UserSettingsController.instance.resetForTesting();
     ExaminationDraftController.mockDraft = null;
     ExaminationDraftController.skipPersistenceForTesting = false;
+    ExaminationDraftController.noteDebounceDuration = Duration.zero;
     ExaminationDraftController.instance.resetForTesting();
   });
 
@@ -54,6 +61,9 @@ void main() {
     ExaminationDraftController.instance.resetForTesting();
     ExaminationDraftController.mockDraft = null;
     ExaminationDraftController.skipPersistenceForTesting = false;
+    ExaminationDraftController.noteDebounceDuration = const Duration(
+      milliseconds: 300,
+    );
     PrayerDatabase.mockPrayers = null;
     PrayerDatabase.mockSettings = null;
     UserSettingsController.instance.resetForTesting();
@@ -111,7 +121,7 @@ void main() {
         await tester.tap(dailyGuideCard);
         await tester.pumpAndSettle();
 
-        expect(find.text('Love of God'), findsOneWidget);
+        expect(find.text('Love of God'), findsWidgets);
         expect(find.text('Section 1 of 4'), findsOneWidget);
 
         // Tap Scripture link on section header.
@@ -199,6 +209,17 @@ void main() {
           findsOneWidget,
         );
 
+        // Switching back to edit questions preserves Section 4 of 4.
+        await tester.tap(
+          find.byKey(const Key('confession_guide_edit_questions_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Section 4 of 4'), findsOneWidget);
+
+        // Return to Confession Guide via top bar badge button.
+        await tester.tap(find.byKey(const Key('examination_top_confess_chip')));
+        await tester.pumpAndSettle();
+
         // Step 2 displays recorded sin, count, note, and custom item.
         expect(
           find.text('I neglected prayer and lacked gratitude toward God.'),
@@ -235,7 +256,7 @@ void main() {
         await tester.enterText(penanceField, '3 Hail Marys');
         await tester.pumpAndSettle();
 
-        // Step 4: Act of Contrition renders English and switches to Latin.
+        // Step 4: Act of Contrition renders English, Latin, and Traditional Chinese cleanly.
         final actText = find.byKey(
           const Key('confession_act_of_contrition_text'),
         );
@@ -258,6 +279,16 @@ void main() {
         await tester.tap(latinChip);
         await tester.pumpAndSettle();
         expect(find.textContaining('Deus meus, ex toto corde'), findsOneWidget);
+
+        final zhChip = find.byKey(
+          const Key('contrition_lang_traditionalChinese'),
+        );
+        await tester.ensureVisible(zhChip);
+        await tester.pumpAndSettle();
+        await tester.tap(zhChip);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('寬赦我。亞孟。'), findsOneWidget);
+        expect(find.textContaining(' 亞孟.'), findsNothing);
 
         // Step 6: Erase all notes on completion.
         final eraseBtn = find.byKey(
@@ -294,6 +325,73 @@ void main() {
           find.byKey(const Key('examination_active_session_card')),
           findsNothing,
         );
+      },
+    );
+
+    testWidgets(
+      'persists recorded responses across screen unmount/remount and pre-selects primaryLanguage from UserSettingsController',
+      (tester) async {
+        PrayerDatabase.mockSettings = UserSettings(
+          primaryLanguageCode: PrayerLanguage.traditionalChinese.code,
+        );
+        UserSettingsController.instance.resetForTesting();
+        await UserSettingsController.instance.load();
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: ExaminationOfConscienceScreen(key: ValueKey('first_mount')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('examination_guide_ten_commandments')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('examination_confess_tc_1_prayer')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('examination_note_tc_1_prayer')),
+          'Persisted note',
+        );
+        await tester.pumpAndSettle();
+
+        // Unmount screen, reset in-memory controller, and remount from SQLite.
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        await tester.pumpAndSettle();
+        ExaminationDraftController.instance.resetForTesting();
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: ExaminationOfConscienceScreen(
+              key: ValueKey('second_mount'),
+              initialStage: ExaminationStage.confess,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ConfessionGuideView), findsOneWidget);
+        expect(find.text('Note: Persisted note'), findsOneWidget);
+
+        // Act of Contrition starts in Traditional Chinese from UserSettingsController.
+        final guideScrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        final actText = find.byKey(
+          const Key('confession_act_of_contrition_text'),
+        );
+        await tester.scrollUntilVisible(
+          actText,
+          250,
+          scrollable: guideScrollable,
+        );
+        expect(find.textContaining('寬赦我。亞孟。'), findsOneWidget);
       },
     );
 
@@ -339,20 +437,23 @@ void main() {
     );
 
     testWidgets(
-      'renders cleanly without overflow at 320x640 @ 2.0x textScale in RTL across Hub, Questions, and Confession Guide',
+      'renders cleanly without overflow at 320x640 @ 2.0x textScale in RTL across Hub, Questions, Confession Guide, Erase Dialog, and Go in Peace',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(320, 640));
         addTearDown(() async => tester.binding.setSurfaceSize(null));
 
+        await ExaminationDraftController.instance.selectGuide(
+          ExaminationGuideId.dailyExamen,
+        );
         await ExaminationDraftController.instance.setTimeSinceConfession(
           '1 month',
         );
         await ExaminationDraftController.instance.setResponseStatus(
-          'tc_1_prayer',
+          'de_god_prayer',
           ExaminationResponseStatus.confess,
         );
         await ExaminationDraftController.instance.setResponseCount(
-          'tc_1_prayer',
+          'de_god_prayer',
           2,
         );
 
@@ -371,31 +472,97 @@ void main() {
           );
         }
 
-        // 1. Hub
-        await tester.pumpWidget(wrapRtl(const ExaminationOfConscienceScreen()));
+        // 1. Hub (with unique key)
+        await tester.pumpWidget(
+          wrapRtl(
+            const ExaminationOfConscienceScreen(key: ValueKey('rtl_hub')),
+          ),
+        );
         await tester.pumpAndSettle();
+        expect(find.byType(ExaminationHubView), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        // 2. Questions
+        // 2. Questions (with unique key so ExaminationQuestionsView actually mounts)
         await tester.pumpWidget(
           wrapRtl(
             const ExaminationOfConscienceScreen(
+              key: ValueKey('rtl_examine'),
               initialStage: ExaminationStage.examine,
             ),
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.byType(ExaminationQuestionsView), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        // 3. Confession Guide
+        // Jump to last section and verify CustomItemsCard stacks cleanly at 320px/2.0x.
+        final lastPill = find.byKey(
+          const Key('examination_section_pill_de_duties'),
+        );
+        await tester.ensureVisible(lastPill);
+        await tester.pumpAndSettle();
+        await tester.tap(lastPill);
+        await tester.pumpAndSettle();
+        final qScrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('examination_custom_item_field')),
+          200,
+          scrollable: qScrollable,
+        );
+        expect(tester.takeException(), isNull);
+
+        // 3. Confession Guide (with unique key) + quick-add + Erase Dialog + Go in Peace
         await tester.pumpWidget(
           wrapRtl(
             const ExaminationOfConscienceScreen(
+              key: ValueKey('rtl_confess'),
               initialStage: ExaminationStage.confess,
             ),
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.byType(ConfessionGuideView), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        final cScrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        final quickAddToggle = find.byKey(
+          const Key('confession_quick_add_toggle'),
+        );
+        await tester.scrollUntilVisible(
+          quickAddToggle,
+          200,
+          scrollable: cScrollable,
+        );
+        await tester.ensureVisible(quickAddToggle);
+        await tester.pumpAndSettle();
+        await tester.tap(quickAddToggle);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final eraseBtn = find.byKey(
+          const Key('confession_erase_complete_button'),
+        );
+        await tester.scrollUntilVisible(eraseBtn, 250, scrollable: cScrollable);
+        await tester.ensureVisible(eraseBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(eraseBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byKey(const Key('examination_erase_confirm')));
+        await tester.pumpAndSettle();
+        expect(find.text('Go in Peace'), findsWidgets);
         expect(tester.takeException(), isNull);
       },
     );

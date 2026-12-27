@@ -365,7 +365,7 @@ class _ExaminationHubViewState extends State<ExaminationHubView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          padding: const EdgeInsetsDirectional.only(start: 4, bottom: 10),
           child: Row(
             children: [
               Icon(Icons.checklist_rounded, color: violet, size: 20),

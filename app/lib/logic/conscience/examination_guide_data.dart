@@ -412,22 +412,23 @@ class ExaminationGuideData {
         id: 'tc_6',
         guideId: ExaminationGuideId.tenCommandments,
         order: 6,
-        title: 'Sixth & Ninth Commandments',
-        subtitle:
-            'Thou shalt not commit adultery; thou shalt not covet thy neighbour’s wife.',
-        scriptureQuote:
-            'Blessed are the clean of heart: for they shall see God.',
+        title: 'Sixth Commandment',
+        subtitle: 'Thou shalt not commit adultery.',
+        scriptureQuote: 'Glorify and bear God in your body.',
         bibleLink: BiblePassageLink(
-          bookName: 'Matthew',
-          chapter: 5,
-          startVerse: 8,
+          bookName: '1 Corinthians',
+          chapter: 6,
+          startVerse: 19,
+          endVerse: 20,
         ),
         questions: [
           ExaminationQuestion(
-            id: 'tc_6_thoughts',
+            id: 'tc_6_actions',
             prompt:
-                'Have I willfully entertained impure thoughts, fantasies, or lustful desires?',
-            confessionPhrase: 'I entertained impure thoughts and desires.',
+                'Have I committed sins against chastity alone or with another person, or been unfaithful to my marriage vows?',
+            confessionPhrase:
+                'I committed sins against the virtue of chastity.',
+            graveMatterHint: true,
           ),
           ExaminationQuestion(
             id: 'tc_6_media',
@@ -435,14 +436,6 @@ class ExaminationGuideData {
                 'Have I viewed pornography or deliberately sought out immodest media and entertainment?',
             confessionPhrase:
                 'I viewed pornography or sought out impure media.',
-            graveMatterHint: true,
-          ),
-          ExaminationQuestion(
-            id: 'tc_6_actions',
-            prompt:
-                'Have I committed sins against chastity alone or with another person, or been unfaithful to my marriage vows?',
-            confessionPhrase:
-                'I committed sins against the virtue of chastity.',
             graveMatterHint: true,
           ),
           ExaminationQuestion(
@@ -534,9 +527,38 @@ class ExaminationGuideData {
         ],
       ),
       ExaminationSection(
-        id: 'tc_10',
+        id: 'tc_9',
         guideId: ExaminationGuideId.tenCommandments,
         order: 9,
+        title: 'Ninth Commandment',
+        subtitle: 'Thou shalt not covet thy neighbour’s wife.',
+        scriptureQuote:
+            'Blessed are the clean of heart: for they shall see God.',
+        bibleLink: BiblePassageLink(
+          bookName: 'Matthew',
+          chapter: 5,
+          startVerse: 8,
+        ),
+        questions: [
+          ExaminationQuestion(
+            id: 'tc_9_thoughts',
+            prompt:
+                'Have I willfully entertained impure thoughts, fantasies, or lustful desires?',
+            confessionPhrase: 'I entertained impure thoughts and desires.',
+          ),
+          ExaminationQuestion(
+            id: 'tc_9_custody',
+            prompt:
+                'Have I failed to guard custody of my eyes and heart, or coveted another person’s spouse or relationship?',
+            confessionPhrase:
+                'I failed to guard custody of my eyes and heart against lustful desires.',
+          ),
+        ],
+      ),
+      ExaminationSection(
+        id: 'tc_10',
+        guideId: ExaminationGuideId.tenCommandments,
+        order: 10,
         title: 'Tenth Commandment',
         subtitle: 'Thou shalt not covet thy neighbour’s goods.',
         scriptureQuote: 'Take heed and beware of all covetousness.',
@@ -837,7 +859,7 @@ class ExaminationGuideData {
   static const ExaminationGuide dailyExamenGuide = ExaminationGuide(
     id: ExaminationGuideId.dailyExamen,
     description:
-        'A concise five-part examination ideal for frequent confession or '
+        'A concise four-part examination ideal for frequent confession or '
         'when preparing shortly before entering the confessional.',
     sections: [
       ExaminationSection(

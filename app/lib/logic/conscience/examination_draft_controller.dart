@@ -19,6 +19,8 @@ class ExaminationDraftController {
   bool _loaded = false;
   Future<ExaminationDraft>? _inFlightLoad;
   Future<void>? _mutationQueue;
+  Timer? _debounceTimer;
+  Completer<void>? _debounceCompleter;
   int _mutationVersion = 0;
   int _resetVersion = 0;
   int _customIdCounter = 0;
@@ -29,9 +31,19 @@ class ExaminationDraftController {
   @visibleForTesting
   static bool skipPersistenceForTesting = false;
 
+  /// Optional test hook overriding the debounce duration for note writes.
+  @visibleForTesting
+  static Duration noteDebounceDuration = const Duration(milliseconds: 300);
+
   @visibleForTesting
   void resetForTesting() {
     _resetVersion++;
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    if (_debounceCompleter != null && !_debounceCompleter!.isCompleted) {
+      _debounceCompleter!.complete();
+    }
+    _debounceCompleter = null;
     _loaded = false;
     _inFlightLoad = null;
     _mutationQueue = null;
@@ -76,6 +88,17 @@ class ExaminationDraftController {
     required int loadMutationVersion,
   }) async {
     try {
+      // Flush any pending debounced text writes and wait for queued DB
+      // mutations before reading so reload never observes stale pre-write rows.
+      if (_debounceTimer != null) {
+        await flushPendingWrites();
+      } else if (_mutationQueue != null) {
+        await _mutationQueue!.catchError((_) {});
+      }
+      if (_resetVersion != loadResetVersion ||
+          _mutationVersion != loadMutationVersion) {
+        return draft.value;
+      }
       final row = await BibleDatabaseHelper.db.getConscienceDraft();
       if (_resetVersion != loadResetVersion ||
           _mutationVersion != loadMutationVersion) {
@@ -98,19 +121,50 @@ class ExaminationDraftController {
       draft.value = loaded;
       _loaded = true;
       return loaded;
-    } catch (_) {
-      _loaded = true;
+    } catch (e) {
+      // Do NOT mark _loaded = true on transient error so a subsequent load can
+      // retry instead of silently overwriting a persisted draft with empty data.
+      debugPrint('ExaminationDraftController.load failed: $e');
       return draft.value;
     }
   }
 
-  Future<void> _applyUpdate(
-    ExaminationDraft Function(ExaminationDraft current) transform,
+  Future<void> _persistDraftSnapshot(
+    ExaminationDraft snapshot,
+    int resetVersion,
   ) {
-    final next = transform(draft.value).copyWith(updatedAt: DateTime.now());
+    return _enqueuePersistence(() async {
+      if (_resetVersion != resetVersion) return;
+      try {
+        await BibleDatabaseHelper.db.upsertConscienceDraft(
+          guideId: snapshot.guideId.id,
+          timeSinceConfession: snapshot.timeSinceConfession,
+          responsesJson: snapshot.encodeResponsesJson(),
+          customItemsJson: snapshot.encodeCustomItemsJson(),
+          penanceNote: snapshot.penanceNote,
+          updatedAt: snapshot.updatedAt,
+        );
+      } catch (e) {
+        debugPrint('ExaminationDraftController upsert failed: $e');
+      }
+    });
+  }
+
+  Future<void> _applyUpdate(
+    ExaminationDraft Function(ExaminationDraft current) transform, {
+    bool debounce = false,
+    bool persistIfEmpty = true,
+  }) {
+    final before = draft.value;
+    final transformed = transform(before);
+    if (identical(transformed, before)) {
+      return Future.value();
+    }
+    final next = transformed.copyWith(updatedAt: DateTime.now());
     _loaded = true;
     _mutationVersion++;
     draft.value = next;
+
     if (mockDraft != null) {
       mockDraft = next;
       return Future.value();
@@ -118,18 +172,62 @@ class ExaminationDraftController {
     if (skipPersistenceForTesting) {
       return Future.value();
     }
+    if (!persistIfEmpty && !next.hasAnyActivity) {
+      return Future.value();
+    }
+
     final resetVersion = _resetVersion;
-    return _enqueuePersistence(() async {
-      if (_resetVersion != resetVersion) return;
-      await BibleDatabaseHelper.db.upsertConscienceDraft(
-        guideId: next.guideId.id,
-        timeSinceConfession: next.timeSinceConfession,
-        responsesJson: next.encodeResponsesJson(),
-        customItemsJson: next.encodeCustomItemsJson(),
-        penanceNote: next.penanceNote,
-        updatedAt: next.updatedAt,
-      );
-    });
+    if (debounce && noteDebounceDuration > Duration.zero) {
+      _debounceTimer?.cancel();
+      final completer = _debounceCompleter ??= Completer<void>();
+      _debounceTimer = Timer(noteDebounceDuration, () {
+        _debounceTimer = null;
+        final pendingCompleter = _debounceCompleter;
+        _debounceCompleter = null;
+        if (_resetVersion != resetVersion) {
+          if (pendingCompleter != null && !pendingCompleter.isCompleted) {
+            pendingCompleter.complete();
+          }
+          return;
+        }
+        _persistDraftSnapshot(draft.value, resetVersion).whenComplete(() {
+          if (pendingCompleter != null && !pendingCompleter.isCompleted) {
+            pendingCompleter.complete();
+          }
+        });
+      });
+      return completer.future;
+    }
+
+    // Cancel any pending debounced write since this snapshot supersedes it.
+    _cancelDebounceAndComplete();
+    return _persistDraftSnapshot(next, resetVersion);
+  }
+
+  void _cancelDebounceAndComplete() {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    final completer = _debounceCompleter;
+    _debounceCompleter = null;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+  }
+
+  /// Flushes any pending debounced text-note write immediately to SQLite.
+  Future<void> flushPendingWrites() {
+    if (_debounceTimer == null) {
+      return _mutationQueue?.catchError((_) {}) ?? Future.value();
+    }
+    final resetVersion = _resetVersion;
+    _cancelDebounceAndComplete();
+    if (mockDraft != null || skipPersistenceForTesting) {
+      return Future.value();
+    }
+    if (!draft.value.hasAnyActivity) {
+      return Future.value();
+    }
+    return _persistDraftSnapshot(draft.value, resetVersion);
   }
 
   Future<void> _enqueuePersistence(Future<void> Function() action) {
@@ -141,7 +239,12 @@ class ExaminationDraftController {
 
   Future<void> selectGuide(ExaminationGuideId guideId) {
     if (draft.value.guideId == guideId) return Future.value();
-    return _applyUpdate((current) => current.copyWith(guideId: guideId));
+    // Avoid creating an empty DB row if the user merely previews another guide
+    // without recording any response, timeframe, note, or penance.
+    return _applyUpdate(
+      (current) => current.copyWith(guideId: guideId),
+      persistIfEmpty: false,
+    );
   }
 
   Future<void> setTimeSinceConfession(String value) {
@@ -157,20 +260,37 @@ class ExaminationDraftController {
     ExaminationResponseStatus status,
   ) {
     return _applyUpdate((current) {
-      final updated = Map<String, ExaminationResponse>.from(current.responses);
+      final existing = current.responses[questionId];
       if (status == ExaminationResponseStatus.unanswered) {
-        updated.remove(questionId);
-      } else {
-        final existing = updated[questionId];
-        updated[questionId] = existing != null
-            ? existing.copyWith(
-                status: status,
-                confessed: status == ExaminationResponseStatus.confess
-                    ? existing.confessed
-                    : false,
-              )
-            : ExaminationResponse(status: status);
+        if (existing == null) return current;
+        final updated = Map<String, ExaminationResponse>.from(current.responses)
+          ..remove(questionId);
+        return current.copyWith(responses: Map.unmodifiable(updated));
       }
+      if (status == ExaminationResponseStatus.clear) {
+        if (existing != null &&
+            existing.status == ExaminationResponseStatus.clear &&
+            existing.note.isEmpty &&
+            existing.count == 1 &&
+            !existing.confessed) {
+          return current;
+        }
+        // Clear any previously typed private note and count when switching
+        // from Confess -> No so sensitive text never lingers hidden on disk.
+        final updated = Map<String, ExaminationResponse>.from(current.responses)
+          ..[questionId] = const ExaminationResponse(
+            status: ExaminationResponseStatus.clear,
+          );
+        return current.copyWith(responses: Map.unmodifiable(updated));
+      }
+      if (existing != null &&
+          existing.status == ExaminationResponseStatus.confess) {
+        return current;
+      }
+      final updated = Map<String, ExaminationResponse>.from(current.responses)
+        ..[questionId] = const ExaminationResponse(
+          status: ExaminationResponseStatus.confess,
+        );
       return current.copyWith(responses: Map.unmodifiable(updated));
     });
   }
@@ -179,8 +299,10 @@ class ExaminationDraftController {
     return _applyUpdate((current) {
       final existing = current.responses[questionId];
       if (existing == null || !existing.isMarkedToConfess) return current;
-      final updated = Map<String, ExaminationResponse>.from(current.responses);
-      updated[questionId] = existing.copyWith(count: count);
+      final clamped = count < 1 ? 1 : (count > 99 ? 99 : count);
+      if (existing.count == clamped) return current;
+      final updated = Map<String, ExaminationResponse>.from(current.responses)
+        ..[questionId] = existing.copyWith(count: clamped);
       return current.copyWith(responses: Map.unmodifiable(updated));
     });
   }
@@ -189,8 +311,10 @@ class ExaminationDraftController {
     return _applyUpdate((current) {
       final existing = current.responses[questionId];
       if (existing == null || !existing.isMarkedToConfess) return current;
-      final updated = Map<String, ExaminationResponse>.from(current.responses);
-      updated[questionId] = existing.copyWith(count: existing.count + delta);
+      final nextCount = (existing.count + delta).clamp(1, 99);
+      if (existing.count == nextCount) return current;
+      final updated = Map<String, ExaminationResponse>.from(current.responses)
+        ..[questionId] = existing.copyWith(count: nextCount);
       return current.copyWith(responses: Map.unmodifiable(updated));
     });
   }
@@ -199,18 +323,19 @@ class ExaminationDraftController {
     return _applyUpdate((current) {
       final existing = current.responses[questionId];
       if (existing == null || !existing.isMarkedToConfess) return current;
-      final updated = Map<String, ExaminationResponse>.from(current.responses);
-      updated[questionId] = existing.copyWith(note: note);
+      if (existing.note == note) return current;
+      final updated = Map<String, ExaminationResponse>.from(current.responses)
+        ..[questionId] = existing.copyWith(note: note);
       return current.copyWith(responses: Map.unmodifiable(updated));
-    });
+    }, debounce: true);
   }
 
   Future<void> toggleQuestionConfessed(String questionId) {
     return _applyUpdate((current) {
       final existing = current.responses[questionId];
       if (existing == null || !existing.isMarkedToConfess) return current;
-      final updated = Map<String, ExaminationResponse>.from(current.responses);
-      updated[questionId] = existing.copyWith(confessed: !existing.confessed);
+      final updated = Map<String, ExaminationResponse>.from(current.responses)
+        ..[questionId] = existing.copyWith(confessed: !existing.confessed);
       return current.copyWith(responses: Map.unmodifiable(updated));
     });
   }
@@ -230,6 +355,9 @@ class ExaminationDraftController {
 
   Future<void> toggleCustomItemConfessed(String itemId) {
     return _applyUpdate((current) {
+      if (!current.customItems.any((item) => item.id == itemId)) {
+        return current;
+      }
       final updated = current.customItems
           .map(
             (item) => item.id == itemId
@@ -243,6 +371,9 @@ class ExaminationDraftController {
 
   Future<void> removeCustomItem(String itemId) {
     return _applyUpdate((current) {
+      if (!current.customItems.any((item) => item.id == itemId)) {
+        return current;
+      }
       final updated = current.customItems
           .where((item) => item.id != itemId)
           .toList(growable: false);
@@ -252,26 +383,41 @@ class ExaminationDraftController {
 
   Future<void> setPenanceNote(String note) {
     if (draft.value.penanceNote == note) return Future.value();
-    return _applyUpdate((current) => current.copyWith(penanceNote: note));
+    return _applyUpdate(
+      (current) => current.copyWith(penanceNote: note),
+      debounce: true,
+    );
   }
 
   /// Atomically deletes all recorded examination responses, custom notes,
-  /// timeframe, and penance note from memory and on-device SQLite storage.
-  Future<void> eraseAll() {
-    _loaded = true;
-    _mutationVersion++;
-    draft.value = ExaminationDraft.empty;
+  /// timeframe, and penance note from on-device SQLite storage and memory.
+  ///
+  /// Throws if SQLite deletion fails so the UI never falsely claims private
+  /// notes were erased when data remains on disk.
+  Future<void> eraseAll() async {
+    _cancelDebounceAndComplete();
     if (mockDraft != null) {
+      _loaded = true;
+      _mutationVersion++;
+      draft.value = ExaminationDraft.empty;
       mockDraft = ExaminationDraft.empty;
-      return Future.value();
+      return;
     }
     if (skipPersistenceForTesting) {
-      return Future.value();
+      _loaded = true;
+      _mutationVersion++;
+      draft.value = ExaminationDraft.empty;
+      return;
     }
+
     final resetVersion = _resetVersion;
-    return _enqueuePersistence(() async {
+    await _enqueuePersistence(() async {
       if (_resetVersion != resetVersion) return;
       await BibleDatabaseHelper.db.clearConscienceDraft();
     });
+    if (_resetVersion != resetVersion) return;
+    _loaded = true;
+    _mutationVersion++;
+    draft.value = ExaminationDraft.empty;
   }
 }

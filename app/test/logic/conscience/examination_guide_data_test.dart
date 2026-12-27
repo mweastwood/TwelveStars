@@ -9,12 +9,30 @@ import 'package:twelve_stars/routing/app_router.dart';
 void main() {
   group('ExaminationGuideData integrity', () {
     test(
-      'all three guides have unique section & question IDs and valid copy',
+      'all three guides have unique section & question IDs, 10 Commandments 1..10, and valid copy',
       () {
         final seenSectionIds = <String>{};
         final seenQuestionIds = <String>{};
 
         expect(ExaminationGuideData.allGuides.length, equals(3));
+        expect(
+          ExaminationGuideData.tenCommandmentsGuide.sections.length,
+          equals(10),
+        );
+        for (int i = 0; i < 10; i++) {
+          expect(
+            ExaminationGuideData.tenCommandmentsGuide.sections[i].order,
+            equals(i + 1),
+          );
+        }
+        expect(
+          ExaminationGuideData.sevenDeadlySinsGuide.sections.length,
+          equals(7),
+        );
+        expect(
+          ExaminationGuideData.dailyExamenGuide.sections.length,
+          equals(4),
+        );
 
         for (final guide in ExaminationGuideData.allGuides) {
           expect(guide.sections, isNotEmpty);
@@ -171,7 +189,7 @@ void main() {
     );
   });
 
-  group('ExaminationDraftController SQLite persistence', () {
+  group('ExaminationDraftController SQLite persistence & error resilience', () {
     late BibleDatabase testDb;
     late BibleDatabase? previousDb;
 
@@ -181,6 +199,9 @@ void main() {
       BibleDatabaseHelper.db = testDb;
       ExaminationDraftController.mockDraft = null;
       ExaminationDraftController.skipPersistenceForTesting = false;
+      ExaminationDraftController.noteDebounceDuration = const Duration(
+        milliseconds: 20,
+      );
       ExaminationDraftController.instance.resetForTesting();
     });
 
@@ -188,30 +209,39 @@ void main() {
       ExaminationDraftController.instance.resetForTesting();
       ExaminationDraftController.mockDraft = null;
       ExaminationDraftController.skipPersistenceForTesting = false;
+      ExaminationDraftController.noteDebounceDuration = const Duration(
+        milliseconds: 300,
+      );
       BibleDatabaseHelper.db = previousDb;
       await testDb.close();
     });
 
     test(
-      'persists responses, custom items, penance, and atomically erases from SQLite',
+      'persists responses, debounced notes, custom items, penance, and atomically erases from SQLite',
       () async {
         final controller = ExaminationDraftController.instance;
         await controller.load();
         expect(controller.draft.value.hasAnyActivity, isFalse);
 
+        // Selecting a guide alone must NOT create an empty SQLite row.
         await controller.selectGuide(ExaminationGuideId.sevenDeadlySins);
+        expect(await testDb.getConscienceDraft(), isNull);
+
         await controller.setTimeSinceConfession('1 month');
         await controller.setResponseStatus(
           'sds_pride_superior',
           ExaminationResponseStatus.confess,
         );
         await controller.setResponseCount('sds_pride_superior', 3);
-        await controller.setResponseNote(
+        // Debounced text writes flush cleanly on flushPendingWrites / reload.
+        final noteFuture = controller.setResponseNote(
           'sds_pride_superior',
           'With coworkers',
         );
         await controller.addCustomItem('Spoke impatiently at dinner');
-        await controller.setPenanceNote('5 Hail Marys');
+        await noteFuture;
+        controller.setPenanceNote('5 Hail Marys');
+        await controller.flushPendingWrites();
 
         // Reload fresh from SQLite to confirm round-trip durability.
         controller.resetForTesting();
@@ -234,6 +264,115 @@ void main() {
         await controller.eraseAll();
         expect(controller.draft.value.hasAnyActivity, isFalse);
         expect(await testDb.getConscienceDraft(), isNull);
+      },
+    );
+
+    test(
+      'switching Confess -> No -> Confess clears sensitive private note and count in memory and SQLite',
+      () async {
+        final controller = ExaminationDraftController.instance;
+        await controller.load();
+        await controller.setResponseStatus(
+          'tc_1_prayer',
+          ExaminationResponseStatus.confess,
+        );
+        await controller.setResponseCount('tc_1_prayer', 4);
+        await controller.setResponseNote('tc_1_prayer', 'Very private note');
+        await controller.flushPendingWrites();
+
+        // Switch to No (clear) -> note and count must be erased immediately.
+        await controller.setResponseStatus(
+          'tc_1_prayer',
+          ExaminationResponseStatus.clear,
+        );
+        final clearEntry = controller.draft.value.responses['tc_1_prayer'];
+        expect(clearEntry?.status, equals(ExaminationResponseStatus.clear));
+        expect(clearEntry?.note, isEmpty);
+        expect(clearEntry?.count, equals(1));
+
+        final persistedRow = await testDb.getConscienceDraft();
+        expect(
+          persistedRow?.responsesJson,
+          isNot(contains('Very private note')),
+        );
+
+        // Switching back to Confess starts cleanly at 1x with empty note.
+        await controller.setResponseStatus(
+          'tc_1_prayer',
+          ExaminationResponseStatus.confess,
+        );
+        final reMarked = controller.draft.value.responses['tc_1_prayer'];
+        expect(reMarked?.status, equals(ExaminationResponseStatus.confess));
+        expect(reMarked?.count, equals(1));
+        expect(reMarked?.note, isEmpty);
+      },
+    );
+
+    test(
+      'transient load failure does not mark loaded and allows retry, and eraseAll failure keeps UI state intact',
+      () async {
+        final controller = ExaminationDraftController.instance;
+        await testDb.upsertConscienceDraft(
+          guideId: 'daily_examen',
+          timeSinceConfession: '2 weeks',
+          responsesJson:
+              '{"de_god_prayer":{"status":"confess","count":2,"note":"Keep me"}}',
+          customItemsJson: '[]',
+          penanceNote: '',
+        );
+
+        // Simulate transient DB failure on first load using an opened-then-closed DB.
+        final brokenDb = BibleDatabase(NativeDatabase.memory());
+        await brokenDb.getConscienceDraft();
+        await brokenDb.close();
+        BibleDatabaseHelper.db = brokenDb;
+
+        final failedLoad = await controller.load();
+        expect(failedLoad.hasAnyActivity, isFalse);
+
+        // Restoring the valid DB allows load() (even without force) to retry.
+        BibleDatabaseHelper.db = testDb;
+        final recovered = await controller.load();
+        expect(recovered.timeSinceConfession, equals('2 weeks'));
+        expect(recovered.responses['de_god_prayer']?.note, equals('Keep me'));
+
+        // Simulate DB failure during eraseAll -> throws and keeps UI state.
+        BibleDatabaseHelper.db = brokenDb;
+        await expectLater(controller.eraseAll(), throwsA(anything));
+        expect(controller.draft.value.timeSinceConfession, equals('2 weeks'));
+        expect(
+          controller.draft.value.responses['de_god_prayer']?.note,
+          equals('Keep me'),
+        );
+
+        // Restore valid DB -> eraseAll succeeds cleanly.
+        BibleDatabaseHelper.db = testDb;
+        await controller.eraseAll();
+        expect(controller.draft.value.hasAnyActivity, isFalse);
+        expect(await testDb.getConscienceDraft(), isNull);
+      },
+    );
+
+    test(
+      'load(force: true) awaits in-flight queued writes and skips no-op updates',
+      () async {
+        final controller = ExaminationDraftController.instance;
+        await controller.load();
+        await controller.setResponseStatus(
+          'tc_1_prayer',
+          ExaminationResponseStatus.confess,
+        );
+
+        // No-op count decrement at 1 does not mutate updatedAt.
+        final tsBefore = controller.draft.value.updatedAt;
+        await controller.adjustResponseCount('tc_1_prayer', -1);
+        expect(controller.draft.value.updatedAt, equals(tsBefore));
+
+        // Queue a write then immediately force-reload; reload waits for queue.
+        final writeFuture = controller.setTimeSinceConfession('6 months');
+        final reloaded = await controller.load(force: true);
+        await writeFuture;
+        expect(reloaded.timeSinceConfession, equals('6 months'));
       },
     );
   });

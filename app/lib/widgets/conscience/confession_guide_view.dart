@@ -102,11 +102,15 @@ class _ConfessionGuideViewState extends State<ConfessionGuideView> {
         final rawText = translation.text.trim();
         if (rawText.isNotEmpty) {
           final amen = _selectedLanguage.amenText;
+          final isCjk = _selectedLanguage == PrayerLanguage.traditionalChinese;
           final needsAmen =
               prayer.hasAmen &&
               !rawText.toLowerCase().endsWith(amen.toLowerCase()) &&
-              !rawText.toLowerCase().endsWith('${amen.toLowerCase()}.');
-          final finalText = needsAmen ? '$rawText $amen.' : rawText;
+              !rawText.toLowerCase().endsWith('${amen.toLowerCase()}.') &&
+              !rawText.endsWith('$amen。');
+          final finalText = needsAmen
+              ? (isCjk ? '$rawText$amen。' : '$rawText $amen.')
+              : rawText;
           final title = translation.title.trim().isNotEmpty
               ? translation.title.trim()
               : ExaminationGuideData.fallbackActOfContritionTitle;
@@ -464,28 +468,27 @@ class _ConfessionGuideViewState extends State<ConfessionGuideView> {
               label: const Text('Add another item to confess'),
             )
           else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('confession_quick_add_field'),
-                    controller: _quickAddController,
-                    autofocus: true,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _submitQuickItem(),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'Add a sin or note…',
-                      filled: true,
-                      fillColor: theme.colorScheme.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+            LayoutBuilder(
+              builder: (ctx, constraints) {
+                final scale = MediaQuery.textScalerOf(ctx).scale(1.0);
+                final stack = constraints.maxWidth < 290 || scale >= 1.5;
+                final field = TextField(
+                  key: const Key('confession_quick_add_field'),
+                  controller: _quickAddController,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submitQuickItem(),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Add a sin or note…',
+                    filled: true,
+                    fillColor: theme.colorScheme.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
+                );
+                final submitBtn = FilledButton(
                   key: const Key('confession_quick_add_submit'),
                   style: FilledButton.styleFrom(
                     backgroundColor: violet,
@@ -493,8 +496,21 @@ class _ConfessionGuideViewState extends State<ConfessionGuideView> {
                   ),
                   onPressed: _submitQuickItem,
                   child: const Text('Add'),
-                ),
-              ],
+                );
+                if (stack) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [field, const SizedBox(height: 8), submitBtn],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: field),
+                    const SizedBox(width: 8),
+                    submitBtn,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 8),
           ],
