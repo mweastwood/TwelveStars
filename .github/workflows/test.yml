@@ -152,7 +152,7 @@ jobs:
           if-no-files-found: ignore
 
   test-android-build:
-    name: Android Build Check (Prod APK)
+    name: Android Build Check (Prod AAB)
     runs-on: ubuntu-latest
 
     steps:
@@ -195,8 +195,7 @@ jobs:
           flutter pub get
           dart run bin/assemble_db.dart
 
-      - name: Build Android Prod Release APK (verify compileSdk, AAR metadata, and R8)
+      - name: Build Android Prod Release AppBundle (verify compileSdk, AAR metadata, R8, and AAB packaging)
         if: steps.filter.outputs.android == 'true' || github.event_name == 'workflow_dispatch'
         working-directory: ./app
-        run: flutter build apk --release --flavor prod --target lib/main_prod.dart
-
+        run: flutter build appbundle --release --flavor prod --target lib/main_prod.dart
