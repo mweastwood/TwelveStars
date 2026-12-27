@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/rosary_helper.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
+import 'package:twelve_stars/widgets/easter_eggs/easter_egg_dialog.dart';
 import 'package:twelve_stars/widgets/prayer_card.dart';
 import 'package:twelve_stars/widgets/rosary_bead_chain.dart';
 import 'package:twelve_stars/widgets/rosary_mystery_card.dart';
@@ -291,6 +293,12 @@ class _RosaryScreenState extends State<RosaryScreen>
                         _currentStep = index;
                       });
                     }
+                  },
+                  onBeadLongPress: () {
+                    EasterEggDialog.trigger(
+                      context,
+                      EasterEggCatalog.byId(EasterEggId.crownOfRoses),
+                    );
                   },
                 ),
                 // Main content area on the right

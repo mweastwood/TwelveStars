@@ -1,10 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
 import 'package:twelve_stars/logic/novenas/novena_database.dart';
 import 'package:twelve_stars/logic/novenas/novena_models.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
+import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/novena_detail_screen.dart';
+import 'package:twelve_stars/widgets/easter_eggs/easter_egg_dialog.dart';
 import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -46,8 +50,54 @@ class SaintDetailsSheet extends StatefulWidget {
 }
 
 class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
+  static const String _stLawrenceId = 'lawrence-of-rome';
+
   int _selectedSpriteIndex = 0;
   Novena? _linkedNovena;
+  int _spriteTapCount = 0;
+  DateTime? _lastSpriteTapAt;
+
+  void _onSpriteTap() {
+    final now = DateTime.now();
+    if (_lastSpriteTapAt != null &&
+        now.difference(_lastSpriteTapAt!) > const Duration(seconds: 4)) {
+      _spriteTapCount = 0;
+    }
+    _lastSpriteTapAt = now;
+    _spriteTapCount++;
+
+    if (_spriteTapCount < 7) {
+      if (_spriteTapCount >= 4 &&
+          UserSettingsController.instance.value.hapticsEnabled) {
+        HapticFeedback.selectionClick();
+      }
+      return;
+    }
+
+    _spriteTapCount = 0;
+    _lastSpriteTapAt = null;
+    final saint = widget.saint;
+    final variants = saint.spriteVariants;
+    final activeVariant =
+        variants[_selectedSpriteIndex.clamp(0, variants.length - 1)];
+    EasterEggDialog.trigger(
+      context,
+      EasterEggCatalog.byId(EasterEggId.litanyOfSaints),
+      saint: saint,
+      saintAssetPath: activeVariant.assetPath,
+      quoteOverride: '“${saint.name}, pray for us!”',
+      quoteAttributionOverride: 'Litany of the Saints · Hebrews 12:1',
+    );
+  }
+
+  void _onSpriteLongPress() {
+    if (widget.saint.id != _stLawrenceId) return;
+    EasterEggDialog.trigger(
+      context,
+      EasterEggCatalog.byId(EasterEggId.stLawrenceHumor),
+      saint: widget.saint,
+    );
+  }
 
   @override
   void initState() {
@@ -94,6 +144,8 @@ class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.saint.id != widget.saint.id) {
       _selectedSpriteIndex = 0;
+      _spriteTapCount = 0;
+      _lastSpriteTapAt = null;
       _linkedNovena = NovenaDatabase.findForSaintSync(widget.saint.id);
       if (_linkedNovena == null) {
         _loadLinkedNovena(widget.saint.id);
@@ -137,12 +189,19 @@ class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SaintSpriteAvatar(
-                    saint: saint,
-                    assetPath: activeVariant.assetPath,
-                    size: 72,
-                    imageSize: 64,
-                    borderRadius: 16,
+                  GestureDetector(
+                    key: const Key('saint_details_portrait_gesture'),
+                    onTap: _onSpriteTap,
+                    onLongPress: saint.id == _stLawrenceId
+                        ? _onSpriteLongPress
+                        : null,
+                    child: SaintSpriteAvatar(
+                      saint: saint,
+                      assetPath: activeVariant.assetPath,
+                      size: 72,
+                      imageSize: 64,
+                      borderRadius: 16,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

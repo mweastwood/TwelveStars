@@ -25,8 +25,10 @@ import 'package:twelve_stars/screens/examination_of_conscience_screen.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
 import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
 import 'package:twelve_stars/logic/utils/app_version.dart';
+import 'package:twelve_stars/widgets/easter_eggs/easter_egg_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   final DateTime? initialDate;
@@ -48,6 +50,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin, UserSettingsStateMixin<HomeScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late int _currentTab;
   PrayerLanguage _primaryLanguage = PrayerLanguage.english;
   PrayerLanguage? _compareLanguage = PrayerLanguage.latin;
@@ -59,6 +62,52 @@ class _HomeScreenState extends State<HomeScreen>
   double _fontSize = kDefaultReaderFontSize;
 
   String? _focusedPrayerId;
+  int _versionTapCount = 0;
+  DateTime? _lastVersionTapAt;
+
+  void _onVersionTileTap() {
+    final now = DateTime.now();
+    if (_lastVersionTapAt != null &&
+        now.difference(_lastVersionTapAt!) > const Duration(seconds: 5)) {
+      _versionTapCount = 0;
+    }
+    _lastVersionTapAt = now;
+    _versionTapCount++;
+
+    final hapticsEnabled =
+        _settings?.hapticsEnabled ??
+        UserSettingsController.instance.value.hapticsEnabled;
+    if (_versionTapCount < 12) {
+      if (_versionTapCount >= 8 && hapticsEnabled) {
+        HapticFeedback.selectionClick();
+      }
+      return;
+    }
+
+    _versionTapCount = 0;
+    _lastVersionTapAt = null;
+    final egg = EasterEggCatalog.byId(EasterEggId.twelveStarsCrown);
+    final target = egg.bibleTarget;
+    final revelation = target != null
+        ? catholicBooksByAbbrev[target.bookAbbrev]
+        : null;
+    EasterEggDialog.trigger(
+      context,
+      egg,
+      actionLabel: revelation != null ? target!.label : null,
+      onAction: revelation != null
+          ? () {
+              _scaffoldKey.currentState?.closeDrawer();
+              _navigateToBibleSearchResult(
+                revelation,
+                target!.chapter,
+                verse: target.verse,
+                endVerse: target.endVerse,
+              );
+            }
+          : null,
+    );
+  }
 
   late final CollapsibleSelectorController _languageSelectorController;
   final ScrollController _prayersScrollController = ScrollController();
@@ -494,6 +543,7 @@ class _HomeScreenState extends State<HomeScreen>
           controller: _libraryTabController,
           onSelectBibleFavorite: _navigateToBibleFavorite,
           onSelectBibleComment: _navigateToBibleComment,
+          onNavigateToBible: _navigateToBibleSearchResult,
         );
       default:
         return const SizedBox.shrink();
@@ -532,6 +582,7 @@ class _HomeScreenState extends State<HomeScreen>
     );
 
     final scaffold = Scaffold(
+      key: _scaffoldKey,
       drawer: _buildDrawer(context),
       appBar: AppBar(
         title: const Text('Twelve Stars'),
@@ -895,11 +946,15 @@ class _HomeScreenState extends State<HomeScreen>
               }
             },
           ),
-          ListTile(
-            key: const Key('drawer_version_tile'),
-            leading: const Icon(Icons.info_outline),
-            title: Text(AppVersion.display),
-            enabled: false,
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _onVersionTileTap,
+            child: ListTile(
+              key: const Key('drawer_version_tile'),
+              leading: const Icon(Icons.info_outline),
+              title: Text(AppVersion.display),
+              enabled: false,
+            ),
           ),
         ],
       ),

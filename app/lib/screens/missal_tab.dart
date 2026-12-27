@@ -16,6 +16,9 @@ import 'package:twelve_stars/widgets/reader/missal_ordinary_sections.dart';
 import 'package:twelve_stars/widgets/reader/missal_section_widgets.dart';
 import 'package:twelve_stars/widgets/missal_creed_carousel.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
+import 'package:flutter/services.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
+import 'package:twelve_stars/widgets/easter_eggs/easter_egg_dialog.dart';
 import 'package:twelve_stars/widgets/anima_christi_sheet.dart';
 import 'package:twelve_stars/widgets/reader/reader_selection_action_bar.dart';
 
@@ -98,6 +101,37 @@ class _MissalTabState extends State<MissalTab>
   late PrayerLanguage _primaryLanguage;
   PrayerLanguage? _compareLanguage;
   MassReadingSelection? _activeSelection;
+
+  int _liturgicalCardTapCount = 0;
+  DateTime? _lastLiturgicalCardTapAt;
+
+  void _onLiturgicalCardTap() {
+    final now = DateTime.now();
+    if (_lastLiturgicalCardTapAt != null &&
+        now.difference(_lastLiturgicalCardTapAt!) >
+            const Duration(milliseconds: 2500)) {
+      _liturgicalCardTapCount = 0;
+    }
+    _lastLiturgicalCardTapAt = now;
+    _liturgicalCardTapCount++;
+
+    final hapticsEnabled =
+        _settings?.hapticsEnabled ??
+        UserSettingsController.instance.value.hapticsEnabled;
+    if (_liturgicalCardTapCount < 3) {
+      if (hapticsEnabled) {
+        HapticFeedback.selectionClick();
+      }
+      return;
+    }
+
+    _liturgicalCardTapCount = 0;
+    _lastLiturgicalCardTapAt = null;
+    EasterEggDialog.trigger(
+      context,
+      EasterEggCatalog.byId(EasterEggId.angelusBell),
+    );
+  }
 
   Future<List<LectionaryReading>>? _readingsFuture;
   String? _cachedLectionaryKey;
@@ -500,7 +534,10 @@ class _MissalTabState extends State<MissalTab>
                       const SizedBox(height: 16),
 
                       // 2. Main Liturgical Card
-                      MissalLiturgicalCard(currentDay: currentDay),
+                      MissalLiturgicalCard(
+                        currentDay: currentDay,
+                        onTap: _onLiturgicalCardTap,
+                      ),
                       const SizedBox(height: 8),
 
                       // 3. Special Solemnity / Feast Alert Card (if any)

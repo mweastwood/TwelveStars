@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/bible_metadata.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_controller.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
@@ -17,6 +19,7 @@ import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
+import 'package:twelve_stars/widgets/easter_eggs/easter_egg_dialog.dart';
 import 'package:twelve_stars/widgets/library/library_book_detail_sheet.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 import 'package:twelve_stars/widgets/search/search_result_cards.dart';
@@ -126,6 +129,7 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _isSearching = false;
   SearchResponse? _response;
   List<String> _recentSearches = const [];
+  final Set<EasterEggId> _newlyDiscoveredEggIds = <EasterEggId>{};
 
   @override
   void initState() {
@@ -261,7 +265,22 @@ class _SearchScreenState extends State<SearchScreen> {
             );
 
       if (!mounted || gen != _searchGeneration) return;
+      final isBookScoped =
+          _activeBookIdFilter != null && _activeBookIdFilter!.isNotEmpty;
+      final easterEggMatch = isBookScoped
+          ? null
+          : EasterEggCatalog.matchSearchQuery(trimmed);
+      var isNewEgg = false;
+      if (easterEggMatch != null) {
+        isNewEgg = await EasterEggController.instance.discover(
+          easterEggMatch.definition.id,
+        );
+      }
+      if (!mounted || gen != _searchGeneration) return;
       setState(() {
+        if (easterEggMatch != null && isNewEgg) {
+          _newlyDiscoveredEggIds.add(easterEggMatch.definition.id);
+        }
         _response = response;
         _isSearching = false;
       });
@@ -992,10 +1011,48 @@ class _SearchScreenState extends State<SearchScreen> {
       );
     }).toList();
 
+    final isBookScoped =
+        _activeBookIdFilter != null && _activeBookIdFilter!.isNotEmpty;
+    final hasActiveFilters =
+        isBookScoped || _selectedCorpus != null || _selectedEra != null;
+    final easterEggMatch = isBookScoped
+        ? null
+        : EasterEggCatalog.matchSearchQuery(response.query);
+
     return ListView(
       controller: _scrollController,
       padding: const EdgeInsets.all(16),
       children: [
+        if (easterEggMatch != null)
+          EasterEggSearchBanner(
+            match: easterEggMatch,
+            isNewDiscovery: _newlyDiscoveredEggIds.contains(
+              easterEggMatch.definition.id,
+            ),
+            onOpenDetails: () {
+              final eggId = easterEggMatch.definition.id;
+              final wasNew = _newlyDiscoveredEggIds.remove(eggId);
+              if (wasNew && mounted) {
+                setState(() {});
+              }
+              EasterEggDialog.trigger(
+                context,
+                easterEggMatch.definition,
+                latinMotto: easterEggMatch.latinMotto,
+                isNewDiscoveryOverride: wasNew,
+                actionLabel: eggId == EasterEggId.stAnthonyLostFound
+                    ? 'Meet St. Anthony'
+                    : null,
+                onAction: eggId == EasterEggId.stAnthonyLostFound
+                    ? () => _openSaintSheet(easterEggMatch.definition.saintId!)
+                    : null,
+              );
+            },
+            onOpenSaint:
+                easterEggMatch.definition.id == EasterEggId.stAnthonyLostFound
+                ? () => _openSaintSheet(easterEggMatch.definition.saintId!)
+                : null,
+          ),
         if (response.didYouMean != null) ...[
           Card(
             key: const Key('search_did_you_mean_banner'),
@@ -1134,7 +1191,8 @@ class _SearchScreenState extends State<SearchScreen> {
         if (resultCards.isEmpty &&
             response.bibleOneBox.isEmpty &&
             response.summaOneBox.isEmpty &&
-            response.entityJumps.isEmpty)
+            response.entityJumps.isEmpty &&
+            (easterEggMatch == null || hasActiveFilters))
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
             child: Column(
