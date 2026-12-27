@@ -2,18 +2,21 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
-import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
-import 'package:twelve_stars/widgets/saint_card.dart';
+import 'package:twelve_stars/theme/app_theme_tokens.dart';
+import 'package:twelve_stars/widgets/saint_details_sheet.dart';
+import 'package:twelve_stars/widgets/saints/saint_crowd_view.dart';
 import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 import 'package:twelve_stars/widgets/saints/saints_filter_header.dart';
 import 'package:twelve_stars/widgets/saints/saints_sort_sheet.dart';
 import 'package:twelve_stars/widgets/scripture_footer_quote.dart';
-import 'package:twelve_stars/widgets/two_column_sliver_list.dart';
 
 class SaintsScreen extends StatefulWidget {
-  const SaintsScreen({super.key});
+  /// Optional date override for deterministic feast-day highlighting in tests.
+  final DateTime? referenceDate;
+
+  const SaintsScreen({super.key, this.referenceDate});
 
   @override
   State<SaintsScreen> createState() => _SaintsScreenState();
@@ -99,18 +102,18 @@ class _SaintsScreenState extends State<SaintsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isWide = isWideScreen(context);
+    final today = widget.referenceDate ?? DateTime.now();
 
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Saint Database')),
+        appBar: AppBar(title: const Text('Communion of Saints')),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Saint Database')),
+        appBar: AppBar(title: const Text('Communion of Saints')),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -152,9 +155,13 @@ class _SaintsScreenState extends State<SaintsScreen> {
         _selectedEra != SaintEra.all ||
         _selectedFeastMonth != null;
 
+    final todaysFeastSaints = filteredSaints
+        .where((s) => s.hasFeastOnDate(today.month, today.day))
+        .toList(growable: false);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Saint Database'),
+        title: const Text('Communion of Saints'),
         actions: [
           IconButton(
             key: const Key('confirmation_discernment_button'),
@@ -236,11 +243,10 @@ class _SaintsScreenState extends State<SaintsScreen> {
             },
           ),
 
-          // 3. Count & Active Info Row
+          // 3. Count, Today's Feast Shortcut & Active Sort Row
           Padding(
-            padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
+            padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 6.0),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   '${filteredSaints.length} ${filteredSaints.length == 1 ? "saint" : "saints"}',
@@ -249,6 +255,66 @@ class _SaintsScreenState extends State<SaintsScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (todaysFeastSaints.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: InkWell(
+                        key: const Key('saints_today_feast_chip'),
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => SaintDetailsSheet.show(
+                          context,
+                          todaysFeastSaints.first,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppThemeTokens.liturgicalGold.withValues(
+                              alpha: 0.14,
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: AppThemeTokens.liturgicalGold.withValues(
+                                alpha: 0.45,
+                              ),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.auto_awesome,
+                                size: 12,
+                                color: AppThemeTokens.liturgicalGold,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'Feast: ${crowdSaintDisplayName(todaysFeastSaints.first)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.brightness == Brightness.dark
+                                        ? AppThemeTokens.liturgicalGold
+                                        : const Color(0xFF7B5608),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ] else
+                  const Spacer(),
+                const SizedBox(width: 8),
                 Text(
                   _sortOption.label,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -261,7 +327,7 @@ class _SaintsScreenState extends State<SaintsScreen> {
           ),
           const Divider(height: 1),
 
-          // 4. Saints Cards List
+          // 4. Whimsical Overlapping Crowd of Saints
           Expanded(
             child: filteredSaints.isEmpty
                 ? Center(
@@ -309,36 +375,10 @@ class _SaintsScreenState extends State<SaintsScreen> {
                       ),
                     ),
                   )
-                : isWide
-                ? CustomScrollView(
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 12.0,
-                        ),
-                        sliver: TwoColumnSliverList(
-                          itemCount: filteredSaints.length,
-                          itemBuilder: (context, index) =>
-                              SaintCard(saint: filteredSaints[index]),
-                        ),
-                      ),
-                      SliverToBoxAdapter(child: _buildFooterQuote(theme)),
-                    ],
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16.0,
-                      vertical: 12.0,
-                    ),
-                    itemCount: filteredSaints.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == filteredSaints.length) {
-                        return _buildFooterQuote(theme);
-                      }
-                      final saint = filteredSaints[index];
-                      return SaintCard(saint: saint);
-                    },
+                : SaintCrowdView(
+                    saints: filteredSaints,
+                    referenceDate: today,
+                    footer: _buildFooterQuote(theme),
                   ),
           ),
         ],

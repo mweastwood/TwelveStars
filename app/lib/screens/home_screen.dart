@@ -736,6 +736,21 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _buildDrawerSectionHeader(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
+
   Widget _buildDrawer(BuildContext context) {
     return Drawer(
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
@@ -760,23 +775,8 @@ class _HomeScreenState extends State<HomeScreen>
               _openUnifiedSearch(initialCorpus: null);
             },
           ),
-          ListTile(
-            key: const Key('drawer_saints_tile'),
-            leading: const Icon(Icons.workspace_premium_outlined),
-            title: const Text('Saint Database'),
-            onTap: () {
-              final router = GoRouter.maybeOf(context);
-              Navigator.pop(context); // Close drawer
-              if (router != null) {
-                router.push(AppRoutes.saints);
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SaintsScreen()),
-                );
-              }
-            },
-          ),
+          const Divider(height: 1),
+          _buildDrawerSectionHeader(context, 'SACRAMENTS'),
           ListTile(
             key: const Key('drawer_confirmation_tile'),
             leading: const Icon(Icons.psychology_alt_outlined),
@@ -796,10 +796,29 @@ class _HomeScreenState extends State<HomeScreen>
               }
             },
           ),
+          const Divider(height: 1),
+          _buildDrawerSectionHeader(context, 'DATABASES'),
+          ListTile(
+            key: const Key('drawer_saints_tile'),
+            leading: const Icon(Icons.groups_rounded),
+            title: const Text('Communion of Saints'),
+            onTap: () {
+              final router = GoRouter.maybeOf(context);
+              Navigator.pop(context); // Close drawer
+              if (router != null) {
+                router.push(AppRoutes.saints);
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const SaintsScreen()),
+                );
+              }
+            },
+          ),
           ListTile(
             key: const Key('drawer_bible_notes_tile'),
             leading: const Icon(Icons.edit_note_rounded),
-            title: const Text('Notes & Favorites'),
+            title: const Text('Notes and Favorites'),
             onTap: () {
               final router = GoRouter.maybeOf(context);
               Navigator.pop(context); // Close drawer
@@ -825,6 +844,7 @@ class _HomeScreenState extends State<HomeScreen>
               }
             },
           ),
+          const Divider(height: 1),
           ListTile(
             key: const Key('drawer_settings_tile'),
             leading: const Icon(Icons.settings),

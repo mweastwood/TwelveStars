@@ -95,7 +95,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Saint Database'), findsOneWidget);
+        expect(find.text('Communion of Saints'), findsOneWidget);
         expect(
           find.byKey(const Key('confirmation_discernment_button')),
           findsOneWidget,
@@ -900,10 +900,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. SaintCard should display badges for Doctor, Mystic, and Priest
-        expect(find.text('Doctor of the Church'), findsOneWidget);
-        expect(find.text('Mystic & Contemplative'), findsOneWidget);
-        expect(find.text('Priest'), findsOneWidget);
+        // 1. Crowd view displays the saint tile cleanly (full category badges appear on tap in SaintDetailsSheet)
+        expect(
+          find.byKey(const Key('saint_tile_test-multi-saint')),
+          findsOneWidget,
+        );
 
         // 2. Open details sheet
         await tester.tap(find.byKey(const Key('saint_tile_test-multi-saint')));
@@ -964,6 +965,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('drawer_saints_tile')), findsOneWidget);
+        expect(find.text('Communion of Saints'), findsOneWidget);
 
         // Tap drawer saint item
         await tester.tap(find.byKey(const Key('drawer_saints_tile')));
@@ -971,16 +973,109 @@ void main() {
 
         // Verify SaintsScreen is shown
         expect(find.byType(SaintsScreen), findsOneWidget);
-        expect(find.text('Saint Database'), findsOneWidget);
+        expect(find.text('Communion of Saints'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'highlights Today\'s Feast saint in the crowd and opens details from feast shortcut pill',
+      (tester) async {
+        // Jan 28 is St. Thomas Aquinas's feast day in mockSaints.
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 1, 28)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('FEAST'), findsOneWidget);
+        expect(
+          find.byKey(const Key('saints_today_feast_chip')),
+          findsOneWidget,
+        );
+        expect(find.text('Feast: St. Thomas Aquinas'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('saints_today_feast_chip')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SaintDetailsSheet), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SaintDetailsSheet),
+            matching: find.text('St. Thomas Aquinas'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'SaintCrowdView renders overlapping staggered rows cleanly at 320px/2.0x textScale and RTL without overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // Build 12 saints to exercise multiple brick-staggered overlapping rows.
+        SaintDatabase.mockSaints = List.generate(
+          12,
+          (i) => Saint(
+            id: i == 0 ? 'mary-mother-of-god' : 'synthetic-saint-$i',
+            name: i == 0
+                ? 'Blessed Virgin Mary (Our Lady)'
+                : 'St. Witness Number $i of Alexandria',
+            nationality: 'Italian',
+            profession: 'Martyr',
+            feastDay: i == 1 ? 'December 26' : 'May ${i + 1}',
+            isDoctor: i.isEven,
+            gender: i.isEven ? 'female' : 'male',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 640),
+                  textScaler: TextScaler.linear(2.0),
+                ),
+                child: SaintsScreen(referenceDate: DateTime(2026, 12, 26)),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const Key('saints_crowd_scroll_view')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('saint_tile_mary-mother-of-god')),
+          findsOneWidget,
+        );
+        expect(find.text('Our Lady'), findsOneWidget);
+
+        // Verify tapping an overlapping figure in the crowd opens SaintDetailsSheet cleanly.
+        await tester.tap(find.byKey(const Key('saint_tile_synthetic-saint-1')));
+        await tester.pumpAndSettle();
+        expect(find.byType(SaintDetailsSheet), findsOneWidget);
       },
     );
 
     testGoldens(
       'SaintsScreen renders populated list, filters, sort sheet, detail sheet, and widescreen layout',
       (tester) async {
+        final fixedDate = DateTime(2026, 1, 28); // St. Thomas Aquinas feast day
         // 1. Populated Saints Screen
         await tester.pumpWidgetBuilder(
-          const SaintsScreen(),
+          SaintsScreen(referenceDate: fixedDate),
           wrapper: materialAppWrapper(),
           surfaceSize: const Size(480, 800),
         );
@@ -1037,9 +1132,9 @@ void main() {
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();
 
-        // 6. Widescreen 2-column layout
+        // 6. Widescreen layout
         await tester.pumpWidgetBuilder(
-          const SaintsScreen(),
+          SaintsScreen(referenceDate: fixedDate),
           wrapper: materialAppWrapper(),
           surfaceSize: const Size(1024, 768),
         );

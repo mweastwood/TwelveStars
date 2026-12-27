@@ -355,11 +355,43 @@ void main() {
         find.descendant(of: find.byType(Drawer), matching: find.text('Menu')),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('drawer_search_tile')), findsOneWidget);
+      expect(find.text('SACRAMENTS'), findsOneWidget);
+      expect(find.text('DATABASES'), findsOneWidget);
+      expect(find.text('Communion of Saints'), findsOneWidget);
+      expect(find.text('Notes and Favorites'), findsOneWidget);
       expect(find.byKey(const Key('drawer_saints_tile')), findsOneWidget);
       expect(find.byKey(const Key('drawer_confirmation_tile')), findsOneWidget);
       expect(find.byKey(const Key('drawer_bible_notes_tile')), findsOneWidget);
       expect(find.byKey(const Key('drawer_settings_tile')), findsOneWidget);
       expect(find.byKey(const Key('drawer_version_tile')), findsOneWidget);
+
+      // Verify exact top-to-bottom section ordering:
+      // Search -> SACRAMENTS (Confirmation Discernment) -> DATABASES (Communion of Saints, Notes and Favorites) -> Settings
+      final searchY = tester
+          .getTopLeft(find.byKey(const Key('drawer_search_tile')))
+          .dy;
+      final sacramentsY = tester.getTopLeft(find.text('SACRAMENTS')).dy;
+      final confirmationY = tester
+          .getTopLeft(find.byKey(const Key('drawer_confirmation_tile')))
+          .dy;
+      final databasesY = tester.getTopLeft(find.text('DATABASES')).dy;
+      final saintsY = tester
+          .getTopLeft(find.byKey(const Key('drawer_saints_tile')))
+          .dy;
+      final notesY = tester
+          .getTopLeft(find.byKey(const Key('drawer_bible_notes_tile')))
+          .dy;
+      final settingsY = tester
+          .getTopLeft(find.byKey(const Key('drawer_settings_tile')))
+          .dy;
+      expect(searchY, lessThan(sacramentsY));
+      expect(sacramentsY, lessThan(confirmationY));
+      expect(confirmationY, lessThan(databasesY));
+      expect(databasesY, lessThan(saintsY));
+      expect(saintsY, lessThan(notesY));
+      expect(notesY, lessThan(settingsY));
+
       expect(
         find.descendant(
           of: find.byKey(const Key('drawer_version_tile')),
@@ -377,7 +409,7 @@ void main() {
     });
 
     testWidgets(
-      'HomeScreen drawer Notes & Favorites tile navigates to unified BibleNotesScreen',
+      'HomeScreen drawer Notes and Favorites tile navigates to unified BibleNotesScreen',
       (tester) async {
         await tester.pumpWidget(
           buildTestableWidget(
@@ -393,7 +425,7 @@ void main() {
           find.byKey(const Key('drawer_bible_notes_tile')),
           findsOneWidget,
         );
-        expect(find.text('Notes & Favorites'), findsOneWidget);
+        expect(find.text('Notes and Favorites'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('drawer_bible_notes_tile')));
         await tester.pumpAndSettle();
