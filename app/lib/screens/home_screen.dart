@@ -738,14 +738,17 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildDrawerSectionHeader(BuildContext context, String label) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.2,
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+        child: Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.2,
+          ),
         ),
       ),
     );
@@ -868,7 +871,7 @@ class _HomeScreenState extends State<HomeScreen>
               }
             },
           ),
-          const Divider(),
+          const Divider(height: 1),
           ListTile(
             key: const Key('drawer_version_tile'),
             leading: const Icon(Icons.info_outline),

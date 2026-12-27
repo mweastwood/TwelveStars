@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
@@ -16,7 +17,7 @@ void main() {
     });
 
     test(
-      'crowdSaintDisplayName formats iconic, aliased, and long names concisely',
+      'crowdSaintDisplayName formats iconic, group, and aliased names concisely',
       () {
         Saint makeSaint(String id, String name) => Saint(
           id: id,
@@ -64,9 +65,12 @@ void main() {
         );
         expect(
           crowdSaintDisplayName(
-            makeSaint('francis-of-assisi', 'St. Francis of Assisi'),
+            makeSaint(
+              'korean-martyrs',
+              'St. Andrew Kim Taegon & the Korean Martyrs',
+            ),
           ),
-          equals('St. Francis'),
+          equals('Korean Martyrs'),
         );
         expect(
           crowdSaintDisplayName(
@@ -78,7 +82,32 @@ void main() {
     );
 
     test(
-      'SaintCrowdMetrics builds brick-staggered rows and relaxes overlap at high textScale',
+      'all 223 real saints produce non-empty, strictly unique crowd display names',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SaintDatabase.mockSaints = null;
+        final saints = await SaintDatabase.loadSaints();
+        expect(saints.length, greaterThan(200));
+
+        final labels = saints.map(crowdSaintDisplayName).toList();
+        expect(labels.every((l) => l.trim().isNotEmpty), isTrue);
+
+        final seen = <String, String>{};
+        final duplicates = <String>[];
+        for (int i = 0; i < saints.length; i++) {
+          final lbl = labels[i];
+          if (seen.containsKey(lbl)) {
+            duplicates.add('$lbl (${seen[lbl]} vs ${saints[i].id})');
+          } else {
+            seen[lbl] = saints[i].id;
+          }
+        }
+        expect(duplicates, isEmpty);
+      },
+    );
+
+    test(
+      'SaintCrowdMetrics preserves invariants across 240px, 412px, 1440px, and 2.5x textScale',
       () {
         final phone = SaintCrowdMetrics.compute(
           availableWidth: 412,
@@ -86,31 +115,39 @@ void main() {
         );
         expect(phone.wideRowCount, equals(5));
         expect(phone.narrowRowCount, equals(4));
-        // Horizontal overlap: tileWidth > pitch.
         expect(phone.tileWidth, greaterThan(phone.pitch));
-        // Vertical depth overlap: rowStride < tileHeight.
+        expect(phone.pillMaxWidth, lessThan(phone.pitch));
         expect(phone.rowStride, lessThan(phone.tileHeight));
 
-        final narrowPhone = SaintCrowdMetrics.compute(
-          availableWidth: 320,
+        // Ultra-narrow 240px viewport keeps pillMaxWidth <= pitch & tileWidth.
+        final ultraNarrow = SaintCrowdMetrics.compute(
+          availableWidth: 240,
           textScale: 1.0,
         );
-        expect(narrowPhone.wideRowCount, equals(4));
-        expect(narrowPhone.narrowRowCount, equals(3));
+        expect(ultraNarrow.wideRowCount, equals(4));
+        expect(ultraNarrow.pillMaxWidth, lessThanOrEqualTo(ultraNarrow.pitch));
+        expect(
+          ultraNarrow.pillMaxWidth,
+          lessThanOrEqualTo(ultraNarrow.tileWidth),
+        );
 
-        final tablet = SaintCrowdMetrics.compute(
-          availableWidth: 1024,
+        // Ultrawide 1440px centers crowd within maxCrowdWidth so saints stay overlapping.
+        final ultrawide = SaintCrowdMetrics.compute(
+          availableWidth: 1440,
           textScale: 1.0,
         );
-        expect(tablet.wideRowCount, greaterThanOrEqualTo(10));
-        expect(tablet.narrowRowCount, equals(tablet.wideRowCount - 1));
+        expect(ultrawide.crowdWidth, equals(SaintCrowdMetrics.maxCrowdWidth));
+        expect(ultrawide.horizontalOffset, greaterThan(0));
+        expect(ultrawide.tileWidth, greaterThan(ultrawide.pitch));
+        expect(ultrawide.pillMaxWidth, lessThan(ultrawide.pitch));
 
-        final largeText = SaintCrowdMetrics.compute(
+        // High textScale relaxes vertical overlap and caps pillHeight cleanly.
+        final hugeText = SaintCrowdMetrics.compute(
           availableWidth: 412,
-          textScale: 2.0,
+          textScale: 2.5,
         );
-        expect(largeText.pillHeight, greaterThan(phone.pillHeight));
-        expect(largeText.verticalOverlap, lessThan(phone.verticalOverlap));
+        expect(hugeText.pillHeight, greaterThan(phone.pillHeight));
+        expect(hugeText.verticalOverlap, lessThan(phone.verticalOverlap));
 
         final sample = List.generate(
           11,
@@ -127,20 +164,26 @@ void main() {
     );
 
     testWidgets(
-      'renders real 223-saint corpus in lazy overlapping bands and invokes onSaintTap accurately',
+      'tapping visible name pills in row 0 hits row 0 saints (not hijacked by row 1 overlap)',
       (tester) async {
+        tester.view.physicalSize = const Size(412, 892);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
         SaintDatabase.mockSaints = null;
         final saints = await tester.runAsync(() => SaintDatabase.loadSaints());
         expect(saints, isNotNull);
-        expect(saints!.length, greaterThan(200));
 
         Saint? tapped;
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
               body: SaintCrowdView(
-                saints: saints,
-                referenceDate: DateTime(2026, 12, 26),
+                saints: saints!,
+                referenceDate: DateTime(2026, 7, 1),
                 onSaintTap: (s) => tapped = s,
               ),
             ),
@@ -148,16 +191,120 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('saints_crowd_band_0')), findsOneWidget);
+        // Tap the visible name pill of every saint in row 0 (indices 0..4)
+        // and row 1 (indices 5..8); each must resolve to that exact saint.
+        for (int i = 0; i < 9; i++) {
+          tapped = null;
+          final pillFinder = find.byKey(Key('saint_pill_${saints[i].id}'));
+          expect(pillFinder, findsOneWidget);
+          await tester.tap(pillFinder);
+          await tester.pumpAndSettle();
+          expect(
+            tapped?.id,
+            equals(saints[i].id),
+            reason:
+                'Tapping pill of ${saints[i].id} (index $i) was hijacked by ${tapped?.id}',
+          );
+        }
+      },
+    );
 
-        // Tap a saint in row 0 and a saint in staggered row 1.
-        await tester.tap(find.byKey(Key('saint_tile_${saints[0].id}')));
-        await tester.pumpAndSettle();
-        expect(tapped?.id, equals(saints[0].id));
+    testWidgets(
+      'supports keyboard activation (Tab + Enter) and deduplicated Semantics label including Doctor & Feast',
+      (tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          final aquinas = Saint(
+            id: 'thomas-aquinas',
+            name: 'St. Thomas Aquinas',
+            nationality: 'Italian',
+            profession: 'Doctor of the Church',
+            feastDay: 'January 28',
+            isDoctor: true,
+          );
 
-        await tester.tap(find.byKey(Key('saint_tile_${saints[5].id}')));
-        await tester.pumpAndSettle();
-        expect(tapped?.id, equals(saints[5].id));
+          Saint? activated;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: SaintCrowdView(
+                  saints: [aquinas],
+                  referenceDate: DateTime(2026, 1, 28),
+                  onSaintTap: (s) => activated = s,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Verify clean, deduplicated Semantics label.
+          final semFinder = find.bySemanticsLabel(
+            'St. Thomas Aquinas, Doctor of the Church, Feast Day today',
+          );
+          expect(semFinder, findsOneWidget);
+
+          // Verify keyboard Tab focuses the tile and Enter activates it.
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+
+          expect(activated?.id, equals('thomas-aquinas'));
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'renders cleanly without overflow at 240px width, 1440px ultrawide, and 2.5x textScale',
+      (tester) async {
+        final sample = List.generate(
+          10,
+          (i) => Saint(
+            id: 'boundary-saint-$i',
+            name: 'St. Boundary Witness $i',
+            nationality: 'Italian',
+            profession: 'Martyr',
+            feastDay: i == 0 ? 'July 1' : 'May ${i + 1}',
+            isDoctor: i.isEven,
+          ),
+        );
+
+        for (final cfg in const [
+          (size: Size(240, 640), scale: 1.0),
+          (size: Size(412, 800), scale: 2.5),
+          (size: Size(1440, 900), scale: 1.0),
+        ]) {
+          tester.view.physicalSize = cfg.size;
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: cfg.size,
+                  textScaler: TextScaler.linear(cfg.scale),
+                ),
+                child: Scaffold(
+                  body: SaintCrowdView(
+                    saints: sample,
+                    referenceDate: DateTime(2026, 7, 1),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Overflow or error at ${cfg.size} @ ${cfg.scale}x',
+          );
+        }
+
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
       },
     );
   });

@@ -7,6 +7,7 @@ import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
 import 'package:twelve_stars/theme/app_theme_tokens.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 import 'package:twelve_stars/widgets/saints/saint_crowd_view.dart';
+import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 import 'package:twelve_stars/widgets/saints/saints_filter_header.dart';
 import 'package:twelve_stars/widgets/saints/saints_sort_sheet.dart';
@@ -99,6 +100,57 @@ class _SaintsScreenState extends State<SaintsScreen> {
     );
   }
 
+  void _openTodaysFeastPicker(BuildContext context, List<Saint> feastSaints) {
+    if (feastSaints.isEmpty) return;
+    if (feastSaints.length == 1) {
+      SaintDetailsSheet.show(context, feastSaints.first);
+      return;
+    }
+    final theme = Theme.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Today's Feast Days",
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...feastSaints.map(
+                  (saint) => ListTile(
+                    key: Key('feast_picker_tile_${saint.id}'),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    leading: SaintSpriteAvatar(
+                      saint: saint,
+                      size: 40,
+                      imageSize: 30,
+                    ),
+                    title: Text(saint.name),
+                    subtitle: Text(saint.category.label),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      SaintDetailsSheet.show(context, saint);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -158,6 +210,12 @@ class _SaintsScreenState extends State<SaintsScreen> {
     final todaysFeastSaints = filteredSaints
         .where((s) => s.hasFeastOnDate(today.month, today.day))
         .toList(growable: false);
+
+    final feastChipLabel = todaysFeastSaints.isEmpty
+        ? ''
+        : todaysFeastSaints.length == 1
+        ? 'Feast: ${crowdSaintDisplayName(todaysFeastSaints.first)}'
+        : 'Feast: ${crowdSaintDisplayName(todaysFeastSaints.first)} +${todaysFeastSaints.length - 1}';
 
     return Scaffold(
       appBar: AppBar(
@@ -243,85 +301,92 @@ class _SaintsScreenState extends State<SaintsScreen> {
             },
           ),
 
-          // 3. Count, Today's Feast Shortcut & Active Sort Row
+          // 3. Count, Sort & Today's Feast Shortcut (overflow-safe & RTL-aware)
           Padding(
             padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 6.0),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  '${filteredSaints.length} ${filteredSaints.length == 1 ? "saint" : "saints"}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (todaysFeastSaints.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: InkWell(
-                        key: const Key('saints_today_feast_chip'),
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: () => SaintDetailsSheet.show(
-                          context,
-                          todaysFeastSaints.first,
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppThemeTokens.liturgicalGold.withValues(
-                              alpha: 0.14,
-                            ),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: AppThemeTokens.liturgicalGold.withValues(
-                                alpha: 0.45,
-                              ),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.auto_awesome,
-                                size: 12,
-                                color: AppThemeTokens.liturgicalGold,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  'Feast: ${crowdSaintDisplayName(todaysFeastSaints.first)}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.brightness == Brightness.dark
-                                        ? AppThemeTokens.liturgicalGold
-                                        : const Color(0xFF7B5608),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
+                Row(
+                  children: [
+                    Text(
+                      '${filteredSaints.length} ${filteredSaints.length == 1 ? "saint" : "saints"}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          _sortOption.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ] else
-                  const Spacer(),
-                const SizedBox(width: 8),
-                Text(
-                  _sortOption.label,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  ],
                 ),
+                if (todaysFeastSaints.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: InkWell(
+                      key: const Key('saints_today_feast_chip'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () =>
+                          _openTodaysFeastPicker(context, todaysFeastSaints),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppThemeTokens.liturgicalGold.withValues(
+                            alpha: 0.14,
+                          ),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: AppThemeTokens.liturgicalGold.withValues(
+                              alpha: 0.45,
+                            ),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.auto_awesome,
+                              size: 12,
+                              color: AppThemeTokens.liturgicalGold,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                feastChipLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.brightness == Brightness.dark
+                                      ? AppThemeTokens.liturgicalGold
+                                      : const Color(0xFF7B5608),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

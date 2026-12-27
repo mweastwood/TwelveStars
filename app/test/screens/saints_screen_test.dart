@@ -91,7 +91,9 @@ void main() {
       'Renders SaintsScreen with search bar, doctor and gender filters, and saint tiles',
       (tester) async {
         await tester.pumpWidget(
-          buildTestableWidget(child: const SaintsScreen()),
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -125,7 +127,9 @@ void main() {
       'Filters saints by search query in real time and clears query',
       (tester) async {
         await tester.pumpWidget(
-          buildTestableWidget(child: const SaintsScreen()),
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -174,7 +178,11 @@ void main() {
     );
 
     testWidgets('Filters by Doctors of the Church toggle', (tester) async {
-      await tester.pumpWidget(buildTestableWidget(child: const SaintsScreen()));
+      await tester.pumpWidget(
+        buildTestableWidget(
+          child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Toggle doctor filter chip
@@ -197,7 +205,11 @@ void main() {
     });
 
     testWidgets('Filters by Men and Women gender chips', (tester) async {
-      await tester.pumpWidget(buildTestableWidget(child: const SaintsScreen()));
+      await tester.pumpWidget(
+        buildTestableWidget(
+          child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Tap Men filter
@@ -244,7 +256,9 @@ void main() {
       'Displays empty state and reset button when search yields no results',
       (tester) async {
         await tester.pumpWidget(
-          buildTestableWidget(child: const SaintsScreen()),
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -271,7 +285,9 @@ void main() {
       'Tapping a saint tile opens bottom sheet with complete details including gender',
       (tester) async {
         await tester.pumpWidget(
-          buildTestableWidget(child: const SaintsScreen()),
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -356,7 +372,9 @@ void main() {
         ];
 
         await tester.pumpWidget(
-          buildTestableWidget(child: const SaintsScreen()),
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -595,7 +613,9 @@ void main() {
         ];
 
         await tester.pumpWidget(
-          buildTestableWidget(child: const SaintsScreen()),
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -883,7 +903,7 @@ void main() {
     );
 
     testWidgets(
-      'Renders dual and triple category badges on SaintCard and SaintDetailsSheet',
+      'Renders multi-category badges inside SaintDetailsSheet when tapping a crowd figure',
       (tester) async {
         final multiSaint = const Saint(
           id: 'test-multi-saint',
@@ -896,7 +916,9 @@ void main() {
         SaintDatabase.mockSaints = [multiSaint];
 
         await tester.pumpWidget(
-          buildTestableWidget(child: const SaintsScreen()),
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -934,7 +956,11 @@ void main() {
     );
 
     testWidgets('Opens sort modal and changes sort option', (tester) async {
-      await tester.pumpWidget(buildTestableWidget(child: const SaintsScreen()));
+      await tester.pumpWidget(
+        buildTestableWidget(
+          child: SaintsScreen(referenceDate: DateTime(2026, 6, 1)),
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Open sort bottom sheet
@@ -1010,7 +1036,65 @@ void main() {
     );
 
     testWidgets(
-      'SaintCrowdView renders overlapping staggered rows cleanly at 320px/2.0x textScale and RTL without overflow',
+      'shared feast day shows +N badge and opens Today\'s Feast Days picker sheet for all co-feast saints',
+      (tester) async {
+        SaintDatabase.mockSaints = const [
+          Saint(
+            id: 'peter-the-apostle',
+            name: 'St. Peter the Apostle',
+            nationality: 'Galilean',
+            profession: 'Apostle',
+            feastDay: 'June 29',
+            gender: 'male',
+          ),
+          Saint(
+            id: 'paul-the-apostle',
+            name: 'St. Paul the Apostle',
+            nationality: 'Roman',
+            profession: 'Apostle',
+            feastDay: 'June 29',
+            gender: 'male',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 6, 29)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Feast: St. Paul +1'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('saints_today_feast_chip')));
+        await tester.pumpAndSettle();
+
+        expect(find.text("Today's Feast Days"), findsOneWidget);
+        expect(
+          find.byKey(const Key('feast_picker_tile_paul-the-apostle')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('feast_picker_tile_peter-the-apostle')),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const Key('feast_picker_tile_peter-the-apostle')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(SaintDetailsSheet), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SaintDetailsSheet),
+            matching: find.text('St. Peter the Apostle'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'SaintCrowdView and status bar render cleanly at 320px/2.0x textScale with Doctors & Apostles first sort in RTL',
       (tester) async {
         tester.view.physicalSize = const Size(320, 640);
         tester.view.devicePixelRatio = 1.0;
@@ -1051,6 +1135,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Switch to the longest sort option ("Doctors & Apostles first") to
+        // verify zero RenderFlex overflow at 320px @ 2.0x textScale.
+        await tester.tap(find.byKey(const Key('saints_sort_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('sort_option_doctorsFirst')));
+        await tester.pumpAndSettle();
+
         expect(tester.takeException(), isNull);
         expect(
           find.byKey(const Key('saints_crowd_scroll_view')),
@@ -1062,8 +1153,8 @@ void main() {
         );
         expect(find.text('Our Lady'), findsOneWidget);
 
-        // Verify tapping an overlapping figure in the crowd opens SaintDetailsSheet cleanly.
-        await tester.tap(find.byKey(const Key('saint_tile_synthetic-saint-1')));
+        // Verify tapping a visible name pill in the crowd opens SaintDetailsSheet cleanly.
+        await tester.tap(find.byKey(const Key('saint_pill_synthetic-saint-1')));
         await tester.pumpAndSettle();
         expect(find.byType(SaintDetailsSheet), findsOneWidget);
       },
