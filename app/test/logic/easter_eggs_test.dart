@@ -71,10 +71,12 @@ void main() {
       for (final query in [
         'lost keys',
         '  Lost My Keys!  ',
+        'I lost my keys',
         'Tony, Tony',
         'tony tony look around',
         'something is lost',
         'lost and found',
+        'lost & found',
         'find my keys',
       ]) {
         final match = EasterEggCatalog.matchSearchQuery(query);
@@ -99,10 +101,13 @@ void main() {
         'fiat': 'Let it be done to me according to thy word.',
         'Ora et Labora!': 'Pray and work.',
         'AMDG': 'For the greater glory of God.',
+        'A.M.D.G.': 'For the greater glory of God.',
         'ad majorem dei gloriam': 'For the greater glory of God.',
+        'Ad Majórem Dei Glóriam': 'For the greater glory of God.',
         'Totus Tuus': 'Totally yours.',
         'memento mori': 'Remember that you must die.',
         'Maranatha!': 'Come, Lord Jesus!',
+        'Maranathá': 'Come, Lord Jesus!',
       };
 
       for (final entry in cases.entries) {
@@ -160,6 +165,30 @@ void main() {
           equals({EasterEggId.twelveStarsCrown, EasterEggId.stLawrenceHumor}),
         );
         expect(controller.discoveredCount, equals(2));
+      },
+    );
+
+    test(
+      're-ensures discovered_easter_eggs table when BibleDatabaseHelper.db is swapped',
+      () async {
+        final controller = EasterEggController.instance;
+        await controller.discover(EasterEggId.angelusBell);
+
+        final secondDb = BibleDatabase(NativeDatabase.memory());
+        addTearDown(() async => secondDb.close());
+        BibleDatabaseHelper.db = secondDb;
+
+        // Discover against swapped DB without calling resetForTesting().
+        await controller.discover(EasterEggId.tolleLege);
+
+        // Verify the table was created and persisted on secondDb.
+        final rows = await secondDb
+            .customSelect('SELECT egg_id FROM discovered_easter_eggs')
+            .get();
+        expect(
+          rows.map((r) => r.read<String>('egg_id')).toSet(),
+          contains(EasterEggId.tolleLege.storageKey),
+        );
       },
     );
 

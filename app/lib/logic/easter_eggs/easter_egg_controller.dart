@@ -13,7 +13,7 @@ class EasterEggController extends ChangeNotifier {
   static final EasterEggController instance = EasterEggController._();
 
   final Set<EasterEggId> _discovered = <EasterEggId>{};
-  bool _tableEnsured = false;
+  BibleDatabase? _ensuredDb;
   bool _loaded = false;
   Future<Set<EasterEggId>>? _pendingLoad;
   bool _skipPersistenceForTesting = false;
@@ -41,7 +41,7 @@ class EasterEggController extends ChangeNotifier {
     _discovered
       ..clear()
       ..addAll(initialDiscovered ?? const <EasterEggId>{});
-    _tableEnsured = false;
+    _ensuredDb = null;
     _loaded = initialDiscovered != null || skipPersistence;
     _pendingLoad = null;
     _skipPersistenceForTesting = skipPersistence;
@@ -49,15 +49,15 @@ class EasterEggController extends ChangeNotifier {
   }
 
   Future<void> _ensureTable() async {
-    if (_tableEnsured) return;
     final db = BibleDatabaseHelper.db;
+    if (identical(_ensuredDb, db)) return;
     await db.customStatement('''
       CREATE TABLE IF NOT EXISTS discovered_easter_eggs (
         egg_id TEXT PRIMARY KEY,
         discovered_at INTEGER NOT NULL
       )
     ''');
-    _tableEnsured = true;
+    _ensuredDb = db;
   }
 
   /// Loads discovered Easter egg IDs from SQLite once (idempotent).

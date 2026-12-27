@@ -14,7 +14,7 @@ class SettingsHiddenGemsSection extends StatefulWidget {
 }
 
 class _SettingsHiddenGemsSectionState extends State<SettingsHiddenGemsSection> {
-  static const Color _kGoldLight = Color(0xFFB6831E);
+  static const Color _kGoldLight = Color(0xFF855900);
   static const Color _kGoldDark = Color(0xFFE8C87A);
 
   bool _expanded = false;
@@ -59,22 +59,25 @@ class _SettingsHiddenGemsSectionState extends State<SettingsHiddenGemsSection> {
                 ),
               ),
             ),
-            ListTile(
-              key: const Key('settings_hidden_gems_toggle'),
-              leading: Icon(
-                controller.allDiscovered
-                    ? Icons.auto_awesome_rounded
-                    : Icons.auto_awesome_outlined,
-                color: discoveredCount > 0 ? gold : scheme.onSurfaceVariant,
+            Semantics(
+              expanded: _expanded,
+              child: ListTile(
+                key: const Key('settings_hidden_gems_toggle'),
+                leading: Icon(
+                  controller.allDiscovered
+                      ? Icons.auto_awesome_rounded
+                      : Icons.auto_awesome_outlined,
+                  color: discoveredCount > 0 ? gold : scheme.onSurfaceVariant,
+                ),
+                title: const Text('Easter Eggs & Hints'),
+                subtitle: Text(subtitle),
+                trailing: Icon(
+                  _expanded
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                ),
+                onTap: () => setState(() => _expanded = !_expanded),
               ),
-              title: const Text('Easter Eggs & Hints'),
-              subtitle: Text(subtitle),
-              trailing: Icon(
-                _expanded
-                    ? Icons.keyboard_arrow_up_rounded
-                    : Icons.keyboard_arrow_down_rounded,
-              ),
-              onTap: () => setState(() => _expanded = !_expanded),
             ),
             if (_expanded) ...[
               Padding(
@@ -85,6 +88,8 @@ class _SettingsHiddenGemsSectionState extends State<SettingsHiddenGemsSection> {
                     key: const Key('settings_hidden_gems_progress'),
                     value: progress,
                     minHeight: 6,
+                    semanticsLabel:
+                        'Hidden gems discovery progress, $discoveredCount of $totalCount discovered',
                     backgroundColor: scheme.surfaceContainerHighest,
                     valueColor: AlwaysStoppedAnimation<Color>(gold),
                   ),

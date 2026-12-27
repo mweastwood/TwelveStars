@@ -295,6 +295,7 @@ class EasterEggCatalog {
     'lost keys',
     'my lost keys',
     'lost my keys',
+    'i lost my keys',
     'find my keys',
     'where are my keys',
     'lost and found',
@@ -376,11 +377,59 @@ class EasterEggCatalog {
     ),
   };
 
-  /// Normalizes a raw user query for Easter egg phrase matching.
+  static const Map<String, String> _diacriticMap = {
+    'á': 'a',
+    'à': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'ã': 'a',
+    'ā': 'a',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'ē': 'e',
+    'í': 'i',
+    'ì': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ī': 'i',
+    'ó': 'o',
+    'ò': 'o',
+    'ô': 'o',
+    'ö': 'o',
+    'õ': 'o',
+    'ō': 'o',
+    'ú': 'u',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ū': 'u',
+    'ñ': 'n',
+    'ç': 'c',
+    'æ': 'ae',
+    'œ': 'oe',
+  };
+
+  /// Normalizes a raw user query for Easter egg phrase matching (folding
+  /// common Latin diacritics, mapping `&` to `and`, and collapsing dotted
+  /// initialisms like `A.M.D.G.` to `amdg`).
   static String normalizeQuery(String raw) {
     final lower = raw.trim().toLowerCase();
-    final cleaned = lower.replaceAll(RegExp(r"[^a-z0-9\s]"), ' ');
-    return cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final buffer = StringBuffer();
+    for (final rune in lower.runes) {
+      final ch = String.fromCharCode(rune);
+      buffer.write(_diacriticMap[ch] ?? ch);
+    }
+    var normalized = buffer.toString();
+    normalized = normalized.replaceAll('&', ' and ');
+    // Collapse dotted initialisms such as "a.m.d.g." -> "amdg".
+    normalized = normalized.replaceAllMapped(
+      RegExp(r'\b(?:[a-z]\.){2,}[a-z]?\.?'),
+      (m) => m.group(0)!.replaceAll('.', ''),
+    );
+    normalized = normalized.replaceAll(RegExp(r'[^a-z0-9\s]'), ' ');
+    return normalized.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   /// Checks whether [rawQuery] triggers a search-based Easter egg.

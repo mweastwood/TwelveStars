@@ -77,10 +77,14 @@ class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
     _spriteTapCount = 0;
     _lastSpriteTapAt = null;
     final saint = widget.saint;
+    final variants = saint.spriteVariants;
+    final activeVariant =
+        variants[_selectedSpriteIndex.clamp(0, variants.length - 1)];
     EasterEggDialog.trigger(
       context,
       EasterEggCatalog.byId(EasterEggId.litanyOfSaints),
       saint: saint,
+      saintAssetPath: activeVariant.assetPath,
       quoteOverride: '“${saint.name}, pray for us!”',
       quoteAttributionOverride: 'Litany of the Saints · Hebrews 12:1',
     );
@@ -188,7 +192,9 @@ class _SaintDetailsSheetState extends State<SaintDetailsSheet> {
                   GestureDetector(
                     key: const Key('saint_details_portrait_gesture'),
                     onTap: _onSpriteTap,
-                    onLongPress: _onSpriteLongPress,
+                    onLongPress: saint.id == _stLawrenceId
+                        ? _onSpriteLongPress
+                        : null,
                     child: SaintSpriteAvatar(
                       saint: saint,
                       assetPath: activeVariant.assetPath,

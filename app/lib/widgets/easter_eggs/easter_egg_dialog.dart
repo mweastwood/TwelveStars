@@ -10,14 +10,19 @@ import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 /// Gold-accented celebration dialog shown when a user discovers or replays a
 /// Catholic Easter egg.
 class EasterEggDialog extends StatelessWidget {
-  static const Color _kGoldLight = Color(0xFFB6831E);
+  // Deep illuminated bronze-gold: >= 5.5:1 on #FDF8EE and >= 4.9:1 on tinted
+  // light pills (passes WCAG 2.1 AA for small text).
+  static const Color _kGoldLight = Color(0xFF855900);
   static const Color _kGoldDark = Color(0xFFE8C87A);
+
+  static bool _isPreparing = false;
 
   final EasterEggDefinition definition;
   final bool isNewDiscovery;
   final int discoveredCount;
   final int totalCount;
   final Saint? saint;
+  final String? saintAssetPath;
   final String? titleOverride;
   final String? latinMottoOverride;
   final String? quoteOverride;
@@ -33,6 +38,7 @@ class EasterEggDialog extends StatelessWidget {
     required this.discoveredCount,
     required this.totalCount,
     this.saint,
+    this.saintAssetPath,
     this.titleOverride,
     this.latinMottoOverride,
     this.quoteOverride,
@@ -43,11 +49,12 @@ class EasterEggDialog extends StatelessWidget {
   });
 
   /// Records discovery in [EasterEggController] and presents the celebration
-  /// dialog cleanly.
+  /// dialog cleanly without stacking duplicate modals.
   static Future<void> trigger(
     BuildContext context,
     EasterEggDefinition definition, {
     Saint? saint,
+    String? saintAssetPath,
     LatinMottoMatch? latinMotto,
     String? titleOverride,
     String? latinMottoOverride,
@@ -57,35 +64,48 @@ class EasterEggDialog extends StatelessWidget {
     String? actionLabel,
     VoidCallback? onAction,
     bool replayOnly = false,
+    bool? isNewDiscoveryOverride,
   }) async {
-    final controller = EasterEggController.instance;
-    final bool isNew;
-    if (replayOnly) {
-      await controller.ensureLoaded();
-      isNew = false;
-    } else {
-      isNew = await controller.discover(definition.id);
-      if (UserSettingsController.instance.value.hapticsEnabled) {
-        await HapticFeedback.mediumImpact();
-      }
-    }
+    if (_isPreparing) return;
+    final initialRoute = ModalRoute.of(context);
+    if (initialRoute != null && !initialRoute.isCurrent) return;
 
+    _isPreparing = true;
+    final controller = EasterEggController.instance;
+    late final bool isNew;
     Saint? resolvedSaint = saint;
-    if (resolvedSaint == null && definition.saintId != null) {
-      try {
-        final saints = await SaintDatabase.loadSaints();
-        for (final s in saints) {
-          if (s.id == definition.saintId) {
-            resolvedSaint = s;
-            break;
-          }
+    try {
+      if (replayOnly) {
+        await controller.ensureLoaded();
+        isNew = isNewDiscoveryOverride ?? false;
+      } else {
+        final discoveredNow = await controller.discover(definition.id);
+        isNew = isNewDiscoveryOverride ?? discoveredNow;
+        if (UserSettingsController.instance.value.hapticsEnabled) {
+          await HapticFeedback.mediumImpact();
         }
-      } catch (_) {
-        // Gracefully fall back to the icon badge if saint assets are unavailable.
       }
+
+      if (resolvedSaint == null && definition.saintId != null) {
+        try {
+          final saints = await SaintDatabase.loadSaints();
+          for (final s in saints) {
+            if (s.id == definition.saintId) {
+              resolvedSaint = s;
+              break;
+            }
+          }
+        } catch (_) {
+          // Gracefully fall back to the icon badge if saint assets are unavailable.
+        }
+      }
+    } finally {
+      _isPreparing = false;
     }
 
     if (!context.mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
 
     await showDialog<void>(
       context: context,
@@ -95,8 +115,11 @@ class EasterEggDialog extends StatelessWidget {
         discoveredCount: controller.discoveredCount,
         totalCount: controller.totalCount,
         saint: resolvedSaint,
+        saintAssetPath: saintAssetPath,
         titleOverride: titleOverride ?? latinMotto?.latin,
-        latinMottoOverride: latinMottoOverride ?? latinMotto?.translation,
+        latinMottoOverride:
+            latinMottoOverride ??
+            (latinMotto != null ? definition.title : null),
         quoteOverride:
             quoteOverride ??
             (latinMotto != null ? '“${latinMotto.translation}”' : null),
@@ -213,6 +236,7 @@ class EasterEggDialog extends StatelessWidget {
                       child: saint != null
                           ? SaintSpriteAvatar(
                               saint: saint!,
+                              assetPath: saintAssetPath,
                               size: 64,
                               imageSize: 56,
                               borderRadius: 32,
@@ -339,16 +363,18 @@ class EasterEggDialog extends StatelessWidget {
 /// Compact gilded banner shown at the top of [SearchScreen] results when the
 /// user enters a search-triggered Catholic Easter egg phrase.
 class EasterEggSearchBanner extends StatelessWidget {
-  static const Color _kGoldLight = Color(0xFFB6831E);
+  static const Color _kGoldLight = Color(0xFF855900);
   static const Color _kGoldDark = Color(0xFFE8C87A);
 
   final EasterEggSearchMatch match;
+  final bool isNewDiscovery;
   final VoidCallback onOpenDetails;
   final VoidCallback? onOpenSaint;
 
   const EasterEggSearchBanner({
     super.key,
     required this.match,
+    this.isNewDiscovery = false,
     required this.onOpenDetails,
     this.onOpenSaint,
   });
@@ -389,7 +415,7 @@ class EasterEggSearchBanner extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'HIDDEN GEM FOUND',
+                      isNewDiscovery ? 'HIDDEN GEM DISCOVERED' : 'HIDDEN GEM',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: gold,
                         fontWeight: FontWeight.w800,

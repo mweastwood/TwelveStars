@@ -139,6 +139,21 @@ void main() {
           find.byKey(const Key('easter_egg_action_twelve_stars_crown')),
           findsOneWidget,
         );
+
+        // Tap "Read Revelation 12:1" -> closes dialog & drawer and opens BibleTab to Revelation 12.
+        await tester.tap(
+          find.byKey(const Key('easter_egg_action_twelve_stars_crown')),
+        );
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(
+          find.byKey(const Key('easter_egg_dialog_twelve_stars_crown')),
+          findsNothing,
+        );
+        expect(scaffoldState.isDrawerOpen, isFalse);
+        expect(find.byType(BibleTab), findsOneWidget);
+        expect(find.text('Revelation 12'), findsWidgets);
       },
     );
 
@@ -187,7 +202,7 @@ void main() {
     );
 
     testWidgets(
-      '3 & 4. Unified Search surfaces St. Anthony Lost & Found and Sacred Latin Motto banners',
+      '3 & 4. Unified Search surfaces St. Anthony & Latin Motto banners, celebrates first discovery, avoids duplicate translation, and respects book scope',
       (tester) async {
         SearchResponse emptyResponse(String q) => SearchResponse(query: q);
 
@@ -219,6 +234,7 @@ void main() {
           ),
           findsOneWidget,
         );
+        expect(find.text('HIDDEN GEM DISCOVERED'), findsOneWidget);
         expect(find.text('Meet St. Anthony'), findsOneWidget);
         expect(find.textContaining('No matches found'), findsNothing);
         expect(
@@ -227,6 +243,25 @@ void main() {
           ),
           isTrue,
         );
+
+        // First tap on "Read Story" shows HIDDEN GEM DISCOVERED · 1 / 9.
+        await tester.tap(
+          find.byKey(const Key('easter_egg_search_read_more_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('HIDDEN GEM DISCOVERED · 1 / 9'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('easter_egg_close_button')));
+        await tester.pumpAndSettle();
+
+        // Second tap shows HIDDEN GEM · 1 / 9 (revisited).
+        await tester.tap(
+          find.byKey(const Key('easter_egg_search_read_more_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('HIDDEN GEM · 1 / 9'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('easter_egg_close_button')));
+        await tester.pumpAndSettle();
 
         // Now test a Latin motto query ("Ora et Labora").
         await tester.enterText(find.byType(TextField), 'Ora et Labora');
@@ -245,6 +280,49 @@ void main() {
           ),
           isTrue,
         );
+
+        // Open Latin Motto dialog and verify translation appears once (not duplicated as subtitle).
+        await tester.tap(
+          find.byKey(const Key('easter_egg_search_read_more_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('HIDDEN GEM DISCOVERED · 2 / 9'), findsOneWidget);
+        expect(find.text('Sacred Mottoes of the Saints'), findsOneWidget);
+        expect(find.text('Pray and work.'), findsNothing);
+        expect(find.text('“Pray and work.”'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('easter_egg_close_button')));
+        await tester.pumpAndSettle();
+
+        // Book-scoped search suppresses Easter egg banner and keeps empty-state feedback.
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: SearchScreen(
+              initialQuery: 'fiat',
+              bookIdFilter: 'augustine_confessions',
+              bookTitleFilter: 'Confessions',
+              autofocus: false,
+              searchRunnerOverride:
+                  ({
+                    required String query,
+                    SearchCorpus? corpusFilter,
+                    SearchEra? eraFilter,
+                    String? bookIdFilter,
+                    SearchSortMode sortMode = SearchSortMode.relevance,
+                    String activeBibleTranslation = 'cpdv',
+                    String activePrayerLanguage = 'en',
+                    String verseSystem = 'vulgate',
+                    bool includePersonalNotes = true,
+                  }) async => emptyResponse(query),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('easter_egg_search_banner_latin_acclamation')),
+          findsNothing,
+        );
+        expect(find.textContaining('No matches found'), findsOneWidget);
       },
     );
 
@@ -338,7 +416,7 @@ void main() {
     );
 
     testWidgets(
-      '7. Long-pressing Bible bottom chapter bar triggers The Shortest Verse (John 11:35)',
+      '7. Long-pressing Bible bottom chapter bar (even when expanded) triggers The Shortest Verse and jumps cleanly to John 11:35',
       (tester) async {
         await tester.pumpWidget(buildTestableWidget(child: const BibleTab()));
         await tester.pump(const Duration(milliseconds: 300));
@@ -346,6 +424,11 @@ void main() {
 
         final navHeader = find.byKey(const Key('bible_bottom_nav_header'));
         expect(navHeader, findsOneWidget);
+
+        // Expand bottom panel first to verify Jump to John 11:35 collapses it.
+        await tester.tap(navHeader);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
 
         await tester.longPress(navHeader);
         await tester.pump(const Duration(milliseconds: 300));
@@ -364,10 +447,11 @@ void main() {
         await tester.tap(
           find.byKey(const Key('easter_egg_action_shortest_verse')),
         );
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 350));
 
         expect(find.text('John 11'), findsWidgets);
+        expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
       },
     );
 
@@ -396,13 +480,7 @@ void main() {
         );
         expect(portrait, findsOneWidget);
 
-        await tester.longPress(portrait);
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(const Key('easter_egg_dialog_st_lawrence_humor')),
-          findsNothing,
-        );
-
+        // 7 taps on any saint portrait invokes the Litany of the Saints.
         for (var i = 0; i < 7; i++) {
           await tester.tap(portrait);
           await tester.pump(const Duration(milliseconds: 20));
@@ -424,6 +502,14 @@ void main() {
 
         await tester.tap(find.byKey(const Key('easter_egg_close_button')));
         await tester.pumpAndSettle();
+
+        // Non-Lawrence saint: long press does not trigger St. Lawrence's Easter egg.
+        await tester.longPress(portrait);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('easter_egg_dialog_st_lawrence_humor')),
+          findsNothing,
+        );
 
         // St. Lawrence of Rome: long press triggers his famous wit!
         await tester.pumpWidget(
@@ -453,7 +539,7 @@ void main() {
 
   group('SettingsScreen Hidden Gems section', () {
     testWidgets(
-      'starts collapsed, expands to show all 9 riddle hints, updates live, and replays discovered gems',
+      'starts collapsed, expands to show all 9 riddle hints, updates live, and replays discovered gems without stacking',
       (tester) async {
         await tester.pumpWidget(
           buildTestableWidget(child: const SettingsScreen()),
@@ -504,20 +590,24 @@ void main() {
         );
         expect(find.text('Crown of Twelve Stars'), findsOneWidget);
 
-        // Tap discovered gem tile to replay dialog.
+        // Rapid double-tap on discovered gem opens only a single dialog (no stacking).
         await tester.ensureVisible(firstGem);
         await tester.tap(firstGem);
+        await tester.tap(firstGem, warnIfMissed: false);
         await tester.pumpAndSettle();
 
         expect(
           find.byKey(const Key('easter_egg_dialog_twelve_stars_crown')),
           findsOneWidget,
         );
+        await tester.tap(find.byKey(const Key('easter_egg_close_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(EasterEggDialog), findsNothing);
       },
     );
 
     testWidgets(
-      'renders overflow-free at 320x640, 2.0x textScale, and RTL for Hidden Gems and Dialog',
+      'renders overflow-free at 320x640, 2.0x textScale, and RTL for Hidden Gems, Search Banner, and Dialog',
       (tester) async {
         EasterEggController.instance.resetForTesting(
           initialDiscovered: {
@@ -534,6 +624,8 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
+        final stAnthonyMatch = EasterEggCatalog.matchSearchQuery('lost keys')!;
+
         await tester.pumpWidget(
           MaterialApp(
             home: Directionality(
@@ -543,9 +635,19 @@ void main() {
                   size: Size(320, 640),
                   textScaler: TextScaler.linear(2.0),
                 ),
-                child: const Scaffold(
+                child: Scaffold(
                   body: SingleChildScrollView(
-                    child: SettingsHiddenGemsSection(),
+                    child: Column(
+                      children: [
+                        EasterEggSearchBanner(
+                          match: stAnthonyMatch,
+                          isNewDiscovery: true,
+                          onOpenDetails: () {},
+                          onOpenSaint: () {},
+                        ),
+                        const SettingsHiddenGemsSection(),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -553,14 +655,25 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
 
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('settings_hidden_gems_toggle')),
+          100,
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('settings_hidden_gems_toggle')),
+        );
         await tester.tap(find.byKey(const Key('settings_hidden_gems_toggle')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        await tester.tap(
-          find.byKey(const Key('hidden_gem_tile_twelve_stars_crown')),
+        final gemTile = find.byKey(
+          const Key('hidden_gem_tile_twelve_stars_crown'),
         );
+        await tester.scrollUntilVisible(gemTile, 100);
+        await tester.ensureVisible(gemTile);
+        await tester.tap(gemTile);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(
