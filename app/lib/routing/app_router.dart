@@ -281,6 +281,7 @@ class LibraryReaderRouteExtra {
   final int? initialQuestionNumber;
   final int? initialItemIndex;
   final int? initialSubIndex;
+  final String? initialHighlightText;
   final String? navigationSessionId;
   final VoidCallback? onFavoriteSaved;
 
@@ -293,6 +294,7 @@ class LibraryReaderRouteExtra {
     this.initialQuestionNumber,
     this.initialItemIndex,
     this.initialSubIndex,
+    this.initialHighlightText,
     this.navigationSessionId,
     this.onFavoriteSaved,
   });
@@ -598,6 +600,7 @@ Widget _buildLibraryReaderFromState(GoRouterState state) {
       initialQuestionNumber: extra.initialQuestionNumber,
       initialItemIndex: extra.initialItemIndex,
       initialSubIndex: extra.initialSubIndex,
+      initialHighlightText: extra.initialHighlightText,
       navigationSessionId: extra.navigationSessionId,
       onFavoriteSaved: extra.onFavoriteSaved,
     );

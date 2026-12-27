@@ -39,6 +39,7 @@ typedef SearchLibrarySelectCallback =
       int? sectionIndex,
       int? itemIndex,
       int? questionNumber,
+      String? highlightText,
     });
 
 typedef SearchPrayerSelectCallback =
@@ -352,6 +353,11 @@ class _SearchScreenState extends State<SearchScreen> {
     final book = resolved?.book;
     if (book == null) return;
 
+    final snippetText = item.snippetSpans.map((s) => s.text).join().trim();
+    final highlightText = snippetText.isNotEmpty
+        ? snippetText
+        : (item.keyExcerpt.trim().isNotEmpty ? item.keyExcerpt.trim() : null);
+
     if (widget.onSelectLibraryResult != null &&
         widget.bookIdFilter != null &&
         book.id == widget.bookIdFilter) {
@@ -363,6 +369,7 @@ class _SearchScreenState extends State<SearchScreen> {
         sectionIndex: item.chapter,
         itemIndex: item.verse,
         questionNumber: item.questionNumber,
+        highlightText: highlightText,
       );
       if (Navigator.canPop(context)) {
         Navigator.pop(context);
@@ -409,6 +416,7 @@ class _SearchScreenState extends State<SearchScreen> {
           initialSectionIndex: item.chapter,
           initialQuestionNumber: item.questionNumber,
           initialItemIndex: item.verse,
+          initialHighlightText: highlightText,
         ),
       );
     } else {
@@ -423,6 +431,7 @@ class _SearchScreenState extends State<SearchScreen> {
             initialSectionIndex: item.chapter,
             initialQuestionNumber: item.questionNumber,
             initialItemIndex: item.verse,
+            initialHighlightText: highlightText,
           ),
         ),
       );

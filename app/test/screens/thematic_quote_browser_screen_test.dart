@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
-import 'package:twelve_stars/logic/catalog/library_catalog.dart';
+import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/search/search_database.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
@@ -939,6 +939,115 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Select Theme'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'tapping Read in Context on Irenaeus Book IV Ch 32 highlights and scrolls to Passage 7',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 892);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        const quote =
+            'And then shall every word also seem consistent to him, if he for '
+            'his part diligently read the Scriptures in company with those who '
+            'are presbyters in the Church, among whom is the apostolic '
+            'doctrine, as I have pointed out.';
+
+        final irenaeusPassage = ThematicPassage(
+          bookId: 'irenaeus_against_heresies_book4',
+          bookTitle: 'Against Heresies: Book IV',
+          author: 'St. Irenaeus of Lyons',
+          sectionId: 'sec_irenaeus_book4_32',
+          sectionTitle: 'Chapter 32',
+          itemIndex: 0,
+          primaryTheme: 'ecclesiology.church_unity_papacy',
+          keyExcerpt: quote,
+          oneSentenceSummary:
+              'Scripture read with the presbyters of the Church.',
+          fullText: quote,
+        );
+        ThematicHelper.mockPassages = [irenaeusPassage];
+
+        await tester.runAsync(() async {
+          await LibraryHelper.loadBookData(
+            'assets/catechism/json/irenaeus_against_heresies_book4.json',
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ThematicQuoteBrowserScreen(initialPassage: irenaeusPassage),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Read in Context'), findsOneWidget);
+        await tester.tap(find.text('Read in Context'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        // Verify LibraryReaderScreen opened with the exact highlightText.
+        final reader = tester.widget<LibraryReaderScreen>(
+          find.byType(LibraryReaderScreen),
+        );
+        expect(reader.initialSectionId, equals('sec_irenaeus_book4_32'));
+        expect(reader.initialItemIndex, equals(0));
+        expect(reader.initialHighlightText, equals(quote));
+
+        // Verify Passage 7 is rendered and scrolled into the visible viewport.
+        final passage7Finder = find.byWidgetPredicate(
+          (w) =>
+              w is RichText &&
+              w.text.toPlainText().contains(
+                'And then shall every word also seem consistent to him',
+              ),
+        );
+        expect(passage7Finder, findsOneWidget);
+
+        final p7Rect = tester.getRect(passage7Finder);
+        expect(p7Rect.top, greaterThanOrEqualTo(0));
+        expect(p7Rect.top, lessThan(892));
+
+        // Passage 1 should NOT be highlighted (no temporary highlight box);
+        // Passage 7 SHOULD be wrapped in a highlighted Container (non-null
+        // BoxDecoration color with borderRadius).
+        final passage1Finder = find.byWidgetPredicate(
+          (w) =>
+              w is RichText &&
+              w.text.toPlainText().contains(
+                'After this fashion also did a presbyter, a disciple of the apostles',
+              ),
+        );
+        expect(passage1Finder, findsOneWidget);
+
+        bool hasHighlightDecoration(Finder rowTextFinder) {
+          final ancestors = tester.widgetList<Container>(
+            find.ancestor(of: rowTextFinder, matching: find.byType(Container)),
+          );
+          for (final c in ancestors) {
+            final dec = c.decoration;
+            if (dec is BoxDecoration &&
+                dec.borderRadius == BorderRadius.circular(8) &&
+                dec.color != null &&
+                dec.color != Colors.transparent) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        expect(hasHighlightDecoration(passage7Finder), isTrue);
+        expect(hasHighlightDecoration(passage1Finder), isFalse);
+
+        // Drain the 5-second temporary highlight timer cleanly before teardown.
+        await tester.pump(const Duration(seconds: 6));
       },
     );
   });

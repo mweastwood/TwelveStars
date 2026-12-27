@@ -478,6 +478,7 @@ void main() {
                     int? sectionIndex,
                     int? itemIndex,
                     int? questionNumber,
+                    String? highlightText,
                   }) {
                     openedVolumeKey = volumeKey;
                     openedSectionId = sectionId;
@@ -541,6 +542,96 @@ void main() {
         expect(openedVolumeKey, equals('prima_pars'));
         expect(openedSectionId, equals('q_2'));
         expect(openedItemIndex, equals(25));
+      },
+    );
+
+    testWidgets(
+      'forwards snippet highlightText through onSelectLibraryResult when tapping a library result',
+      (tester) async {
+        String? capturedSectionId;
+        int? capturedItemIndex;
+        String? capturedHighlightText;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SearchScreen(
+              initialQuery: 'presbyters',
+              bookIdFilter: 'irenaeus_against_heresies',
+              bookTitleFilter: 'Against Heresies',
+              autofocus: false,
+              onSelectLibraryResult:
+                  (
+                    book, {
+                    String? volumeKey,
+                    String? assetPath,
+                    String? sectionId,
+                    int? sectionIndex,
+                    int? itemIndex,
+                    int? questionNumber,
+                    String? highlightText,
+                  }) {
+                    capturedSectionId = sectionId;
+                    capturedItemIndex = itemIndex;
+                    capturedHighlightText = highlightText;
+                  },
+              searchRunnerOverride:
+                  ({
+                    required String query,
+                    SearchCorpus? corpusFilter,
+                    SearchEra? eraFilter,
+                    String? bookIdFilter,
+                    SearchSortMode sortMode = SearchSortMode.relevance,
+                    String activeBibleTranslation = 'cpdv',
+                    String activePrayerLanguage = 'english',
+                    String verseSystem = 'vulgate',
+                    bool includePersonalNotes = true,
+                  }) async => const SearchResponse(
+                    query: 'presbyters',
+                    results: [
+                      SearchResultItem(
+                        docId: 401,
+                        corpus: SearchCorpus.library,
+                        groupKey:
+                            'lib:irenaeus_against_heresies:book4:sec_irenaeus_book4_32:0',
+                        lang: 'en',
+                        translation: 'en',
+                        era: SearchEra.apostolic,
+                        eraYear: 180,
+                        bookId: 'irenaeus_against_heresies_book4',
+                        sectionId: 'sec_irenaeus_book4_32',
+                        chapter: 31,
+                        verse: 0,
+                        title: 'Against Heresies: Book IV',
+                        subtitle: 'Chapter 32',
+                        body:
+                            'And then shall every word also seem consistent to him, if he for his part diligently read the Scriptures in company with those who are presbyters in the Church.',
+                        snippetSpans: [
+                          SearchSnippetSpan(
+                            '...diligently read the Scriptures with ',
+                          ),
+                          SearchSnippetSpan('presbyters', isMatch: true),
+                          SearchSnippetSpan(' in the Church...'),
+                        ],
+                        score: -10.0,
+                      ),
+                    ],
+                  ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Against Heresies: Book IV'));
+        await tester.pumpAndSettle();
+
+        expect(capturedSectionId, equals('sec_irenaeus_book4_32'));
+        expect(capturedItemIndex, equals(0));
+        expect(
+          capturedHighlightText,
+          equals(
+            '...diligently read the Scriptures with presbyters in the Church...',
+          ),
+        );
       },
     );
 

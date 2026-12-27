@@ -70,6 +70,7 @@ class LibraryReaderAdapter implements ReaderAdapter {
     String? currentVolumeKey,
     String? initialSectionId,
     int? initialSectionIndex,
+    int? initialQuestionNumber,
     BookReadingPosition? savedPos,
     int fallbackIndex = 0,
   }) {
@@ -77,6 +78,14 @@ class LibraryReaderAdapter implements ReaderAdapter {
     if (initialSectionId != null && initialSectionId.isNotEmpty) {
       final idx = data.sections.indexWhere((s) => s.id == initialSectionId);
       if (idx >= 0) return idx;
+    }
+    if (initialQuestionNumber != null) {
+      final qSecIdx = data.sections.indexWhere(
+        (s) => s.content.any(
+          (item) => item.questionNumber == initialQuestionNumber,
+        ),
+      );
+      if (qSecIdx >= 0) return qSecIdx;
     }
     if (initialSectionIndex != null) {
       return initialSectionIndex.clamp(0, max(0, data.sections.length - 1));
