@@ -760,9 +760,13 @@ class _HomeScreenState extends State<HomeScreen>
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          DrawerHeader(
-            child: Align(
-              alignment: Alignment.bottomLeft,
+          SafeArea(
+            bottom: false,
+            child: Container(
+              height: 160.0,
+              margin: const EdgeInsets.only(bottom: 8.0),
+              padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 8.0),
+              alignment: AlignmentDirectional.bottomStart,
               child: Text(
                 'Menu',
                 style: Theme.of(context).textTheme.headlineSmall,
@@ -871,7 +875,6 @@ class _HomeScreenState extends State<HomeScreen>
               }
             },
           ),
-          const Divider(height: 1),
           ListTile(
             key: const Key('drawer_version_tile'),
             leading: const Icon(Icons.info_outline),

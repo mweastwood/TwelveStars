@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
+import 'package:twelve_stars/theme/app_theme_tokens.dart';
 import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 
 /// Search bar and horizontal filter ribbon for the Communion of Saints screen.
@@ -8,6 +9,10 @@ class SaintsFilterHeader extends StatelessWidget {
   final String searchQuery;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onClearSearch;
+  final SaintSortOption sortOption;
+  final VoidCallback onOpenSort;
+  final bool feastTodayOnly;
+  final ValueChanged<bool> onFeastTodayOnlyChanged;
   final bool doctorsOnly;
   final ValueChanged<bool> onDoctorsOnlyChanged;
   final String? selectedGender;
@@ -25,6 +30,10 @@ class SaintsFilterHeader extends StatelessWidget {
     required this.searchQuery,
     required this.onSearchChanged,
     required this.onClearSearch,
+    required this.sortOption,
+    required this.onOpenSort,
+    required this.feastTodayOnly,
+    required this.onFeastTodayOnlyChanged,
     required this.doctorsOnly,
     required this.onDoctorsOnlyChanged,
     required this.selectedGender,
@@ -83,19 +92,42 @@ class SaintsFilterHeader extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                ActionChip(
+                  key: const Key('saints_sort_button'),
+                  tooltip: 'Sort: ${sortOption.label}',
+                  avatar: Icon(
+                    sortOption.icon,
+                    color: theme.colorScheme.primary,
+                    size: 16,
+                  ),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(sortOption.label),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.arrow_drop_down,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                  onPressed: onOpenSort,
+                ),
+                const SizedBox(width: 8),
                 FilterChip(
-                  key: const Key('doctor_filter_chip'),
-                  label: const Text('Doctors of the Church only'),
+                  key: const Key('feast_today_filter_chip'),
+                  label: const Text('Feast Day Today'),
                   showCheckmark: false,
                   avatar: Icon(
-                    Icons.star,
-                    color: doctorsOnly
-                        ? Colors.amber
+                    Icons.auto_awesome,
+                    color: feastTodayOnly
+                        ? AppThemeTokens.liturgicalGold
                         : theme.colorScheme.onSurfaceVariant,
                     size: 16,
                   ),
-                  selected: doctorsOnly,
-                  onSelected: onDoctorsOnlyChanged,
+                  selected: feastTodayOnly,
+                  onSelected: onFeastTodayOnlyChanged,
                 ),
                 const SizedBox(width: 8),
                 FilterChip(
@@ -130,13 +162,30 @@ class SaintsFilterHeader extends StatelessWidget {
                       onGenderChanged(selected ? 'female' : null),
                 ),
                 const SizedBox(width: 8),
-                // Standard Category Order
+                // Canonical Category Order (with Doctors of the Church in its
+                // natural place between Evangelists and Popes)
                 ...SaintCategory.values
-                    .where(
-                      (c) =>
-                          c != SaintCategory.other && c != SaintCategory.doctor,
-                    )
+                    .where((c) => c != SaintCategory.other)
                     .map((cat) {
+                      if (cat == SaintCategory.doctor) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            key: const Key('doctor_filter_chip'),
+                            label: const Text('Doctors of the Church'),
+                            showCheckmark: false,
+                            avatar: Icon(
+                              Icons.star,
+                              color: doctorsOnly
+                                  ? Colors.amber
+                                  : theme.colorScheme.onSurfaceVariant,
+                              size: 16,
+                            ),
+                            selected: doctorsOnly,
+                            onSelected: onDoctorsOnlyChanged,
+                          ),
+                        );
+                      }
                       final isSelected = selectedCategory == cat;
                       return Padding(
                         padding: const EdgeInsets.only(right: 8.0),

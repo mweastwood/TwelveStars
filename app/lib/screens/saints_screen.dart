@@ -1,14 +1,7 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
-import 'package:twelve_stars/routing/app_router.dart';
-import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
-import 'package:twelve_stars/theme/app_theme_tokens.dart';
-import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 import 'package:twelve_stars/widgets/saints/saint_crowd_view.dart';
-import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
-import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 import 'package:twelve_stars/widgets/saints/saints_filter_header.dart';
 import 'package:twelve_stars/widgets/saints/saints_sort_sheet.dart';
 import 'package:twelve_stars/widgets/scripture_footer_quote.dart';
@@ -29,6 +22,7 @@ class _SaintsScreenState extends State<SaintsScreen> {
   bool _loading = true;
   String? _error;
   String _searchQuery = '';
+  bool _feastTodayOnly = false;
   bool _doctorsOnly = false;
   String? _selectedGender;
   SaintCategory? _selectedCategory;
@@ -71,6 +65,7 @@ class _SaintsScreenState extends State<SaintsScreen> {
     setState(() {
       _searchController.clear();
       _searchQuery = '';
+      _feastTodayOnly = false;
       _doctorsOnly = false;
       _selectedGender = null;
       _selectedCategory = null;
@@ -97,57 +92,6 @@ class _SaintsScreenState extends State<SaintsScreen> {
       quote:
           '“Therefore, since we are surrounded by so great a cloud of witnesses, let us also lay aside every weight, and run with perseverance the race that is set before us.”',
       attribution: '— Hebrews 12:1',
-    );
-  }
-
-  void _openTodaysFeastPicker(BuildContext context, List<Saint> feastSaints) {
-    if (feastSaints.isEmpty) return;
-    if (feastSaints.length == 1) {
-      SaintDetailsSheet.show(context, feastSaints.first);
-      return;
-    }
-    final theme = Theme.of(context);
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Today's Feast Days",
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ...feastSaints.map(
-                  (saint) => ListTile(
-                    key: Key('feast_picker_tile_${saint.id}'),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    leading: SaintSpriteAvatar(
-                      saint: saint,
-                      size: 40,
-                      imageSize: 30,
-                    ),
-                    title: Text(saint.name),
-                    subtitle: Text(saint.category.label),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      SaintDetailsSheet.show(context, saint);
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -188,7 +132,7 @@ class _SaintsScreenState extends State<SaintsScreen> {
       );
     }
 
-    final filteredSaints = SaintDatabase.searchSaints(
+    final baseFiltered = SaintDatabase.searchSaints(
       _allSaints,
       query: _searchQuery,
       doctorsOnly: _doctorsOnly,
@@ -199,52 +143,25 @@ class _SaintsScreenState extends State<SaintsScreen> {
       sortBy: _sortOption,
     );
 
+    final filteredSaints = _feastTodayOnly
+        ? baseFiltered
+              .where((s) => s.hasFeastOnDate(today.month, today.day))
+              .toList(growable: false)
+        : baseFiltered;
+
     final hasActiveFilters =
         _searchQuery.isNotEmpty ||
+        _feastTodayOnly ||
         _doctorsOnly ||
         _selectedGender != null ||
         _selectedCategory != null ||
         _selectedEra != SaintEra.all ||
         _selectedFeastMonth != null;
 
-    final todaysFeastSaints = filteredSaints
-        .where((s) => s.hasFeastOnDate(today.month, today.day))
-        .toList(growable: false);
-
-    final feastChipLabel = todaysFeastSaints.isEmpty
-        ? ''
-        : todaysFeastSaints.length == 1
-        ? 'Feast: ${crowdSaintDisplayName(todaysFeastSaints.first)}'
-        : 'Feast: ${crowdSaintDisplayName(todaysFeastSaints.first)} +${todaysFeastSaints.length - 1}';
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Communion of Saints'),
         actions: [
-          IconButton(
-            key: const Key('confirmation_discernment_button'),
-            icon: const Icon(Icons.psychology_alt_outlined),
-            tooltip: 'Confirmation Saint Discernment',
-            onPressed: () {
-              final router = GoRouter.maybeOf(context);
-              if (router != null) {
-                router.push(AppRoutes.discernment);
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const ConfirmationDiscernmentScreen(),
-                  ),
-                );
-              }
-            },
-          ),
-          IconButton(
-            key: const Key('saints_sort_button'),
-            icon: Icon(_sortOption.icon),
-            tooltip: 'Sort: ${_sortOption.label}',
-            onPressed: () => _openSortDialog(context),
-          ),
           if (hasActiveFilters)
             IconButton(
               icon: const Icon(Icons.filter_alt_off_outlined),
@@ -267,6 +184,14 @@ class _SaintsScreenState extends State<SaintsScreen> {
               setState(() {
                 _searchController.clear();
                 _searchQuery = '';
+              });
+            },
+            sortOption: _sortOption,
+            onOpenSort: () => _openSortDialog(context),
+            feastTodayOnly: _feastTodayOnly,
+            onFeastTodayOnlyChanged: (selected) {
+              setState(() {
+                _feastTodayOnly = selected;
               });
             },
             doctorsOnly: _doctorsOnly,
@@ -301,93 +226,18 @@ class _SaintsScreenState extends State<SaintsScreen> {
             },
           ),
 
-          // 3. Count, Sort & Today's Feast Shortcut (overflow-safe & RTL-aware)
+          // 3. Compact Count Row
           Padding(
-            padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 6.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      '${filteredSaints.length} ${filteredSaints.length == 1 ? "saint" : "saints"}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Text(
-                          _sortOption.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+            padding: const EdgeInsets.fromLTRB(16.0, 2.0, 16.0, 6.0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '${filteredSaints.length} ${filteredSaints.length == 1 ? "saint" : "saints"}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
-                if (todaysFeastSaints.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: InkWell(
-                      key: const Key('saints_today_feast_chip'),
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () =>
-                          _openTodaysFeastPicker(context, todaysFeastSaints),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppThemeTokens.liturgicalGold.withValues(
-                            alpha: 0.14,
-                          ),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: AppThemeTokens.liturgicalGold.withValues(
-                              alpha: 0.45,
-                            ),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.auto_awesome,
-                              size: 12,
-                              color: AppThemeTokens.liturgicalGold,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                feastChipLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.brightness == Brightness.dark
-                                      ? AppThemeTokens.liturgicalGold
-                                      : const Color(0xFF7B5608),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
           const Divider(height: 1),
@@ -414,7 +264,9 @@ class _SaintsScreenState extends State<SaintsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            _doctorsOnly && _selectedGender != null
+                            _feastTodayOnly
+                                ? 'No matching saints have a feast day today.'
+                                : _doctorsOnly && _selectedGender != null
                                 ? 'No ${_selectedGender == "male" ? "male" : "female"} Doctors of the Church match your query.'
                                 : _doctorsOnly
                                 ? 'No Doctors of the Church match your query.'

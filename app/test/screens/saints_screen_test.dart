@@ -100,12 +100,18 @@ void main() {
         expect(find.text('Communion of Saints'), findsOneWidget);
         expect(
           find.byKey(const Key('confirmation_discernment_button')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(find.byKey(const Key('saints_search_field')), findsOneWidget);
-        expect(find.byKey(const Key('doctor_filter_chip')), findsOneWidget);
+        expect(find.byKey(const Key('saints_sort_button')), findsOneWidget);
+        expect(
+          find.byKey(const Key('feast_today_filter_chip')),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('men_filter_chip')), findsOneWidget);
         expect(find.byKey(const Key('women_filter_chip')), findsOneWidget);
+        expect(find.byKey(const Key('doctor_filter_chip')), findsOneWidget);
+        expect(find.text('Doctors of the Church'), findsOneWidget);
         expect(find.text('3 saints'), findsOneWidget);
 
         expect(
@@ -185,8 +191,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Toggle doctor filter chip
-      await tester.tap(find.byKey(const Key('doctor_filter_chip')));
+      // Scroll carousel to Doctors of the Church chip and toggle it
+      final doctorChip = find.byKey(const Key('doctor_filter_chip'));
+      await tester.ensureVisible(doctorChip);
+      await tester.pumpAndSettle();
+      await tester.tap(doctorChip);
       await tester.pumpAndSettle();
 
       expect(
@@ -1004,7 +1013,7 @@ void main() {
     );
 
     testWidgets(
-      'highlights Today\'s Feast saint in the crowd and opens details from feast shortcut pill',
+      'Feast Day Today carousel filter isolates today\'s feast saints and supports empty state reset',
       (tester) async {
         // Jan 28 is St. Thomas Aquinas's feast day in mockSaints.
         await tester.pumpWidget(
@@ -1016,27 +1025,42 @@ void main() {
 
         expect(find.text('FEAST'), findsOneWidget);
         expect(
-          find.byKey(const Key('saints_today_feast_chip')),
+          find.byKey(const Key('feast_today_filter_chip')),
           findsOneWidget,
         );
-        expect(find.text('Feast: St. Thomas Aquinas'), findsOneWidget);
+        expect(find.text('Feast Day Today'), findsOneWidget);
+        expect(find.text('3 saints'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('saints_today_feast_chip')));
+        // Toggle Feast Day Today filter ON -> only St. Thomas Aquinas remains
+        await tester.tap(find.byKey(const Key('feast_today_filter_chip')));
         await tester.pumpAndSettle();
 
-        expect(find.byType(SaintDetailsSheet), findsOneWidget);
+        expect(find.text('1 saint'), findsOneWidget);
         expect(
-          find.descendant(
-            of: find.byType(SaintDetailsSheet),
-            matching: find.text('St. Thomas Aquinas'),
-          ),
+          find.byKey(const Key('saint_tile_thomas-aquinas')),
           findsOneWidget,
         );
+        expect(
+          find.byKey(const Key('saint_tile_francis-of-assisi')),
+          findsNothing,
+        );
+
+        // Tapping the filtered saint opens SaintDetailsSheet cleanly
+        await tester.tap(find.byKey(const Key('saint_tile_thomas-aquinas')));
+        await tester.pumpAndSettle();
+        expect(find.byType(SaintDetailsSheet), findsOneWidget);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        // Toggle Feast Day Today OFF -> all 3 saints return
+        await tester.tap(find.byKey(const Key('feast_today_filter_chip')));
+        await tester.pumpAndSettle();
+        expect(find.text('3 saints'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'shared feast day shows +N badge and opens Today\'s Feast Days picker sheet for all co-feast saints',
+      'Feast Day Today filter handles shared feast days and dates with no matching saints',
       (tester) async {
         SaintDatabase.mockSaints = const [
           Saint(
@@ -1055,8 +1079,17 @@ void main() {
             feastDay: 'June 29',
             gender: 'male',
           ),
+          Saint(
+            id: 'francis-of-assisi',
+            name: 'St. Francis of Assisi',
+            nationality: 'Italian',
+            profession: 'Friar',
+            feastDay: 'October 4',
+            gender: 'male',
+          ),
         ];
 
+        // On June 29, both Peter & Paul remain when Feast Day Today is active.
         await tester.pumpWidget(
           buildTestableWidget(
             child: SaintsScreen(referenceDate: DateTime(2026, 6, 29)),
@@ -1064,115 +1097,44 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Feast: St. Paul +1'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('saints_today_feast_chip')));
+        await tester.tap(find.byKey(const Key('feast_today_filter_chip')));
         await tester.pumpAndSettle();
 
-        expect(find.text("Today's Feast Days"), findsOneWidget);
+        expect(find.text('2 saints'), findsOneWidget);
         expect(
-          find.byKey(const Key('feast_picker_tile_paul-the-apostle')),
+          find.byKey(const Key('saint_tile_peter-the-apostle')),
           findsOneWidget,
         );
         expect(
-          find.byKey(const Key('feast_picker_tile_peter-the-apostle')),
+          find.byKey(const Key('saint_tile_paul-the-apostle')),
           findsOneWidget,
         );
-
-        await tester.tap(
-          find.byKey(const Key('feast_picker_tile_peter-the-apostle')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(SaintDetailsSheet), findsOneWidget);
         expect(
-          find.descendant(
-            of: find.byType(SaintDetailsSheet),
-            matching: find.text('St. Peter the Apostle'),
+          find.byKey(const Key('saint_tile_francis-of-assisi')),
+          findsNothing,
+        );
+
+        // On a day with no feast saints in the dataset, empty state + Reset work.
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: SaintsScreen(referenceDate: DateTime(2026, 2, 14)),
           ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('No saints found'), findsOneWidget);
+        expect(
+          find.text('No matching saints have a feast day today.'),
           findsOneWidget,
         );
+        await tester.tap(find.byKey(const Key('reset_filters_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('3 saints'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'shared feast picker with 3 saints scrolls cleanly without overflow in landscape 640x360 and 2.0x textScale',
-      (tester) async {
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        SaintDatabase.mockSaints = const [
-          Saint(
-            id: 'michael-the-archangel',
-            name: 'St. Michael the Archangel',
-            nationality: 'Heavenly',
-            profession: 'Archangel',
-            feastDay: 'September 29',
-            gender: 'other',
-          ),
-          Saint(
-            id: 'gabriel-the-archangel',
-            name: 'St. Gabriel the Archangel',
-            nationality: 'Heavenly',
-            profession: 'Archangel',
-            feastDay: 'September 29',
-            gender: 'other',
-          ),
-          Saint(
-            id: 'raphael-the-archangel',
-            name: 'St. Raphael the Archangel',
-            nationality: 'Heavenly',
-            profession: 'Archangel',
-            feastDay: 'September 29',
-            gender: 'other',
-          ),
-        ];
-
-        for (final cfg in const [
-          (size: Size(640, 360), scale: 1.0),
-          (size: Size(320, 640), scale: 2.0),
-        ]) {
-          tester.view.physicalSize = cfg.size;
-          tester.view.devicePixelRatio = 1.0;
-
-          await tester.pumpWidget(
-            buildTestableWidget(
-              child: MediaQuery(
-                data: MediaQueryData(
-                  size: cfg.size,
-                  textScaler: TextScaler.linear(cfg.scale),
-                ),
-                child: SaintsScreen(referenceDate: DateTime(2026, 9, 29)),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          expect(find.text('Feast: St. Gabriel +2'), findsOneWidget);
-          await tester.tap(find.byKey(const Key('saints_today_feast_chip')));
-          await tester.pumpAndSettle();
-
-          expect(find.text("Today's Feast Days"), findsOneWidget);
-          expect(
-            find.byKey(const Key('feast_picker_tile_raphael-the-archangel')),
-            findsOneWidget,
-          );
-          expect(
-            tester.takeException(),
-            isNull,
-            reason:
-                'Feast picker overflowed at ${cfg.size} @ ${cfg.scale}x textScale',
-          );
-
-          // Dismiss sheet before next configuration.
-          await tester.tapAt(const Offset(10, 10));
-          await tester.pumpAndSettle();
-        }
-      },
-    );
-
-    testWidgets(
-      'SaintCrowdView and status bar render cleanly at 320px/2.0x textScale with Doctors & Apostles first sort in RTL',
+      'SaintCrowdView and filter carousel render cleanly at 320px/2.0x textScale with Doctors & Apostles first sort in RTL',
       (tester) async {
         tester.view.physicalSize = const Size(320, 640);
         tester.view.devicePixelRatio = 1.0;
@@ -1192,7 +1154,7 @@ void main() {
             nationality: 'Italian',
             profession: 'Martyr',
             feastDay: i == 1 ? 'December 26' : 'May ${i + 1}',
-            isDoctor: i.isEven,
+            isDoctor: i != 0 && i.isEven,
             gender: i.isEven ? 'female' : 'male',
           ),
         );
@@ -1215,7 +1177,10 @@ void main() {
 
         // Switch to the longest sort option ("Doctors & Apostles first") to
         // verify zero RenderFlex overflow at 320px @ 2.0x textScale.
-        await tester.tap(find.byKey(const Key('saints_sort_button')));
+        final sortButton = find.byKey(const Key('saints_sort_button'));
+        await tester.ensureVisible(sortButton);
+        await tester.pumpAndSettle();
+        await tester.tap(sortButton);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('sort_option_doctorsFirst')));
         await tester.pumpAndSettle();
@@ -1253,7 +1218,10 @@ void main() {
         await screenMatchesGolden(tester, 'saints_screen_golden');
 
         // 2. Doctors filter active
-        await tester.tap(find.byKey(const Key('doctor_filter_chip')));
+        final doctorChip = find.byKey(const Key('doctor_filter_chip'));
+        await tester.ensureVisible(doctorChip);
+        await tester.pumpAndSettle();
+        await tester.tap(doctorChip);
         await tester.pumpAndSettle();
 
         await screenMatchesGolden(
@@ -1262,7 +1230,7 @@ void main() {
         );
 
         // Reset filter
-        await tester.tap(find.byKey(const Key('doctor_filter_chip')));
+        await tester.tap(doctorChip);
         await tester.pumpAndSettle();
 
         // 3. Category filter active (Priests)
@@ -1281,8 +1249,11 @@ void main() {
         await tester.tap(chipFinder);
         await tester.pumpAndSettle();
 
-        // 4. Sort bottom sheet open
-        await tester.tap(find.byKey(const Key('saints_sort_button')));
+        // 4. Sort bottom sheet open (scroll back to first chip in carousel)
+        final sortChip = find.byKey(const Key('saints_sort_button'));
+        await tester.ensureVisible(sortChip);
+        await tester.pumpAndSettle();
+        await tester.tap(sortChip);
         await tester.pumpAndSettle();
 
         await screenMatchesGolden(tester, 'saints_screen_sort_sheet_golden');

@@ -127,40 +127,41 @@ class SaintCrowdMetrics {
     final clampedScale = textScale.clamp(1.0, 2.0);
 
     final int wideCount;
-    if (crowdWidth < 340) {
+    if (crowdWidth < 280) {
       wideCount = 4;
-    } else if (crowdWidth < 540) {
+    } else if (crowdWidth < 340) {
       wideCount = 5;
+    } else if (crowdWidth < 480) {
+      wideCount = 6;
     } else {
-      wideCount = (crowdWidth / 86.0).floor().clamp(6, 11);
+      wideCount = (crowdWidth / 66.0).floor().clamp(7, 14);
     }
     final narrowCount = math.max(2, wideCount - 1);
 
-    const sidePad = 8.0;
-    final usableWidth = math.max(164.0, crowdWidth - sidePad * 2);
+    const sidePad = 4.0;
+    final usableWidth = math.max(168.0, crowdWidth - sidePad * 2);
     final pitch = usableWidth / wideCount;
 
-    // Sprites overlap slightly shoulder-to-shoulder for a whimsical crowd feel,
-    // while each name pill stays strictly narrower than pitch so labels never
-    // cover a neighbor's text even at narrow widths (e.g. 240px).
+    // Sprites overlap generously shoulder-to-shoulder for a bustling crowd
+    // feel, while each name pill stays strictly narrower than pitch so labels
+    // never cover a neighbor's text even on narrow viewports.
     final tileWidth = math.min(
       crowdWidth - 4.0,
-      (pitch * 1.16).clamp(56.0, 108.0),
+      (pitch * 1.24).clamp(54.0, 102.0),
     );
-    final pillMaxWidth = math.max(40.0, math.min(pitch - 2.0, tileWidth - 4.0));
-    final spriteBaseSize = (pitch * 0.90).clamp(44.0, 72.0);
-    // Reserve clean headroom above the sprite head so the FEAST crown badge
-    // sits clear of the saint's pixel-art halo.
-    final spriteSlotHeight = spriteBaseSize + 16.0;
-    final pillHeight = (28.0 * clampedScale).clamp(28.0, 56.0);
-    final tileHeight = spriteSlotHeight + pillHeight + 4.0;
+    final pillMaxWidth = math.max(40.0, math.min(pitch - 1.5, tileWidth - 4.0));
+    final spriteBaseSize = (pitch * 1.12).clamp(48.0, 76.0);
+    // Keep headroom tight so vertical rows pack closely; FEAST badge floats
+    // neatly above the halo via Clip.none.
+    final spriteSlotHeight = spriteBaseSize + 6.0;
+    final pillHeight = (25.0 * clampedScale).clamp(25.0, 52.0);
+    final tileHeight = spriteSlotHeight + pillHeight + 2.0;
 
-    // Foreground staggered rows rise up into the diagonal gaps between the
-    // row behind them; relax overlap at large accessibility text scales so
-    // larger labels never collide.
-    final overlapFactor = clampedScale >= 1.45 ? 0.06 : 0.18;
-    final verticalOverlap = (spriteBaseSize * overlapFactor).clamp(4.0, 14.0);
-    final rowStride = math.max(tileHeight - verticalOverlap, 56.0);
+    // Foreground staggered rows tuck deeply into the diagonal gaps between
+    // the saints behind them; relax overlap at large accessibility text scales.
+    final overlapFactor = clampedScale >= 1.45 ? 0.08 : 0.28;
+    final verticalOverlap = (spriteBaseSize * overlapFactor).clamp(6.0, 23.0);
+    final rowStride = math.max(tileHeight - verticalOverlap, 50.0);
     final jitterScale = clampedScale >= 1.45 ? 0.35 : 1.0;
 
     return SaintCrowdMetrics(
@@ -284,7 +285,7 @@ class SaintCrowdView extends StatelessWidget {
   }
 }
 
-class _SaintCrowdBand extends StatelessWidget {
+class _SaintCrowdBand extends StatefulWidget {
   final int bandIndex;
   final bool isLastBand;
   final List<List<Saint>> rows;
@@ -302,18 +303,57 @@ class _SaintCrowdBand extends StatelessWidget {
   });
 
   @override
+  State<_SaintCrowdBand> createState() => _SaintCrowdBandState();
+}
+
+class _SaintCrowdBandState extends State<_SaintCrowdBand> {
+  String? _pressedSaintId;
+  String? _focusedSaintId;
+
+  void _setPressed(String saintId, bool pressed) {
+    if (!mounted) return;
+    if (pressed) {
+      if (_pressedSaintId != saintId) {
+        setState(() => _pressedSaintId = saintId);
+      }
+    } else if (_pressedSaintId == saintId) {
+      setState(() => _pressedSaintId = null);
+    }
+  }
+
+  void _setFocused(String saintId, bool focused) {
+    if (!mounted) return;
+    if (focused) {
+      if (_focusedSaintId != saintId) {
+        setState(() => _focusedSaintId = saintId);
+      }
+    } else if (_focusedSaintId == saintId) {
+      setState(() => _focusedSaintId = null);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final rows = widget.rows;
     if (rows.isEmpty) return const SizedBox.shrink();
 
-    final topJitterPad = bandIndex == 0 ? 6.0 : 2.0;
-    final bottomJitterPad = isLastBand ? 8.0 : 2.0;
+    final metrics = widget.metrics;
+    final topJitterPad = widget.bandIndex == 0 ? 12.0 : 4.0;
+    final bottomJitterPad = widget.isLastBand ? 8.0 : 2.0;
     final bandHeight =
         topJitterPad +
         (rows.length - 1) * metrics.rowStride +
         metrics.tileHeight +
         bottomJitterPad;
 
-    final children = <Widget>[];
+    // Two-pass painting per band:
+    // Layer 1 renders all overlapping pixel-art sprites back-to-front so front
+    // rows naturally crowd in front of back rows.
+    // Layer 2 renders all floating name pills above Layer 1 so no saint's halo
+    // or miter ever obscures a neighbor's name pill or hijacks pill taps.
+    final spriteChildren = <Widget>[];
+    final pillChildren = <Widget>[];
+
     for (int localRow = 0; localRow < rows.length; localRow++) {
       final rowSaints = rows[localRow];
       final count = rowSaints.length;
@@ -351,28 +391,55 @@ class _SaintCrowdBand extends StatelessWidget {
             .clamp(0.0, math.max(0.0, bandHeight - metrics.tileHeight))
             .toDouble();
 
-        final isFeastToday = saint.hasFeastOnDate(today.month, today.day);
+        final isFeastToday = saint.hasFeastOnDate(
+          widget.today.month,
+          widget.today.day,
+        );
         final isMary = saint.id == 'mary-mother-of-god';
+        final isPressed = _pressedSaintId == saint.id;
+        final isFocused = _focusedSaintId == saint.id;
+        final spriteSize = (metrics.spriteBaseSize * spriteScale).clamp(
+          44.0,
+          metrics.spriteBaseSize * 1.05,
+        );
 
-        children.add(
+        spriteChildren.add(
           Positioned(
             key: ValueKey('crowd_pos_${saint.id}'),
             left: left,
             top: top,
             width: metrics.tileWidth,
-            height: metrics.tileHeight,
-            child: _CrowdSaintFigure(
+            height: metrics.spriteSlotHeight,
+            child: _CrowdSaintSprite(
               key: ValueKey('crowd_fig_${saint.id}'),
               saint: saint,
-              spriteSize: (metrics.spriteBaseSize * spriteScale).clamp(
-                44.0,
-                metrics.spriteBaseSize * 1.05,
-              ),
-              spriteSlotHeight: metrics.spriteSlotHeight,
-              pillMaxWidth: metrics.pillMaxWidth,
+              spriteSize: spriteSize,
               isFeastToday: isFeastToday,
               isMary: isMary,
-              onTap: () => onSaintTap(saint),
+              pressed: isPressed,
+              onPressedChanged: (p) => _setPressed(saint.id, p),
+              onFocusChanged: (f) => _setFocused(saint.id, f),
+              onTap: () => widget.onSaintTap(saint),
+            ),
+          ),
+        );
+
+        pillChildren.add(
+          Positioned(
+            key: ValueKey('crowd_pill_pos_${saint.id}'),
+            left: left,
+            top: top + metrics.spriteSlotHeight,
+            width: metrics.tileWidth,
+            height: metrics.pillHeight + 2.0,
+            child: _CrowdSaintPill(
+              key: ValueKey('crowd_pill_${saint.id}'),
+              saint: saint,
+              pillMaxWidth: metrics.pillMaxWidth,
+              isFeastToday: isFeastToday,
+              pressed: isPressed,
+              focused: isFocused,
+              onPressedChanged: (p) => _setPressed(saint.id, p),
+              onTap: () => widget.onSaintTap(saint),
             ),
           ),
         );
@@ -380,283 +447,319 @@ class _SaintCrowdBand extends StatelessWidget {
     }
 
     return SizedBox(
-      key: Key('saints_crowd_band_$bandIndex'),
+      key: Key('saints_crowd_band_${widget.bandIndex}'),
       width: metrics.availableWidth,
       height: bandHeight,
-      child: Stack(clipBehavior: Clip.none, children: children),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [...spriteChildren, ...pillChildren],
+      ),
     );
   }
 }
 
-class _CrowdSaintFigure extends StatefulWidget {
+class _CrowdSaintSprite extends StatelessWidget {
   final Saint saint;
   final double spriteSize;
-  final double spriteSlotHeight;
-  final double pillMaxWidth;
   final bool isFeastToday;
   final bool isMary;
+  final bool pressed;
+  final ValueChanged<bool> onPressedChanged;
+  final ValueChanged<bool> onFocusChanged;
   final VoidCallback onTap;
 
-  const _CrowdSaintFigure({
+  const _CrowdSaintSprite({
     super.key,
     required this.saint,
     required this.spriteSize,
-    required this.spriteSlotHeight,
-    required this.pillMaxWidth,
     required this.isFeastToday,
     required this.isMary,
+    required this.pressed,
+    required this.onPressedChanged,
+    required this.onFocusChanged,
     required this.onTap,
   });
-
-  @override
-  State<_CrowdSaintFigure> createState() => _CrowdSaintFigureState();
-}
-
-class _CrowdSaintFigureState extends State<_CrowdSaintFigure> {
-  bool _pressed = false;
-  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final saint = widget.saint;
-    final displayLabel = crowdSaintDisplayName(saint);
     final gold = AppThemeTokens.liturgicalGold;
     final shadowColor = isDark
         ? Colors.black.withValues(alpha: 0.52)
         : const Color(0xFF3E2E14).withValues(alpha: 0.24);
 
-    final pillBg = widget.isFeastToday
-        ? (isDark
-              ? const Color(0xFF2D2412).withValues(alpha: 0.94)
-              : const Color(0xFFFFF6DF).withValues(alpha: 0.96))
-        : theme.colorScheme.surface.withValues(alpha: isDark ? 0.9 : 0.94);
-    final pillBorder = _focused
-        ? theme.colorScheme.primary
-        : widget.isFeastToday
-        ? gold.withValues(alpha: 0.72)
-        : theme.colorScheme.outlineVariant.withValues(
-            alpha: isDark ? 0.35 : 0.45,
-          );
-    final pillBorderWidth = _focused ? 1.8 : 0.7;
-
     final semanticLabel = StringBuffer(saint.name);
     if (saint.isDoctor) {
       semanticLabel.write(', Doctor of the Church');
     }
-    if (widget.isFeastToday) {
+    if (isFeastToday) {
       semanticLabel.write(', Feast Day today');
     }
-
-    final clampedPillScaler = MediaQuery.textScalerOf(
-      context,
-    ).clamp(maxScaleFactor: 2.0);
 
     return Semantics(
       button: true,
       excludeSemantics: true,
       label: semanticLabel.toString(),
-      onTap: widget.onTap,
+      onTap: onTap,
       child: Actions(
         actions: <Type, Action<Intent>>{
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
-              widget.onTap();
+              onTap();
               return null;
             },
           ),
           ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
             onInvoke: (_) {
-              widget.onTap();
+              onTap();
               return null;
             },
           ),
         },
         child: Focus(
-          onFocusChange: (focused) {
-            if (mounted && _focused != focused) {
-              setState(() => _focused = focused);
-            }
-          },
+          onFocusChange: onFocusChanged,
           child: MouseRegion(
             opaque: false,
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
               key: Key('saint_tile_${saint.id}'),
-              // Defer hit-testing to visible sprite & name pill so transparent
-              // margins around overlapping tiles pass taps through to saints behind.
               behavior: HitTestBehavior.deferToChild,
-              onTapDown: (_) {
-                if (mounted) setState(() => _pressed = true);
-              },
-              onTapUp: (_) {
-                if (mounted) setState(() => _pressed = false);
-              },
-              onTapCancel: () {
-                if (mounted) setState(() => _pressed = false);
-              },
-              onTap: widget.onTap,
+              onTapDown: (_) => onPressedChanged(true),
+              onTapUp: (_) => onPressedChanged(false),
+              onTapCancel: () => onPressedChanged(false),
+              onTap: onTap,
               child: AnimatedScale(
-                scale: _pressed ? 0.93 : 1.0,
+                scale: pressed ? 0.93 : 1.0,
                 duration: const Duration(milliseconds: 110),
                 curve: Curves.easeOut,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.start,
+                child: Stack(
+                  alignment: Alignment.bottomCenter,
+                  clipBehavior: Clip.none,
                   children: [
-                    // Sprite stage anchored at a consistent baseline; decorative
-                    // halo and ground shadow ignore pointer events.
-                    SizedBox(
-                      height: widget.spriteSlotHeight,
-                      child: Stack(
-                        alignment: Alignment.bottomCenter,
-                        clipBehavior: Clip.none,
-                        children: [
-                          if (widget.isFeastToday || widget.isMary)
-                            Positioned(
-                              bottom: 3,
-                              child: IgnorePointer(
-                                child: Container(
-                                  width: widget.spriteSize * 1.18,
-                                  height: widget.spriteSize * 1.18,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: RadialGradient(
-                                      colors: [
-                                        (widget.isFeastToday
-                                                ? gold
-                                                : AppThemeTokens.marianBlue)
-                                            .withValues(
-                                              alpha: widget.isFeastToday
-                                                  ? 0.38
-                                                  : 0.24,
-                                            ),
-                                        Colors.transparent,
-                                      ],
-                                      stops: const [0.15, 0.78],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          // True elliptical ground shadow beneath the saint's feet
-                          Positioned(
-                            bottom: 1,
-                            child: IgnorePointer(
-                              child: SizedBox(
-                                width: widget.spriteSize * 0.68,
-                                height: 10,
-                                child: CustomPaint(
-                                  painter: _EllipticalShadowPainter(
-                                    shadowColor,
-                                  ),
-                                ),
+                    if (isFeastToday || isMary)
+                      Positioned(
+                        bottom: 3,
+                        child: IgnorePointer(
+                          child: Container(
+                            width: spriteSize * 1.18,
+                            height: spriteSize * 1.18,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  (isFeastToday
+                                          ? gold
+                                          : AppThemeTokens.marianBlue)
+                                      .withValues(
+                                        alpha: isFeastToday ? 0.38 : 0.24,
+                                      ),
+                                  Colors.transparent,
+                                ],
+                                stops: const [0.15, 0.78],
                               ),
                             ),
                           ),
-                          // Crisp nearest-neighbor 32x32 pixel-art saint
-                          Positioned(
-                            bottom: 4,
-                            child: SizedBox(
-                              width: widget.spriteSize,
-                              height: widget.spriteSize,
-                              child: ColoredBox(
-                                color: Colors.transparent,
-                                child: SaintSpriteImage(
-                                  assetPath: saint.primarySpriteAssetPath,
-                                  size: widget.spriteSize,
-                                  fallbackIcon: saint.categoryIcon,
-                                  fallbackColor: saint.categoryColor(theme),
-                                ),
-                              ),
-                            ),
+                        ),
+                      ),
+                    // True elliptical ground shadow beneath the saint's feet
+                    Positioned(
+                      bottom: 1,
+                      child: IgnorePointer(
+                        child: SizedBox(
+                          width: spriteSize * 0.68,
+                          height: 10,
+                          child: CustomPaint(
+                            painter: _EllipticalShadowPainter(shadowColor),
                           ),
-                          if (widget.isFeastToday)
-                            Positioned(
-                              top: 0,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: gold,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  'FEAST',
-                                  textScaler: const TextScaler.linear(1.0),
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontSize: 8.5,
-                                    height: 1.1,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.6,
-                                    color: const Color(0xFF1A1407),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 1),
-                    // Floating translucent name pill constrained strictly narrower
-                    // than pitch so neighboring labels never cover each other.
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: widget.pillMaxWidth,
-                        ),
-                        child: Container(
-                          key: Key('saint_pill_${saint.id}'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4.5,
-                            vertical: 2,
+                    // Crisp nearest-neighbor 32x32 pixel-art saint (visual
+                    // only — transparent PNG corners ignore pointers so
+                    // densely packed rows never steal neighbor taps).
+                    Positioned(
+                      bottom: 4,
+                      child: IgnorePointer(
+                        child: SizedBox(
+                          width: spriteSize,
+                          height: spriteSize,
+                          child: SaintSpriteImage(
+                            assetPath: saint.primarySpriteAssetPath,
+                            size: spriteSize,
+                            fallbackIcon: saint.categoryIcon,
+                            fallbackColor: saint.categoryColor(theme),
                           ),
-                          decoration: BoxDecoration(
-                            color: pillBg,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: pillBorder,
-                              width: pillBorderWidth,
+                        ),
+                      ),
+                    ),
+                    // Centered hit target matching the drawn figure bounds
+                    Positioned(
+                      bottom: 4,
+                      child: SizedBox(
+                        width: spriteSize * 0.66,
+                        height: spriteSize * 0.86,
+                        child: const ColoredBox(color: Colors.transparent),
+                      ),
+                    ),
+                    if (isFeastToday)
+                      Positioned(
+                        top: -6,
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: gold,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'FEAST',
+                              textScaler: const TextScaler.linear(1.0),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 8.5,
+                                height: 1.1,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                                color: const Color(0xFF1A1407),
+                              ),
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CrowdSaintPill extends StatelessWidget {
+  final Saint saint;
+  final double pillMaxWidth;
+  final bool isFeastToday;
+  final bool pressed;
+  final bool focused;
+  final ValueChanged<bool> onPressedChanged;
+  final VoidCallback onTap;
+
+  const _CrowdSaintPill({
+    super.key,
+    required this.saint,
+    required this.pillMaxWidth,
+    required this.isFeastToday,
+    required this.pressed,
+    required this.focused,
+    required this.onPressedChanged,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final displayLabel = crowdSaintDisplayName(saint);
+    final gold = AppThemeTokens.liturgicalGold;
+
+    final pillBg = isFeastToday
+        ? (isDark
+              ? const Color(0xFF2D2412).withValues(alpha: 0.94)
+              : const Color(0xFFFFF6DF).withValues(alpha: 0.96))
+        : theme.colorScheme.surface.withValues(alpha: isDark ? 0.92 : 0.95);
+    final pillBorder = focused
+        ? theme.colorScheme.primary
+        : isFeastToday
+        ? gold.withValues(alpha: 0.72)
+        : theme.colorScheme.outlineVariant.withValues(
+            alpha: isDark ? 0.35 : 0.45,
+          );
+    final pillBorderWidth = focused ? 1.8 : 0.7;
+
+    final clampedPillScaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 2.0);
+    final textStyle = theme.textTheme.labelSmall?.copyWith(
+      fontSize: 9.0,
+      height: 1.08,
+      letterSpacing: -0.15,
+      fontWeight: isFeastToday ? FontWeight.w700 : FontWeight.w600,
+      color: isFeastToday
+          ? (isDark ? gold : const Color(0xFF7B5608))
+          : theme.colorScheme.onSurface,
+    );
+
+    return ExcludeSemantics(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: MouseRegion(
+          opaque: false,
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.deferToChild,
+            onTapDown: (_) => onPressedChanged(true),
+            onTapUp: (_) => onPressedChanged(false),
+            onTapCancel: () => onPressedChanged(false),
+            onTap: onTap,
+            child: AnimatedScale(
+              scale: pressed ? 0.93 : 1.0,
+              duration: const Duration(milliseconds: 110),
+              curve: Curves.easeOut,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: pillMaxWidth),
+                child: Container(
+                  key: Key('saint_pill_${saint.id}'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3.0,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pillBg,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(
+                      color: pillBorder,
+                      width: pillBorderWidth,
+                    ),
+                  ),
+                  child: saint.isDoctor
+                      ? Text.rich(
+                          TextSpan(
                             children: [
-                              if (saint.isDoctor) ...[
-                                Icon(Icons.star_rounded, size: 10, color: gold),
-                                const SizedBox(width: 2),
-                              ],
-                              Flexible(
-                                child: Text(
-                                  displayLabel,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  textScaler: clampedPillScaler,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontSize: 10.0,
-                                    height: 1.12,
-                                    fontWeight: widget.isFeastToday
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    color: widget.isFeastToday
-                                        ? (isDark
-                                              ? gold
-                                              : const Color(0xFF7B5608))
-                                        : theme.colorScheme.onSurface,
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 1.5,
+                                  ),
+                                  child: Icon(
+                                    Icons.star_rounded,
+                                    size: 9.0,
+                                    color: gold,
                                   ),
                                 ),
                               ),
+                              TextSpan(text: displayLabel),
                             ],
                           ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          textScaler: clampedPillScaler,
+                          style: textStyle,
+                        )
+                      : Text(
+                          displayLabel,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          textScaler: clampedPillScaler,
+                          style: textStyle,
                         ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),

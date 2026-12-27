@@ -113,8 +113,8 @@ void main() {
           availableWidth: 412,
           textScale: 1.0,
         );
-        expect(phone.wideRowCount, equals(5));
-        expect(phone.narrowRowCount, equals(4));
+        expect(phone.wideRowCount, equals(6));
+        expect(phone.narrowRowCount, equals(5));
         expect(phone.tileWidth, greaterThan(phone.pitch));
         expect(phone.pillMaxWidth, lessThan(phone.pitch));
         expect(phone.rowStride, lessThan(phone.tileHeight));
@@ -150,7 +150,7 @@ void main() {
         expect(hugeText.verticalOverlap, lessThan(phone.verticalOverlap));
 
         final sample = List.generate(
-          11,
+          13,
           (i) => Saint(
             id: 'saint-$i',
             name: 'St. Sample $i',
@@ -159,12 +159,12 @@ void main() {
           ),
         );
         final rows = phone.buildRows(sample);
-        expect(rows.map((r) => r.length).toList(), equals([5, 4, 2]));
+        expect(rows.map((r) => r.length).toList(), equals([6, 5, 2]));
       },
     );
 
     testWidgets(
-      'tapping visible name pills in row 0 hits row 0 saints (not hijacked by row 1 overlap)',
+      'tapping visible name pills across dense overlapping rows hits exact saints (no hijacking)',
       (tester) async {
         tester.view.physicalSize = const Size(412, 892);
         tester.view.devicePixelRatio = 1.0;
@@ -191,9 +191,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Tap the visible name pill of every saint in row 0 (indices 0..4)
-        // and row 1 (indices 5..8); each must resolve to that exact saint.
-        for (int i = 0; i < 9; i++) {
+        // Tap the visible name pill of every saint in rows 0, 1, and 2
+        // (6 + 5 + 6 = 17 saints); each must resolve to that exact saint.
+        for (int i = 0; i < 17; i++) {
           tapped = null;
           final pillFinder = find.byKey(Key('saint_pill_${saints[i].id}'));
           expect(pillFinder, findsOneWidget);
