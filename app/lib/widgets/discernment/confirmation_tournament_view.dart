@@ -7,11 +7,13 @@ import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 class ConfirmationTournamentView extends StatelessWidget {
   final TournamentState tournament;
   final ValueChanged<TournamentSeed> onSelectWinner;
+  final VoidCallback? onBackToHub;
 
   const ConfirmationTournamentView({
     super.key,
     required this.tournament,
     required this.onSelectWinner,
+    this.onBackToHub,
   });
 
   @override
@@ -25,6 +27,14 @@ class ConfirmationTournamentView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: onBackToHub != null
+            ? IconButton(
+                key: const Key('discernment_back_to_hub_button'),
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Back to Confirmation Hub',
+                onPressed: onBackToHub,
+              )
+            : null,
         title: const Text('Saint Showdown'),
         actions: [
           IconButton(

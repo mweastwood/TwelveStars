@@ -1,8 +1,9 @@
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/thematic_bookmark_helper.dart';
@@ -22,11 +23,32 @@ class ThematicQuoteBrowserScreen extends StatefulWidget {
   final ThematicPassage? initialPassage;
   final bool embedded;
 
+  /// Optional curated passages (for example, Sacred Scripture quotes on
+  /// Confirmation) to interleave into the initial theme stream — or display
+  /// exclusively when [curatedPassagesOnly] is `true`.
+  final List<ThematicPassage>? curatedPassages;
+
+  /// When `true`, displays only [curatedPassages] until the user switches to
+  /// another stream in the theme picker.
+  final bool curatedPassagesOnly;
+
+  /// Optional title displayed in the header selector while viewing the initial
+  /// curated stream.
+  final String? customStreamTitle;
+
+  /// Optional override for opening a [BiblePassageLink] from a Scripture card
+  /// (defaults to navigating via [GoRouter] to [AppRoutes.biblePath]).
+  final void Function(BiblePassageLink link)? onOpenBibleLink;
+
   const ThematicQuoteBrowserScreen({
     super.key,
     this.initialThemeId,
     this.initialPassage,
     this.embedded = false,
+    this.curatedPassages,
+    this.curatedPassagesOnly = false,
+    this.customStreamTitle,
+    this.onOpenBibleLink,
   });
 
   @override
@@ -37,6 +59,7 @@ class ThematicQuoteBrowserScreen extends StatefulWidget {
 class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     with UserSettingsStateMixin<ThematicQuoteBrowserScreen> {
   late String _selectedThemeId;
+  late bool _isOnCuratedStream;
   late PageController _pageController;
   List<ThematicPassage> _passages = [];
   Map<String, int> _themeCounts = {};
@@ -55,6 +78,9 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
   bool _isOpeningModal = false;
   final Set<String> _inFlightBookmarkKeys = <String>{};
 
+  bool get _hasCuratedPassages =>
+      widget.curatedPassages != null && widget.curatedPassages!.isNotEmpty;
+
   @override
   void onUserSettingsChanged(UserSettings settings) {
     final next = sanitizeReaderFontSize(settings.fontSize);
@@ -68,6 +94,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     super.initState();
     _selectedThemeId =
         widget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
+    _isOnCuratedStream = _hasCuratedPassages;
     _fontSize = sanitizeReaderFontSize(currentSettings.fontSize);
     _pageController = PageController();
     _loadPersistedFontSize();
@@ -86,8 +113,12 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
         (widget.initialPassage != null &&
             oldWidget.initialPassage != null &&
             !_samePassage(widget.initialPassage!, oldWidget.initialPassage!));
-    if (nextTheme != oldTheme || passageChanged) {
+    final curatedChanged =
+        widget.curatedPassagesOnly != oldWidget.curatedPassagesOnly ||
+        !listEquals(widget.curatedPassages, oldWidget.curatedPassages);
+    if (nextTheme != oldTheme || passageChanged || curatedChanged) {
       _selectedThemeId = nextTheme;
+      _isOnCuratedStream = _hasCuratedPassages;
       _hasPinnedInitialPassage = false;
       _loadThemeData(reshuffle: true, pinInitialPassage: true);
     }
@@ -196,11 +227,24 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     final deskCount = await ThematicHelper.getPassageCountForDeskBooks(
       deskIds.toList(),
     );
-    var items = await ThematicHelper.getPassagesForStream(
-      selectedStream,
-      deskBookIds: deskIds.toList(),
-      shuffle: reshuffle,
-    );
+    List<ThematicPassage> items;
+    if (_isOnCuratedStream &&
+        _hasCuratedPassages &&
+        widget.curatedPassagesOnly) {
+      items = List<ThematicPassage>.from(widget.curatedPassages!);
+      if (reshuffle && !pinInitialPassage && items.length > 1) {
+        items.shuffle(ThematicHelper.mockRandom);
+      }
+    } else {
+      items = await ThematicHelper.getPassagesForStream(
+        selectedStream,
+        deskBookIds: deskIds.toList(),
+        shuffle: reshuffle,
+      );
+      if (_isOnCuratedStream && _hasCuratedPassages) {
+        items = _interleaveCurated(widget.curatedPassages!, items);
+      }
+    }
 
     if (pinInitialPassage &&
         !_hasPinnedInitialPassage &&
@@ -230,10 +274,31 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     }
   }
 
+  List<ThematicPassage> _interleaveCurated(
+    List<ThematicPassage> curated,
+    List<ThematicPassage> streamItems,
+  ) {
+    if (curated.isEmpty) return streamItems;
+    if (streamItems.isEmpty) return List<ThematicPassage>.from(curated);
+    final combined = <ThematicPassage>[];
+    int cIdx = 0;
+    int sIdx = 0;
+    while (cIdx < curated.length || sIdx < streamItems.length) {
+      if (cIdx < curated.length) {
+        combined.add(curated[cIdx++]);
+      }
+      for (int k = 0; k < 2 && sIdx < streamItems.length; k++) {
+        combined.add(streamItems[sIdx++]);
+      }
+    }
+    return combined;
+  }
+
   void _selectTheme(String themeId) {
-    if (_selectedThemeId == themeId) return;
+    if (_selectedThemeId == themeId && !_isOnCuratedStream) return;
     setState(() {
       _selectedThemeId = themeId;
+      _isOnCuratedStream = false;
     });
     _loadThemeData(reshuffle: true, pinInitialPassage: false);
   }
@@ -368,7 +433,37 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     }
   }
 
+  void _openBibleLink(BiblePassageLink link) {
+    if (widget.onOpenBibleLink != null) {
+      widget.onOpenBibleLink!(link);
+      return;
+    }
+    final normalized = link.bookName.trim().toLowerCase();
+    BibleBook? matched;
+    for (final b in catholicBooks) {
+      if (b.bookName.toLowerCase() == normalized) {
+        matched = b;
+        break;
+      }
+    }
+    if (matched == null) return;
+    final router = GoRouter.maybeOf(context);
+    final path = AppRoutes.biblePath(
+      bookSlug: AppRoutes.bookSlug(matched),
+      chapter: link.chapter,
+      verse: link.startVerse,
+      endVerse: link.endVerse,
+    );
+    if (router != null) {
+      router.go(path);
+    }
+  }
+
   void _openReaderContext(ThematicPassage passage) {
+    if (passage.bibleLink != null) {
+      _openBibleLink(passage.bibleLink!);
+      return;
+    }
     final target = ThematicBookmarkHelper.resolveReaderLaunchTarget(
       passage,
       fallbackIfMissing: true,
@@ -576,7 +671,12 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final streamTitle = ThematicHelper.getStreamTitle(_selectedThemeId);
+    final streamTitle =
+        (_isOnCuratedStream &&
+            widget.customStreamTitle != null &&
+            widget.customStreamTitle!.isNotEmpty)
+        ? widget.customStreamTitle!
+        : ThematicHelper.getStreamTitle(_selectedThemeId);
     final headerBg = isDark
         ? theme.colorScheme.surface
         : const Color(0xFFFBF8F1);
@@ -594,19 +694,26 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
             },
             itemBuilder: (context, index) {
               final passage = _passages[index];
-              final target = ThematicBookmarkHelper.resolveReaderLaunchTarget(
-                passage,
-                fallbackIfMissing: true,
-              );
+              final isScripture = passage.isScripturePassage;
+              final target = isScripture
+                  ? null
+                  : ThematicBookmarkHelper.resolveReaderLaunchTarget(
+                      passage,
+                      fallbackIfMissing: true,
+                    );
               final resolvedBook = target?.bookItem;
-              final isBookmarked = ThematicBookmarkHelper.isPassageBookmarked(
-                passage,
-                _bookmarks,
-              );
-              final passageComments = ThematicBookmarkHelper.commentsForPassage(
-                passage,
-                _comments,
-              );
+              final isBookmarked = isScripture
+                  ? false
+                  : ThematicBookmarkHelper.isPassageBookmarked(
+                      passage,
+                      _bookmarks,
+                    );
+              final passageComments = isScripture
+                  ? const <UserComment>[]
+                  : ThematicBookmarkHelper.commentsForPassage(
+                      passage,
+                      _comments,
+                    );
               final isOnDesk =
                   resolvedBook != null &&
                   _deskBookIds.contains(resolvedBook.id);
@@ -622,11 +729,19 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
                 noteCount: passageComments.length,
                 fontSize: _fontSize,
                 progressFraction: progress,
-                onToggleBookmark: () => _toggleBookmark(passage),
+                onToggleBookmark: () {
+                  if (!isScripture) {
+                    _toggleBookmark(passage);
+                  }
+                },
                 onOpenReaderContext: () => _openReaderContext(passage),
-                onShowSaintDetails: _showSaintSheet,
-                onOpenBookSheet: () => _openBookDetailSheet(passage),
-                onOpenNotes: () => _openPassageNotesSheet(passage),
+                onShowSaintDetails: isScripture ? null : _showSaintSheet,
+                onOpenBookSheet: isScripture
+                    ? null
+                    : () => _openBookDetailSheet(passage),
+                onOpenNotes: isScripture
+                    ? null
+                    : () => _openPassageNotesSheet(passage),
                 onShare: () => _copyPassage(passage),
                 onSelectTheme: _selectTheme,
               );

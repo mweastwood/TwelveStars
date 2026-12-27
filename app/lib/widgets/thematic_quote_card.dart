@@ -134,6 +134,7 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
   }
 
   void _handleDoubleTap() {
+    if (widget.passage.isScripturePassage) return;
     if (!widget.isBookmarked) {
       widget.onToggleBookmark();
     }
@@ -142,6 +143,16 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
 
   LibraryBookItem _effectiveBook() {
     if (widget.resolvedBook != null) return widget.resolvedBook!;
+    if (widget.passage.isScripturePassage) {
+      return LibraryBookItem(
+        id: 'sacred-scripture',
+        title: widget.passage.bookTitle,
+        subtitle: widget.passage.author,
+        category: 'Sacred Scripture',
+        author: widget.passage.author,
+        description: '',
+      );
+    }
     final target = ThematicBookmarkHelper.resolveReaderLaunchTarget(
       widget.passage,
       fallbackIfMissing: true,
@@ -578,55 +589,79 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                                     child: Column(
                                       mainAxisAlignment: MainAxisAlignment.end,
                                       children: [
-                                        _RailBookCoverAction(
-                                          key: const Key(
-                                            'folio_rail_book_cover',
-                                          ),
-                                          bookItem: bookItem,
-                                          isOnDesk: widget.isOnDesk,
-                                          labelColor: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                          onTap:
-                                              widget.onOpenBookSheet ??
-                                              widget.onOpenReaderContext,
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Semantics(
-                                          button: true,
-                                          toggled: widget.isBookmarked,
-                                          child: _RailIconAction(
+                                        if (!widget
+                                            .passage
+                                            .isScripturePassage) ...[
+                                          _RailBookCoverAction(
                                             key: const Key(
-                                              'folio_rail_star_button',
+                                              'folio_rail_book_cover',
                                             ),
-                                            icon: widget.isBookmarked
-                                                ? Icons.star_rounded
-                                                : Icons.star_border_rounded,
-                                            label: widget.isBookmarked
-                                                ? 'Saved'
-                                                : 'Star',
-                                            tooltip: widget.isBookmarked
-                                                ? 'Remove from favorites'
-                                                : 'Save to favorites',
-                                            iconColor: widget.isBookmarked
-                                                ? starColor
-                                                : theme.colorScheme.onSurface,
-                                            bgColor: widget.isBookmarked
-                                                ? starColor.withValues(
-                                                    alpha: 0.14,
-                                                  )
-                                                : railChipBg,
-                                            borderColor: widget.isBookmarked
-                                                ? starColor.withValues(
-                                                    alpha: 0.55,
-                                                  )
-                                                : hairlineBorder,
+                                            bookItem: bookItem,
+                                            isOnDesk: widget.isOnDesk,
                                             labelColor: theme
                                                 .colorScheme
                                                 .onSurfaceVariant,
-                                            onTap: widget.onToggleBookmark,
+                                            onTap:
+                                                widget.onOpenBookSheet ??
+                                                widget.onOpenReaderContext,
                                           ),
-                                        ),
+                                          const SizedBox(height: 12),
+                                          Semantics(
+                                            button: true,
+                                            toggled: widget.isBookmarked,
+                                            child: _RailIconAction(
+                                              key: const Key(
+                                                'folio_rail_star_button',
+                                              ),
+                                              icon: widget.isBookmarked
+                                                  ? Icons.star_rounded
+                                                  : Icons.star_border_rounded,
+                                              label: widget.isBookmarked
+                                                  ? 'Saved'
+                                                  : 'Star',
+                                              tooltip: widget.isBookmarked
+                                                  ? 'Remove from favorites'
+                                                  : 'Save to favorites',
+                                              iconColor: widget.isBookmarked
+                                                  ? starColor
+                                                  : theme.colorScheme.onSurface,
+                                              bgColor: widget.isBookmarked
+                                                  ? starColor.withValues(
+                                                      alpha: 0.14,
+                                                    )
+                                                  : railChipBg,
+                                              borderColor: widget.isBookmarked
+                                                  ? starColor.withValues(
+                                                      alpha: 0.55,
+                                                    )
+                                                  : hairlineBorder,
+                                              labelColor: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                              onTap: widget.onToggleBookmark,
+                                            ),
+                                          ),
+                                        ] else ...[
+                                          _RailIconAction(
+                                            key: const Key(
+                                              'folio_rail_bible_button',
+                                            ),
+                                            icon: Icons.menu_book_rounded,
+                                            label: 'Bible',
+                                            tooltip: 'Open in Bible',
+                                            iconColor: accentColor,
+                                            bgColor: accentColor.withValues(
+                                              alpha: 0.12,
+                                            ),
+                                            borderColor: accentColor.withValues(
+                                              alpha: 0.4,
+                                            ),
+                                            labelColor: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            onTap: widget.onOpenReaderContext,
+                                          ),
+                                        ],
                                         if (widget.onOpenNotes != null) ...[
                                           const SizedBox(height: 10),
                                           _RailIconAction(
@@ -793,12 +828,16 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                             ),
                           ),
                           onPressed: widget.onOpenReaderContext,
-                          icon: const Icon(
-                            Icons.auto_stories_rounded,
+                          icon: Icon(
+                            widget.passage.isScripturePassage
+                                ? Icons.menu_book_rounded
+                                : Icons.auto_stories_rounded,
                             size: 16,
                           ),
-                          label: const Text(
-                            'Read in Context',
+                          label: Text(
+                            widget.passage.isScripturePassage
+                                ? 'Read in Bible'
+                                : 'Read in Context',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
