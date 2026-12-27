@@ -353,10 +353,16 @@ class _SearchScreenState extends State<SearchScreen> {
     final book = resolved?.book;
     if (book == null) return;
 
-    final snippetText = item.snippetSpans.map((s) => s.text).join().trim();
-    final highlightText = snippetText.isNotEmpty
-        ? snippetText
-        : (item.keyExcerpt.trim().isNotEmpty ? item.keyExcerpt.trim() : null);
+    final String? highlightText;
+    if (item.corpus == SearchCorpus.notes && !item.isPersonalFavorite) {
+      final summaryText = item.summary.trim();
+      highlightText = summaryText.isNotEmpty ? summaryText : null;
+    } else {
+      final snippetText = item.snippetSpans.map((s) => s.text).join().trim();
+      highlightText = snippetText.isNotEmpty
+          ? snippetText
+          : (item.keyExcerpt.trim().isNotEmpty ? item.keyExcerpt.trim() : null);
+    }
 
     if (widget.onSelectLibraryResult != null &&
         widget.bookIdFilter != null &&

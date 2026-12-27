@@ -226,6 +226,10 @@ void main() {
         expect(readerWidget.initialSectionId, equals('lesson_01'));
         expect(readerWidget.initialQuestionNumber, equals(1));
         expect(readerWidget.initialItemIndex, equals(2));
+        expect(
+          readerWidget.initialHighlightText,
+          equals('Who made the world?'),
+        );
       },
     );
 
@@ -281,6 +285,7 @@ void main() {
         );
         expect(readerWidget.initialVolumeKey, isNull);
         expect(readerWidget.initialSectionId, equals('sec_faith'));
+        expect(readerWidget.initialHighlightText, equals('Snippet'));
       },
     );
 

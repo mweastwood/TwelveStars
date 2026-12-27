@@ -1365,5 +1365,98 @@ void main() {
         expect(find.text('10'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'persisted savedPos does not override deep-link with initialItemIndex/initialHighlightText',
+      (tester) async {
+        await tester.runAsync(() async {
+          await LibraryHelper.loadBookData(
+            'assets/catechism/json/baltimore_1.json',
+          );
+          final adapter = LibraryReaderAdapter(
+            bookItem: testBookItem,
+            assetPath: 'assets/catechism/json/baltimore_1.json',
+            volumeKey: 'baltimore_1',
+          );
+          await adapter.saveReadingPosition(
+            sectionIndex: 5,
+            sectionId: 'sec_6',
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LibraryReaderScreen(
+              bookItem: testBookItem,
+              initialAssetPath: 'assets/catechism/json/baltimore_1.json',
+              initialVolumeKey: 'baltimore_1',
+              initialItemIndex: 0,
+              initialHighlightText: 'Our Father',
+              navigationSessionId: 'deep_item_only',
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        // Should stay on Section 1 of N (index 0) rather than restoring savedPos section 6.
+        expect(find.textContaining('Section 1 of '), findsOneWidget);
+        expect(find.textContaining('Section 6 of '), findsNothing);
+
+        await tester.pump(const Duration(seconds: 6));
+      },
+    );
+
+    testWidgets(
+      'manual volume switch after initial deep-link does not re-trigger initial highlight on new volume',
+      (tester) async {
+        await tester.runAsync(() async {
+          await LibraryHelper.loadBookData(
+            'assets/catechism/json/baltimore_1.json',
+          );
+          await LibraryHelper.loadBookData(
+            'assets/catechism/json/baltimore_2.json',
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LibraryReaderScreen(
+              bookItem: testBookItem,
+              initialVolumeKey: 'baltimore_1',
+              initialSectionId: 'sec_2',
+              initialQuestionNumber: 1,
+              navigationSessionId: 'init_vol1',
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        // Expire the initial temporary highlight first.
+        await tester.pump(const Duration(seconds: 6));
+
+        // Manually switch to Volume 2 via the Edition selector bar.
+        expect(find.text('No. 2'), findsOneWidget);
+        await tester.tap(find.text('No. 2'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        // Switching manually must land on Section 1 of No. 2 with zero temporary highlight boxes.
+        expect(find.textContaining('Section 1 of '), findsOneWidget);
+        final highlightedBoxes = tester
+            .widgetList<Container>(find.byType(Container))
+            .where((c) {
+              final dec = c.decoration;
+              return dec is BoxDecoration &&
+                  dec.borderRadius == BorderRadius.circular(8) &&
+                  dec.color != null &&
+                  dec.color != Colors.transparent &&
+                  c.padding ==
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2);
+            });
+        expect(highlightedBoxes, isEmpty);
+      },
+    );
   });
 }

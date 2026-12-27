@@ -636,6 +636,86 @@ void main() {
     );
 
     testWidgets(
+      'forwards quoted passage summary instead of user comment text for SearchCorpus.notes library results',
+      (tester) async {
+        String? capturedHighlightText;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SearchScreen(
+              initialQuery: 'reflection',
+              bookIdFilter: 'irenaeus_against_heresies',
+              bookTitleFilter: 'Against Heresies',
+              autofocus: false,
+              onSelectLibraryResult:
+                  (
+                    book, {
+                    String? volumeKey,
+                    String? assetPath,
+                    String? sectionId,
+                    int? sectionIndex,
+                    int? itemIndex,
+                    int? questionNumber,
+                    String? highlightText,
+                  }) {
+                    capturedHighlightText = highlightText;
+                  },
+              searchRunnerOverride:
+                  ({
+                    required String query,
+                    SearchCorpus? corpusFilter,
+                    SearchEra? eraFilter,
+                    String? bookIdFilter,
+                    SearchSortMode sortMode = SearchSortMode.relevance,
+                    String activeBibleTranslation = 'cpdv',
+                    String activePrayerLanguage = 'english',
+                    String verseSystem = 'vulgate',
+                    bool includePersonalNotes = true,
+                  }) async => const SearchResponse(
+                    query: 'reflection',
+                    results: [
+                      SearchResultItem(
+                        docId: -100001,
+                        corpus: SearchCorpus.notes,
+                        groupKey: 'note:1',
+                        lang: 'en',
+                        translation: 'note',
+                        era: SearchEra.modern,
+                        eraYear: 2026,
+                        bookId: 'irenaeus_against_heresies_book4',
+                        sectionId: 'sec_irenaeus_book4_32',
+                        chapter: 31,
+                        verse: 0,
+                        title: 'Against Heresies: Book IV',
+                        subtitle: 'Personal Note',
+                        body: 'My personal reflection on apostolic succession',
+                        summary:
+                            'And then shall every word also seem consistent to him.',
+                        snippetSpans: [
+                          SearchSnippetSpan('My personal '),
+                          SearchSnippetSpan('reflection', isMatch: true),
+                          SearchSnippetSpan(' on apostolic succession'),
+                        ],
+                        score: -4.0,
+                      ),
+                    ],
+                  ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Against Heresies: Book IV'));
+        await tester.pumpAndSettle();
+
+        expect(
+          capturedHighlightText,
+          equals('And then shall every word also seem consistent to him.'),
+        );
+      },
+    );
+
+    testWidgets(
       'SummaOneBoxCard renders cleanly without overflow at 320px width and 2.0x text scale',
       (tester) async {
         tester.view.physicalSize = const Size(320, 800);

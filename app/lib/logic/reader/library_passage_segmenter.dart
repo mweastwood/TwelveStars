@@ -72,6 +72,10 @@ class SegmentedBookSection {
   /// as *1 Clement*, *The Didache*, or short aphoristic chapters).
   final bool showParagraphMarkers;
 
+  /// Whether sequential paragraph prefixes (`1. `, `2. `, ...) were stripped
+  /// from prose rows during segmentation.
+  final bool strippedSequentialPrefixes;
+
   final Map<int, int> firstDisplayIndexBySourceItem;
   final Map<int, ({int start, int end})> displayRangeBySourceItem;
   final Map<int, int> firstDisplayIndexByQuestionNumber;
@@ -84,6 +88,7 @@ class SegmentedBookSection {
     required this.paragraphCount,
     required this.estimatedMinutes,
     required this.showParagraphMarkers,
+    required this.strippedSequentialPrefixes,
     required this.firstDisplayIndexBySourceItem,
     required this.displayRangeBySourceItem,
     required this.firstDisplayIndexByQuestionNumber,
@@ -167,13 +172,15 @@ class SegmentedBookSection {
           if (strictInItem != null) return strictInItem;
 
           // Stage 2: Strict match across the whole section (handles multi-paragraph
-          // thematic windows where keyExcerpt comes from an adjacent itemIndex).
+          // thematic windows where keyExcerpt comes from an adjacent itemIndex),
+          // preferring the match closest to itemIndex if a phrase repeats.
           if (rows.length > (range.end - range.start + 1)) {
             final strictInSection = _matchHighlightRangeStrict(
               0,
               rows.length - 1,
               highlightText,
               minQueryLength: 20,
+              preferredRow: range.start,
             );
             if (strictInSection != null) return strictInSection;
           }
@@ -217,27 +224,144 @@ class SegmentedBookSection {
   );
   static final RegExp _internalEllipsisRegex = RegExp(r'(?:\.\.\.|…)');
   static final RegExp _whitespaceCollapseRegex = RegExp(r'\s+');
-  static final RegExp _nonAlnumRegex = RegExp(r'[^a-z0-9]+');
+  static final RegExp _combiningMarksRegex = RegExp(
+    r'[\u0300-\u036F\u1DC0-\u1DFF]',
+  );
+  static final RegExp _nonAlnumRegex = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+  static final RegExp _leadingNumericPrefixRegex = RegExp(r'^\d+\.\s+');
 
-  static String _normalizeForMatching(String input) {
+  static const Set<String> _fuzzyStopWords = {
+    'that',
+    'this',
+    'with',
+    'from',
+    'they',
+    'them',
+    'their',
+    'there',
+    'these',
+    'those',
+    'which',
+    'what',
+    'when',
+    'where',
+    'have',
+    'hath',
+    'been',
+    'were',
+    'will',
+    'shall',
+    'should',
+    'would',
+    'could',
+    'into',
+    'unto',
+    'upon',
+    'also',
+    'then',
+    'than',
+    'such',
+    'more',
+    'most',
+    'some',
+    'only',
+    'very',
+    'even',
+    'both',
+    'each',
+    'much',
+    'many',
+    'other',
+    'being',
+    'through',
+  };
+
+  static String _stripHtmlAndEdgeEllipses(String input) {
     return input
         .replaceAll(_htmlTagRegex, ' ')
+        .replaceAll('\u00A0', ' ')
+        .trim()
+        .replaceAll(_edgeEllipsisRegex, '')
+        .replaceAll(_whitespaceCollapseRegex, ' ')
+        .trim();
+  }
+
+  static String _foldLatinDiacriticsAndLigatures(String input) {
+    final withoutCombining = input.replaceAll(_combiningMarksRegex, '');
+    final sb = StringBuffer();
+    for (int i = 0; i < withoutCombining.length; i++) {
+      final ch = withoutCombining[i];
+      switch (ch) {
+        case 'æ':
+          sb.write('ae');
+        case 'œ':
+          sb.write('oe');
+        case 'ß':
+          sb.write('ss');
+        case 'à':
+        case 'á':
+        case 'â':
+        case 'ã':
+        case 'ä':
+        case 'å':
+        case 'ā':
+          sb.write('a');
+        case 'è':
+        case 'é':
+        case 'ê':
+        case 'ë':
+        case 'ē':
+          sb.write('e');
+        case 'ì':
+        case 'í':
+        case 'î':
+        case 'ï':
+        case 'ī':
+          sb.write('i');
+        case 'ò':
+        case 'ó':
+        case 'ô':
+        case 'õ':
+        case 'ö':
+        case 'ø':
+        case 'ō':
+          sb.write('o');
+        case 'ù':
+        case 'ú':
+        case 'û':
+        case 'ü':
+        case 'ū':
+          sb.write('u');
+        case 'ç':
+          sb.write('c');
+        case 'ñ':
+          sb.write('n');
+        case 'ý':
+        case 'ÿ':
+          sb.write('y');
+        default:
+          sb.write(ch);
+      }
+    }
+    return sb.toString();
+  }
+
+  static String _normalizeForMatching(String input) {
+    return _stripHtmlAndEdgeEllipses(input)
         .replaceAll('\u2018', "'")
         .replaceAll('\u2019', "'")
         .replaceAll('\u201C', '"')
         .replaceAll('\u201D', '"')
         .replaceAll('\u2013', '-')
         .replaceAll('\u2014', '-')
-        .replaceAll('\u00A0', ' ')
-        .trim()
-        .replaceAll(_edgeEllipsisRegex, '')
-        .replaceAll(_whitespaceCollapseRegex, ' ')
-        .trim()
         .toLowerCase();
   }
 
   static String _normalizeAlnum(String input) {
-    return _normalizeForMatching(input).replaceAll(_nonAlnumRegex, ' ').trim();
+    return _foldLatinDiacriticsAndLigatures(_normalizeForMatching(input))
+        .replaceAll(_nonAlnumRegex, ' ')
+        .replaceAll(_whitespaceCollapseRegex, ' ')
+        .trim();
   }
 
   String _rowSearchText(LibraryDisplayRow row) {
@@ -253,16 +377,11 @@ class SegmentedBookSection {
     return row.text;
   }
 
-  ({int start, int end})? _matchContiguousNormalized(
+  _NormalizedRowBuffer _buildNormalizedBuffer(
     int startRow,
     int endRow,
-    String query,
-    String Function(String) normalizer, {
-    int minQueryLength = 1,
-  }) {
-    final normQuery = normalizer(query);
-    if (normQuery.length < minQueryLength) return null;
-
+    String Function(String) normalizer,
+  ) {
     final spans = <({int rowIdx, int charStart, int charEnd})>[];
     final buffer = StringBuffer();
     for (int d = startRow; d <= endRow; d++) {
@@ -273,23 +392,23 @@ class SegmentedBookSection {
       buffer.write(normRow);
       spans.add((rowIdx: d, charStart: cStart, charEnd: buffer.length));
     }
-    if (spans.isEmpty) return null;
+    return _NormalizedRowBuffer(buffer.toString(), spans);
+  }
 
-    final joined = buffer.toString();
-    final matchStartChar = joined.indexOf(normQuery);
-    if (matchStartChar < 0) return null;
-    final matchEndChar = matchStartChar + normQuery.length - 1;
-
-    int? firstRow;
-    int? lastRow;
-    for (final span in spans) {
-      if (span.charEnd <= matchStartChar) continue;
-      if (span.charStart > matchEndChar) break;
-      firstRow ??= span.rowIdx;
-      lastRow = span.rowIdx;
+  List<String> _buildQueryCandidates(String highlightText) {
+    final cleaned = _stripHtmlAndEdgeEllipses(highlightText);
+    if (cleaned.isEmpty) return const [];
+    final candidates = <String>[cleaned];
+    if (strippedSequentialPrefixes) {
+      final match = _leadingNumericPrefixRegex.firstMatch(cleaned);
+      if (match != null && match.end < cleaned.length) {
+        final withoutPrefix = cleaned.substring(match.end).trimLeft();
+        if (withoutPrefix.isNotEmpty && withoutPrefix != cleaned) {
+          candidates.add(withoutPrefix);
+        }
+      }
     }
-    if (firstRow == null || lastRow == null) return null;
-    return (start: firstRow, end: lastRow);
+    return candidates;
   }
 
   ({int start, int end})? _matchHighlightRangeStrict(
@@ -297,69 +416,84 @@ class SegmentedBookSection {
     int endRow,
     String highlightText, {
     int minQueryLength = 1,
+    int? preferredRow,
   }) {
-    // Pass 1: Normalized text contiguous match (handles single & multi-row).
-    final exact = _matchContiguousNormalized(
+    final candidates = _buildQueryCandidates(highlightText);
+    if (candidates.isEmpty) return null;
+
+    // Pass 1: Normalized text contiguous match (built once across startRow..endRow).
+    final exactBuffer = _buildNormalizedBuffer(
       startRow,
       endRow,
-      highlightText,
       _normalizeForMatching,
-      minQueryLength: minQueryLength,
     );
-    if (exact != null) return exact;
+    for (final candidate in candidates) {
+      final normQuery = _normalizeForMatching(candidate);
+      final exact = exactBuffer.findMatch(
+        normQuery,
+        minQueryLength: minQueryLength,
+        preferredRow: preferredRow,
+      );
+      if (exact != null) return exact;
+    }
 
-    // Pass 2: Punctuation-insensitive alphanumeric contiguous match.
-    final alnum = _matchContiguousNormalized(
+    // Pass 2: Punctuation-insensitive Unicode/diacritic-folded contiguous match
+    // (buffer built once and reused for Pass 3).
+    final alnumBuffer = _buildNormalizedBuffer(
       startRow,
       endRow,
-      highlightText,
       _normalizeAlnum,
-      minQueryLength: minQueryLength,
     );
-    if (alnum != null) return alnum;
+    for (final candidate in candidates) {
+      final normQuery = _normalizeAlnum(candidate);
+      final alnum = alnumBuffer.findMatch(
+        normQuery,
+        minQueryLength: minQueryLength,
+        preferredRow: preferredRow,
+      );
+      if (alnum != null) return alnum;
+    }
 
-    // Pass 3: Snippets with internal ellipses ("...").
-    if (_internalEllipsisRegex.hasMatch(highlightText)) {
-      final chunkMinLen = minQueryLength > 12 ? minQueryLength : 12;
-      final chunks = highlightText
+    // Pass 3: Snippets with genuine internal ellipses ("..."), reusing alnumBuffer.
+    final chunkMinLen = minQueryLength > 12 ? minQueryLength : 12;
+    for (final candidate in candidates) {
+      if (!_internalEllipsisRegex.hasMatch(candidate)) continue;
+      final chunks = candidate
           .split(_internalEllipsisRegex)
           .map(_normalizeAlnum)
           .where((c) => c.length >= chunkMinLen)
           .toList(growable: false);
-      if (chunks.isNotEmpty) {
-        int? firstRow;
-        int? lastRow;
-        for (final chunk in chunks) {
-          final m = _matchContiguousNormalized(
-            firstRow ?? startRow,
-            endRow,
-            chunk,
-            _normalizeAlnum,
-            minQueryLength: chunkMinLen,
-          );
-          if (m != null) {
-            firstRow ??= m.start;
-            lastRow = m.end;
-          }
+      if (chunks.length < 2) continue;
+
+      int? firstRow;
+      int? lastRow;
+      for (final chunk in chunks) {
+        final m = alnumBuffer.findMatch(
+          chunk,
+          minQueryLength: chunkMinLen,
+          minRow: lastRow ?? startRow,
+          preferredRow: firstRow == null ? preferredRow : lastRow,
+        );
+        if (m != null) {
+          firstRow ??= m.start;
+          lastRow = (lastRow == null || m.end > lastRow) ? m.end : lastRow;
         }
-        if (firstRow != null && lastRow != null) {
-          if (lastRow - firstRow <= 5) {
-            return (start: firstRow, end: lastRow);
-          }
-          // If separate chunks matched far apart across a long section,
-          // anchor on the longest chunk instead of highlighting a huge span.
-          final sortedByLength = List<String>.from(chunks)
-            ..sort((a, b) => b.length.compareTo(a.length));
-          for (final chunk in sortedByLength) {
-            final m = _matchContiguousNormalized(
-              startRow,
-              endRow,
-              chunk,
-              _normalizeAlnum,
-              minQueryLength: chunkMinLen,
-            );
-            if (m != null) return m;
-          }
+      }
+      if (firstRow != null && lastRow != null) {
+        if (lastRow - firstRow <= 5) {
+          return (start: firstRow, end: lastRow);
+        }
+        // If separate chunks matched far apart across a long section,
+        // anchor on the longest chunk instead of highlighting a huge span.
+        final sortedByLength = List<String>.from(chunks)
+          ..sort((a, b) => b.length.compareTo(a.length));
+        for (final chunk in sortedByLength) {
+          final m = alnumBuffer.findMatch(
+            chunk,
+            minQueryLength: chunkMinLen,
+            preferredRow: preferredRow,
+          );
+          if (m != null) return m;
         }
       }
     }
@@ -376,8 +510,13 @@ class SegmentedBookSection {
     final allTokens = _normalizeAlnum(
       highlightText,
     ).split(' ').where((w) => w.isNotEmpty).toList();
+    final contentTokens = allTokens
+        .where((w) => w.length >= 4 && !_fuzzyStopWords.contains(w))
+        .toSet();
     final longTokens = allTokens.where((w) => w.length >= 4).toSet();
-    final queryWords = longTokens.length >= 2 ? longTokens : allTokens.toSet();
+    final queryWords = contentTokens.length >= 2
+        ? contentTokens
+        : (longTokens.length >= 2 ? longTokens : allTokens.toSet());
     if (queryWords.isEmpty) return null;
 
     int? bestRow;
@@ -428,6 +567,113 @@ class SegmentedBookSection {
       }
     }
     return bestSub;
+  }
+}
+
+class _NormalizedRowBuffer {
+  static final RegExp _wordCharRegex = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+  final String joined;
+  final List<({int rowIdx, int charStart, int charEnd})> spans;
+
+  const _NormalizedRowBuffer(this.joined, this.spans);
+
+  bool _isWordBoundary(int charStart, int charEndExclusive) {
+    final startOk =
+        charStart == 0 || !_wordCharRegex.hasMatch(joined[charStart - 1]);
+    if (!startOk) return false;
+    final endOk =
+        charEndExclusive >= joined.length ||
+        !_wordCharRegex.hasMatch(joined[charEndExclusive]);
+    return endOk;
+  }
+
+  ({int start, int end})? _spanRangeFor(int matchStartChar, int matchEndChar) {
+    int? firstRow;
+    int? lastRow;
+    for (final span in spans) {
+      if (span.charEnd <= matchStartChar) continue;
+      if (span.charStart > matchEndChar) break;
+      firstRow ??= span.rowIdx;
+      lastRow = span.rowIdx;
+    }
+    if (firstRow == null || lastRow == null) return null;
+    return (start: firstRow, end: lastRow);
+  }
+
+  ({int start, int end})? findMatch(
+    String normQuery, {
+    int minQueryLength = 1,
+    int? minRow,
+    int? preferredRow,
+  }) {
+    if (normQuery.length < minQueryLength || spans.isEmpty) return null;
+
+    int searchFrom = 0;
+    if (minRow != null) {
+      int? offset;
+      for (final span in spans) {
+        if (span.rowIdx >= minRow) {
+          offset = span.charStart;
+          break;
+        }
+      }
+      if (offset == null) return null;
+      searchFrom = offset;
+    }
+
+    ({int start, int end})? bestBoundary;
+    int bestBoundaryDist = 1 << 30;
+    ({int start, int end})? bestRaw;
+    int bestRawDist = 1 << 30;
+
+    int pos = searchFrom;
+    while (pos <= joined.length - normQuery.length) {
+      final idx = joined.indexOf(normQuery, pos);
+      if (idx < 0) break;
+      final endExclusive = idx + normQuery.length;
+      final range = _spanRangeFor(idx, endExclusive - 1);
+      if (range != null) {
+        final dist = preferredRow != null
+            ? (range.start - preferredRow).abs()
+            : 0;
+        if (_isWordBoundary(idx, endExclusive)) {
+          final isBetter =
+              bestBoundary == null ||
+              dist < bestBoundaryDist ||
+              (dist == bestBoundaryDist &&
+                  preferredRow != null &&
+                  bestBoundary.start < preferredRow &&
+                  range.start >= preferredRow);
+          if (isBetter) {
+            bestBoundary = range;
+            bestBoundaryDist = dist;
+            if (preferredRow == null || dist == 0) {
+              return bestBoundary;
+            }
+          }
+        } else {
+          final isBetterRaw =
+              bestRaw == null ||
+              dist < bestRawDist ||
+              (dist == bestRawDist &&
+                  preferredRow != null &&
+                  bestRaw.start < preferredRow &&
+                  range.start >= preferredRow);
+          if (isBetterRaw) {
+            bestRaw = range;
+            bestRawDist = dist;
+          }
+        }
+      }
+      pos = idx + 1;
+    }
+
+    if (bestBoundary != null) return bestBoundary;
+    // Allow raw substring fallback only for longer snippets (e.g. clipped KWIC
+    // excerpts); short queries must match on word boundaries to avoid mid-word
+    // false positives like "son" matching "person".
+    return normQuery.length >= 12 ? bestRaw : null;
   }
 }
 
@@ -684,6 +930,7 @@ class LibraryPassageSegmenter {
       paragraphCount: paragraphCount,
       estimatedMinutes: estimatedMinutes,
       showParagraphMarkers: showParagraphMarkers,
+      strippedSequentialPrefixes: stripScraperNumbers,
       firstDisplayIndexBySourceItem: Map.unmodifiable(firstBySource),
       displayRangeBySourceItem: Map.unmodifiable(rangeBySource),
       firstDisplayIndexByQuestionNumber: Map.unmodifiable(firstByQuestion),

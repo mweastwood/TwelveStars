@@ -353,10 +353,15 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
 
     try {
       BookReadingPosition? savedPos;
+      final hasInitialHighlightText =
+          widget.initialHighlightText != null &&
+          widget.initialHighlightText!.trim().isNotEmpty;
       if (isInitialLoad &&
           widget.initialSectionIndex == null &&
           widget.initialSectionId == null &&
-          widget.initialQuestionNumber == null) {
+          widget.initialQuestionNumber == null &&
+          widget.initialItemIndex == null &&
+          !hasInitialHighlightText) {
         savedPos = await _adapter.getReadingPosition();
         if (!mounted || generation != _loadGeneration) return;
       }
@@ -432,7 +437,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
           navigationSessionId:
               'volswitch_${DateTime.now().microsecondsSinceEpoch}',
         );
-      } else {
+      } else if (isInitialLoad) {
         _scrollToAndHighlightTarget();
       }
     } catch (e) {
