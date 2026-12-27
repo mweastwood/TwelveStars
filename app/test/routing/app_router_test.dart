@@ -12,9 +12,11 @@ import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/logic/conscience/examination_draft_controller.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/bible_tab.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
+import 'package:twelve_stars/screens/examination_of_conscience_screen.dart';
 import 'package:twelve_stars/screens/home_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/missal_tab.dart';
@@ -607,6 +609,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.byType(ConfirmationDiscernmentScreen), findsOneWidget);
+
+      ExaminationDraftController.skipPersistenceForTesting = true;
+      ExaminationDraftController.instance.resetForTesting();
+      addTearDown(() {
+        ExaminationDraftController.skipPersistenceForTesting = false;
+        ExaminationDraftController.instance.resetForTesting();
+      });
+
+      router.go(AppRoutes.examination);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byType(ExaminationOfConscienceScreen), findsOneWidget);
 
       router.go(AppRoutes.rosary);
       await tester.pump();

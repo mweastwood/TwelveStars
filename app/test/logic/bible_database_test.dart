@@ -277,7 +277,7 @@ void main() {
 
   group('Book Reading Position Operations', () {
     test('save and get book reading positions', () async {
-      expect(testDb.schemaVersion, equals(23));
+      expect(testDb.schemaVersion, equals(24));
 
       await testDb.saveBookReadingPosition(
         bookId: 'baltimore_catechism',
@@ -312,7 +312,7 @@ void main() {
 
   group('Library Bookmarks Operations', () {
     test('save, get, and delete library bookmarks in BibleDatabase', () async {
-      expect(testDb.schemaVersion, equals(23));
+      expect(testDb.schemaVersion, equals(24));
 
       final now = DateTime.now();
       await testDb.saveLibraryBookmark(
@@ -610,7 +610,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -702,7 +702,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -804,7 +804,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         final readings = await migratedDb.getReadings('feast_all_saints');
         expect(readings, isNotEmpty);
@@ -906,7 +906,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         final initialSettings = UserSettings(
           angelusReminderEnabled: true,
@@ -1042,7 +1042,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         final settings = UserSettings(
           bibleRibbons: [
@@ -1177,7 +1177,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         // Verses should be cleared by the v17 migration to force reseed
         final verses = await migratedDb.select(migratedDb.bibleVerses).get();
@@ -1240,7 +1240,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         final indexResult = await migratedDb
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -1291,7 +1291,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         // Verses should be cleared by the v19 migration to force reseed
         final verses = await migratedDb.select(migratedDb.bibleVerses).get();
@@ -1326,7 +1326,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         // Existing reading position is preserved
         final pos = await migratedDb.getBookReadingPosition(
@@ -1506,7 +1506,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
         final ribbons = await migratedDb.getLibraryRibbons('didache');
         expect(ribbons.length, equals(1));
         expect(ribbons.first.sectionIndex, equals(2));
@@ -1560,7 +1560,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         final loaded = await migratedDb.getUserSettings();
         expect(loaded, isNotNull);
@@ -1648,7 +1648,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         // Desk starts empty even when reading positions exist (explicit-only desk)
         expect(await migratedDb.getLibraryDeskBooks(), isEmpty);
@@ -1698,7 +1698,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
         final desk = await migratedDb.getLibraryDeskBooks();
         expect(
           desk.map((d) => d.bookId).toList(),
@@ -1761,7 +1761,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
 
         // Existing user_settings preserved with sensible novena reminder defaults.
         final loaded = await migratedDb.getUserSettings();
@@ -1871,7 +1871,7 @@ void main() {
         final migratedDb = BibleDatabase(rawDb);
         addTearDown(migratedDb.close);
 
-        expect(migratedDb.schemaVersion, equals(23));
+        expect(migratedDb.schemaVersion, equals(24));
         final loaded = await migratedDb.getUserSettings();
         expect(loaded!.novenaReminderEnabled, isTrue);
         expect(loaded.novenaReminderHour, equals(19));
@@ -1884,12 +1884,97 @@ void main() {
     );
 
     test(
+      'migrates from schema version 23 to 24 and creates conscience_drafts table',
+      () async {
+        final rawDb = NativeDatabase.memory(
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE novena_trackers (
+                novena_id TEXT NOT NULL PRIMARY KEY,
+                intention TEXT NOT NULL DEFAULT '',
+                completed_days TEXT NOT NULL DEFAULT '',
+                current_day INT NOT NULL DEFAULT 1,
+                started_at DATETIME NOT NULL,
+                updated_at DATETIME NOT NULL,
+                completed_at DATETIME
+              );
+              INSERT INTO novena_trackers (novena_id, intention, completed_days, current_day, started_at, updated_at)
+              VALUES ('st-jude', 'For healing', '1,2', 3, 1700000000, 1700000000);
+              PRAGMA user_version = 23;
+            ''');
+          },
+        );
+        final migratedDb = BibleDatabase(rawDb);
+        addTearDown(migratedDb.close);
+
+        expect(migratedDb.schemaVersion, equals(24));
+        expect(await migratedDb.getConscienceDraft(), isNull);
+
+        await migratedDb.upsertConscienceDraft(
+          guideId: 'seven_deadly_sins',
+          timeSinceConfession: '1 month',
+          responsesJson:
+              '{"sds_pride_superior":{"status":"confess","count":2}}',
+          customItemsJson: '[{"id":"c1","text":"Impatience","count":1}]',
+          penanceNote: '3 Hail Marys',
+          updatedAt: DateTime(2026, 4, 1, 10, 0),
+        );
+
+        final draft = await migratedDb.getConscienceDraft();
+        expect(draft, isNotNull);
+        expect(draft!.guideId, equals('seven_deadly_sins'));
+        expect(draft.timeSinceConfession, equals('1 month'));
+        expect(draft.penanceNote, equals('3 Hail Marys'));
+
+        await migratedDb.clearConscienceDraft();
+        expect(await migratedDb.getConscienceDraft(), isNull);
+
+        // Existing novena_trackers rows preserved.
+        final trackers = await migratedDb.getAllNovenaTrackers();
+        expect(trackers.map((t) => t.novenaId), contains('st-jude'));
+      },
+    );
+
+    test(
+      'v23 to v24 migration is idempotent when conscience_drafts already exists',
+      () async {
+        final rawDb = NativeDatabase.memory(
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE conscience_drafts (
+                id INT NOT NULL PRIMARY KEY,
+                guide_id TEXT NOT NULL DEFAULT 'ten_commandments',
+                time_since_confession TEXT NOT NULL DEFAULT '',
+                responses_json TEXT NOT NULL DEFAULT '{}',
+                custom_items_json TEXT NOT NULL DEFAULT '[]',
+                penance_note TEXT NOT NULL DEFAULT '',
+                updated_at DATETIME NOT NULL
+              );
+              INSERT INTO conscience_drafts (id, guide_id, time_since_confession, responses_json, custom_items_json, penance_note, updated_at)
+              VALUES (1, 'daily_examen', '2 weeks', '{}', '[]', '1 Our Father', 1700000000);
+              PRAGMA user_version = 23;
+            ''');
+          },
+        );
+        final migratedDb = BibleDatabase(rawDb);
+        addTearDown(migratedDb.close);
+
+        expect(migratedDb.schemaVersion, equals(24));
+        final draft = await migratedDb.getConscienceDraft();
+        expect(draft, isNotNull);
+        expect(draft!.guideId, equals('daily_examen'));
+        expect(draft.timeSinceConfession, equals('2 weeks'));
+        expect(draft.penanceNote, equals('1 Our Father'));
+      },
+    );
+
+    test(
       'creates composite indexes on fresh database initialization',
       () async {
         final freshDb = BibleDatabase(NativeDatabase.memory());
         addTearDown(freshDb.close);
 
-        expect(freshDb.schemaVersion, equals(23));
+        expect(freshDb.schemaVersion, equals(24));
 
         final indexResult = await freshDb
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")

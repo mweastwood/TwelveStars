@@ -12,6 +12,7 @@ import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/novenas/novena_models.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
+import 'package:twelve_stars/screens/examination_of_conscience_screen.dart';
 import 'package:twelve_stars/screens/home_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/novena_detail_screen.dart';
@@ -39,6 +40,7 @@ class AppRoutes {
   static const String libraryWeb = '/library/web';
   static const String search = '/search';
   static const String saints = '/saints';
+  static const String examination = '/examination';
   static const String discernment = '/discernment';
   static const String settings = '/settings';
 
@@ -612,6 +614,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.saints,
         builder: (context, state) => const SaintsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.examination,
+        builder: (context, state) => const ExaminationOfConscienceScreen(),
       ),
       GoRoute(
         path: AppRoutes.discernment,

@@ -2909,7 +2909,7 @@ class LibraryRibbons extends Table
 
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(book_id, ribbon_index)',
+    'PRIMARY KEY (book_id, ribbon_index)',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -3885,6 +3885,474 @@ class NovenaTrackersCompanion extends UpdateCompanion<NovenaTracker> {
           ..write('updatedAt: $updatedAt, ')
           ..write('completedAt: $completedAt, ')
           ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class ConscienceDrafts extends Table
+    with TableInfo<ConscienceDrafts, ConscienceDraft> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  ConscienceDrafts(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _guideIdMeta = const VerificationMeta(
+    'guideId',
+  );
+  late final GeneratedColumn<String> guideId = GeneratedColumn<String>(
+    'guide_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'ten_commandments\'',
+    defaultValue: const CustomExpression('\'ten_commandments\''),
+  );
+  static const VerificationMeta _timeSinceConfessionMeta =
+      const VerificationMeta('timeSinceConfession');
+  late final GeneratedColumn<String> timeSinceConfession =
+      GeneratedColumn<String>(
+        'time_since_confession',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        $customConstraints: 'NOT NULL DEFAULT \'\'',
+        defaultValue: const CustomExpression('\'\''),
+      );
+  static const VerificationMeta _responsesJsonMeta = const VerificationMeta(
+    'responsesJson',
+  );
+  late final GeneratedColumn<String> responsesJson = GeneratedColumn<String>(
+    'responses_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'{}\'',
+    defaultValue: const CustomExpression('\'{}\''),
+  );
+  static const VerificationMeta _customItemsJsonMeta = const VerificationMeta(
+    'customItemsJson',
+  );
+  late final GeneratedColumn<String> customItemsJson = GeneratedColumn<String>(
+    'custom_items_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'[]\'',
+    defaultValue: const CustomExpression('\'[]\''),
+  );
+  static const VerificationMeta _penanceNoteMeta = const VerificationMeta(
+    'penanceNote',
+  );
+  late final GeneratedColumn<String> penanceNote = GeneratedColumn<String>(
+    'penance_note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    guideId,
+    timeSinceConfession,
+    responsesJson,
+    customItemsJson,
+    penanceNote,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'conscience_drafts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ConscienceDraft> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('guide_id')) {
+      context.handle(
+        _guideIdMeta,
+        guideId.isAcceptableOrUnknown(data['guide_id']!, _guideIdMeta),
+      );
+    }
+    if (data.containsKey('time_since_confession')) {
+      context.handle(
+        _timeSinceConfessionMeta,
+        timeSinceConfession.isAcceptableOrUnknown(
+          data['time_since_confession']!,
+          _timeSinceConfessionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('responses_json')) {
+      context.handle(
+        _responsesJsonMeta,
+        responsesJson.isAcceptableOrUnknown(
+          data['responses_json']!,
+          _responsesJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('custom_items_json')) {
+      context.handle(
+        _customItemsJsonMeta,
+        customItemsJson.isAcceptableOrUnknown(
+          data['custom_items_json']!,
+          _customItemsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('penance_note')) {
+      context.handle(
+        _penanceNoteMeta,
+        penanceNote.isAcceptableOrUnknown(
+          data['penance_note']!,
+          _penanceNoteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ConscienceDraft map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ConscienceDraft(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      guideId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}guide_id'],
+      )!,
+      timeSinceConfession: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time_since_confession'],
+      )!,
+      responsesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}responses_json'],
+      )!,
+      customItemsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}custom_items_json'],
+      )!,
+      penanceNote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}penance_note'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  ConscienceDrafts createAlias(String alias) {
+    return ConscienceDrafts(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class ConscienceDraft extends DataClass implements Insertable<ConscienceDraft> {
+  final int id;
+  final String guideId;
+  final String timeSinceConfession;
+  final String responsesJson;
+  final String customItemsJson;
+  final String penanceNote;
+  final DateTime updatedAt;
+  const ConscienceDraft({
+    required this.id,
+    required this.guideId,
+    required this.timeSinceConfession,
+    required this.responsesJson,
+    required this.customItemsJson,
+    required this.penanceNote,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['guide_id'] = Variable<String>(guideId);
+    map['time_since_confession'] = Variable<String>(timeSinceConfession);
+    map['responses_json'] = Variable<String>(responsesJson);
+    map['custom_items_json'] = Variable<String>(customItemsJson);
+    map['penance_note'] = Variable<String>(penanceNote);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ConscienceDraftsCompanion toCompanion(bool nullToAbsent) {
+    return ConscienceDraftsCompanion(
+      id: Value(id),
+      guideId: Value(guideId),
+      timeSinceConfession: Value(timeSinceConfession),
+      responsesJson: Value(responsesJson),
+      customItemsJson: Value(customItemsJson),
+      penanceNote: Value(penanceNote),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ConscienceDraft.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ConscienceDraft(
+      id: serializer.fromJson<int>(json['id']),
+      guideId: serializer.fromJson<String>(json['guide_id']),
+      timeSinceConfession: serializer.fromJson<String>(
+        json['time_since_confession'],
+      ),
+      responsesJson: serializer.fromJson<String>(json['responses_json']),
+      customItemsJson: serializer.fromJson<String>(json['custom_items_json']),
+      penanceNote: serializer.fromJson<String>(json['penance_note']),
+      updatedAt: serializer.fromJson<DateTime>(json['updated_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'guide_id': serializer.toJson<String>(guideId),
+      'time_since_confession': serializer.toJson<String>(timeSinceConfession),
+      'responses_json': serializer.toJson<String>(responsesJson),
+      'custom_items_json': serializer.toJson<String>(customItemsJson),
+      'penance_note': serializer.toJson<String>(penanceNote),
+      'updated_at': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ConscienceDraft copyWith({
+    int? id,
+    String? guideId,
+    String? timeSinceConfession,
+    String? responsesJson,
+    String? customItemsJson,
+    String? penanceNote,
+    DateTime? updatedAt,
+  }) => ConscienceDraft(
+    id: id ?? this.id,
+    guideId: guideId ?? this.guideId,
+    timeSinceConfession: timeSinceConfession ?? this.timeSinceConfession,
+    responsesJson: responsesJson ?? this.responsesJson,
+    customItemsJson: customItemsJson ?? this.customItemsJson,
+    penanceNote: penanceNote ?? this.penanceNote,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ConscienceDraft copyWithCompanion(ConscienceDraftsCompanion data) {
+    return ConscienceDraft(
+      id: data.id.present ? data.id.value : this.id,
+      guideId: data.guideId.present ? data.guideId.value : this.guideId,
+      timeSinceConfession: data.timeSinceConfession.present
+          ? data.timeSinceConfession.value
+          : this.timeSinceConfession,
+      responsesJson: data.responsesJson.present
+          ? data.responsesJson.value
+          : this.responsesJson,
+      customItemsJson: data.customItemsJson.present
+          ? data.customItemsJson.value
+          : this.customItemsJson,
+      penanceNote: data.penanceNote.present
+          ? data.penanceNote.value
+          : this.penanceNote,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConscienceDraft(')
+          ..write('id: $id, ')
+          ..write('guideId: $guideId, ')
+          ..write('timeSinceConfession: $timeSinceConfession, ')
+          ..write('responsesJson: $responsesJson, ')
+          ..write('customItemsJson: $customItemsJson, ')
+          ..write('penanceNote: $penanceNote, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    guideId,
+    timeSinceConfession,
+    responsesJson,
+    customItemsJson,
+    penanceNote,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ConscienceDraft &&
+          other.id == this.id &&
+          other.guideId == this.guideId &&
+          other.timeSinceConfession == this.timeSinceConfession &&
+          other.responsesJson == this.responsesJson &&
+          other.customItemsJson == this.customItemsJson &&
+          other.penanceNote == this.penanceNote &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ConscienceDraftsCompanion extends UpdateCompanion<ConscienceDraft> {
+  final Value<int> id;
+  final Value<String> guideId;
+  final Value<String> timeSinceConfession;
+  final Value<String> responsesJson;
+  final Value<String> customItemsJson;
+  final Value<String> penanceNote;
+  final Value<DateTime> updatedAt;
+  const ConscienceDraftsCompanion({
+    this.id = const Value.absent(),
+    this.guideId = const Value.absent(),
+    this.timeSinceConfession = const Value.absent(),
+    this.responsesJson = const Value.absent(),
+    this.customItemsJson = const Value.absent(),
+    this.penanceNote = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  ConscienceDraftsCompanion.insert({
+    this.id = const Value.absent(),
+    this.guideId = const Value.absent(),
+    this.timeSinceConfession = const Value.absent(),
+    this.responsesJson = const Value.absent(),
+    this.customItemsJson = const Value.absent(),
+    this.penanceNote = const Value.absent(),
+    required DateTime updatedAt,
+  }) : updatedAt = Value(updatedAt);
+  static Insertable<ConscienceDraft> custom({
+    Expression<int>? id,
+    Expression<String>? guideId,
+    Expression<String>? timeSinceConfession,
+    Expression<String>? responsesJson,
+    Expression<String>? customItemsJson,
+    Expression<String>? penanceNote,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (guideId != null) 'guide_id': guideId,
+      if (timeSinceConfession != null)
+        'time_since_confession': timeSinceConfession,
+      if (responsesJson != null) 'responses_json': responsesJson,
+      if (customItemsJson != null) 'custom_items_json': customItemsJson,
+      if (penanceNote != null) 'penance_note': penanceNote,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  ConscienceDraftsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? guideId,
+    Value<String>? timeSinceConfession,
+    Value<String>? responsesJson,
+    Value<String>? customItemsJson,
+    Value<String>? penanceNote,
+    Value<DateTime>? updatedAt,
+  }) {
+    return ConscienceDraftsCompanion(
+      id: id ?? this.id,
+      guideId: guideId ?? this.guideId,
+      timeSinceConfession: timeSinceConfession ?? this.timeSinceConfession,
+      responsesJson: responsesJson ?? this.responsesJson,
+      customItemsJson: customItemsJson ?? this.customItemsJson,
+      penanceNote: penanceNote ?? this.penanceNote,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (guideId.present) {
+      map['guide_id'] = Variable<String>(guideId.value);
+    }
+    if (timeSinceConfession.present) {
+      map['time_since_confession'] = Variable<String>(
+        timeSinceConfession.value,
+      );
+    }
+    if (responsesJson.present) {
+      map['responses_json'] = Variable<String>(responsesJson.value);
+    }
+    if (customItemsJson.present) {
+      map['custom_items_json'] = Variable<String>(customItemsJson.value);
+    }
+    if (penanceNote.present) {
+      map['penance_note'] = Variable<String>(penanceNote.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConscienceDraftsCompanion(')
+          ..write('id: $id, ')
+          ..write('guideId: $guideId, ')
+          ..write('timeSinceConfession: $timeSinceConfession, ')
+          ..write('responsesJson: $responsesJson, ')
+          ..write('customItemsJson: $customItemsJson, ')
+          ..write('penanceNote: $penanceNote, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
@@ -5723,6 +6191,7 @@ abstract class _$BibleDatabase extends GeneratedDatabase {
   late final LibraryRibbons libraryRibbons = LibraryRibbons(this);
   late final LibraryDeskBooks libraryDeskBooks = LibraryDeskBooks(this);
   late final NovenaTrackers novenaTrackers = NovenaTrackers(this);
+  late final ConscienceDrafts conscienceDrafts = ConscienceDrafts(this);
   late final Index idxBibleVersesLookup = Index(
     'idx_bible_verses_lookup',
     'CREATE INDEX idx_bible_verses_lookup ON bible_verses (translation_code, book_number, chapter)',
@@ -5756,6 +6225,7 @@ abstract class _$BibleDatabase extends GeneratedDatabase {
     libraryRibbons,
     libraryDeskBooks,
     novenaTrackers,
+    conscienceDrafts,
     idxBibleVersesLookup,
     idxLectionaryKey,
     idxUserCommentsDocNode,
@@ -7881,6 +8351,255 @@ typedef $NovenaTrackersProcessedTableManager =
       NovenaTracker,
       PrefetchHooks Function()
     >;
+typedef $ConscienceDraftsCreateCompanionBuilder =
+    ConscienceDraftsCompanion Function({
+      Value<int> id,
+      Value<String> guideId,
+      Value<String> timeSinceConfession,
+      Value<String> responsesJson,
+      Value<String> customItemsJson,
+      Value<String> penanceNote,
+      required DateTime updatedAt,
+    });
+typedef $ConscienceDraftsUpdateCompanionBuilder =
+    ConscienceDraftsCompanion Function({
+      Value<int> id,
+      Value<String> guideId,
+      Value<String> timeSinceConfession,
+      Value<String> responsesJson,
+      Value<String> customItemsJson,
+      Value<String> penanceNote,
+      Value<DateTime> updatedAt,
+    });
+
+class $ConscienceDraftsFilterComposer
+    extends Composer<_$BibleDatabase, ConscienceDrafts> {
+  $ConscienceDraftsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get guideId => $composableBuilder(
+    column: $table.guideId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timeSinceConfession => $composableBuilder(
+    column: $table.timeSinceConfession,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get responsesJson => $composableBuilder(
+    column: $table.responsesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get customItemsJson => $composableBuilder(
+    column: $table.customItemsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get penanceNote => $composableBuilder(
+    column: $table.penanceNote,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $ConscienceDraftsOrderingComposer
+    extends Composer<_$BibleDatabase, ConscienceDrafts> {
+  $ConscienceDraftsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get guideId => $composableBuilder(
+    column: $table.guideId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get timeSinceConfession => $composableBuilder(
+    column: $table.timeSinceConfession,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get responsesJson => $composableBuilder(
+    column: $table.responsesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get customItemsJson => $composableBuilder(
+    column: $table.customItemsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get penanceNote => $composableBuilder(
+    column: $table.penanceNote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $ConscienceDraftsAnnotationComposer
+    extends Composer<_$BibleDatabase, ConscienceDrafts> {
+  $ConscienceDraftsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get guideId =>
+      $composableBuilder(column: $table.guideId, builder: (column) => column);
+
+  GeneratedColumn<String> get timeSinceConfession => $composableBuilder(
+    column: $table.timeSinceConfession,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get responsesJson => $composableBuilder(
+    column: $table.responsesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get customItemsJson => $composableBuilder(
+    column: $table.customItemsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get penanceNote => $composableBuilder(
+    column: $table.penanceNote,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $ConscienceDraftsTableManager
+    extends
+        RootTableManager<
+          _$BibleDatabase,
+          ConscienceDrafts,
+          ConscienceDraft,
+          $ConscienceDraftsFilterComposer,
+          $ConscienceDraftsOrderingComposer,
+          $ConscienceDraftsAnnotationComposer,
+          $ConscienceDraftsCreateCompanionBuilder,
+          $ConscienceDraftsUpdateCompanionBuilder,
+          (
+            ConscienceDraft,
+            BaseReferences<_$BibleDatabase, ConscienceDrafts, ConscienceDraft>,
+          ),
+          ConscienceDraft,
+          PrefetchHooks Function()
+        > {
+  $ConscienceDraftsTableManager(_$BibleDatabase db, ConscienceDrafts table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $ConscienceDraftsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $ConscienceDraftsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $ConscienceDraftsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> guideId = const Value.absent(),
+                Value<String> timeSinceConfession = const Value.absent(),
+                Value<String> responsesJson = const Value.absent(),
+                Value<String> customItemsJson = const Value.absent(),
+                Value<String> penanceNote = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => ConscienceDraftsCompanion(
+                id: id,
+                guideId: guideId,
+                timeSinceConfession: timeSinceConfession,
+                responsesJson: responsesJson,
+                customItemsJson: customItemsJson,
+                penanceNote: penanceNote,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> guideId = const Value.absent(),
+                Value<String> timeSinceConfession = const Value.absent(),
+                Value<String> responsesJson = const Value.absent(),
+                Value<String> customItemsJson = const Value.absent(),
+                Value<String> penanceNote = const Value.absent(),
+                required DateTime updatedAt,
+              }) => ConscienceDraftsCompanion.insert(
+                id: id,
+                guideId: guideId,
+                timeSinceConfession: timeSinceConfession,
+                responsesJson: responsesJson,
+                customItemsJson: customItemsJson,
+                penanceNote: penanceNote,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<ConscienceDrafts, ConscienceDraft>(table),
+                  BaseReferences<
+                    _$BibleDatabase,
+                    ConscienceDrafts,
+                    ConscienceDraft
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $ConscienceDraftsProcessedTableManager =
+    ProcessedTableManager<
+      _$BibleDatabase,
+      ConscienceDrafts,
+      ConscienceDraft,
+      $ConscienceDraftsFilterComposer,
+      $ConscienceDraftsOrderingComposer,
+      $ConscienceDraftsAnnotationComposer,
+      $ConscienceDraftsCreateCompanionBuilder,
+      $ConscienceDraftsUpdateCompanionBuilder,
+      (
+        ConscienceDraft,
+        BaseReferences<_$BibleDatabase, ConscienceDrafts, ConscienceDraft>,
+      ),
+      ConscienceDraft,
+      PrefetchHooks Function()
+    >;
 typedef $$PrayersTableCreateCompanionBuilder =
     PrayersCompanion Function({
       Value<int> isarId,
@@ -9018,6 +9737,8 @@ class $BibleDatabaseManager {
       $LibraryDeskBooksTableManager(_db, _db.libraryDeskBooks);
   $NovenaTrackersTableManager get novenaTrackers =>
       $NovenaTrackersTableManager(_db, _db.novenaTrackers);
+  $ConscienceDraftsTableManager get conscienceDrafts =>
+      $ConscienceDraftsTableManager(_db, _db.conscienceDrafts);
   $$PrayersTableTableManager get prayers =>
       $$PrayersTableTableManager(_db, _db.prayers);
   $$UserSettingsTableTableTableManager get userSettingsTable =>
