@@ -309,5 +309,115 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'row-1 FEAST badge renders in Layer 2 without intersecting any row-0 name pills',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 892);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // 6 saints in row 0 + 5 saints in row 1; index 8 (row 1, col 2) has feast today.
+        final sample = List.generate(
+          11,
+          (i) => Saint(
+            id: 'feast-row-test-$i',
+            name: 'St. Witness $i of Alexandria',
+            nationality: 'Italian',
+            profession: 'Bishop',
+            feastDay: i == 8 ? 'July 1' : 'May ${i + 1}',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SaintCrowdView(
+                saints: sample,
+                referenceDate: DateTime(2026, 7, 1),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final badgeFinder = find.byKey(
+          const Key('saint_feast_badge_feast-row-test-8'),
+        );
+        expect(badgeFinder, findsOneWidget);
+        final badgeRect = tester.getRect(badgeFinder);
+
+        for (int i = 0; i < 6; i++) {
+          final row0PillRect = tester.getRect(
+            find.byKey(Key('saint_pill_feast-row-test-$i')),
+          );
+          expect(
+            badgeRect.overlaps(row0PillRect),
+            isFalse,
+            reason:
+                'Row-1 FEAST badge $badgeRect intersected row-0 pill $i $row0PillRect',
+          );
+        }
+      },
+    );
+
+    testWidgets(
+      'adjacent same-row name pills never collide horizontally on 360px and 412px widths',
+      (tester) async {
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SaintDatabase.mockSaints = null;
+        final saints = await tester.runAsync(() => SaintDatabase.loadSaints());
+        expect(saints, isNotNull);
+
+        for (final width in const [360.0, 412.0]) {
+          tester.view.physicalSize = Size(width, 892);
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: SaintCrowdView(
+                  saints: saints!,
+                  referenceDate: DateTime(2026, 7, 1),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final metrics = SaintCrowdMetrics.compute(
+            availableWidth: width,
+            textScale: 1.0,
+          );
+          final rows = metrics.buildRows(saints);
+
+          // Check every adjacent same-row pair in rows 0, 1, and 2.
+          for (int r = 0; r < 3; r++) {
+            final row = rows[r];
+            for (int c = 0; c < row.length - 1; c++) {
+              final leftRect = tester.getRect(
+                find.byKey(Key('saint_pill_${row[c].id}')),
+              );
+              final rightRect = tester.getRect(
+                find.byKey(Key('saint_pill_${row[c + 1].id}')),
+              );
+              expect(
+                leftRect.right,
+                lessThanOrEqualTo(rightRect.left),
+                reason:
+                    'Row $r pills ${row[c].id} ($leftRect) and ${row[c + 1].id} ($rightRect) collided horizontally at ${width}px',
+              );
+            }
+          }
+        }
+      },
+    );
   });
 }
