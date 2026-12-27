@@ -271,6 +271,11 @@ void main() {
           ),
         );
 
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
         for (final cfg in const [
           (size: Size(240, 640), scale: 1.0),
           (size: Size(412, 800), scale: 2.5),
@@ -302,9 +307,6 @@ void main() {
             reason: 'Overflow or error at ${cfg.size} @ ${cfg.scale}x',
           );
         }
-
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
       },
     );
   });

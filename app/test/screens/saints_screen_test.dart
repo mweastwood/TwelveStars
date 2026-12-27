@@ -1094,6 +1094,84 @@ void main() {
     );
 
     testWidgets(
+      'shared feast picker with 3 saints scrolls cleanly without overflow in landscape 640x360 and 2.0x textScale',
+      (tester) async {
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SaintDatabase.mockSaints = const [
+          Saint(
+            id: 'michael-the-archangel',
+            name: 'St. Michael the Archangel',
+            nationality: 'Heavenly',
+            profession: 'Archangel',
+            feastDay: 'September 29',
+            gender: 'other',
+          ),
+          Saint(
+            id: 'gabriel-the-archangel',
+            name: 'St. Gabriel the Archangel',
+            nationality: 'Heavenly',
+            profession: 'Archangel',
+            feastDay: 'September 29',
+            gender: 'other',
+          ),
+          Saint(
+            id: 'raphael-the-archangel',
+            name: 'St. Raphael the Archangel',
+            nationality: 'Heavenly',
+            profession: 'Archangel',
+            feastDay: 'September 29',
+            gender: 'other',
+          ),
+        ];
+
+        for (final cfg in const [
+          (size: Size(640, 360), scale: 1.0),
+          (size: Size(320, 640), scale: 2.0),
+        ]) {
+          tester.view.physicalSize = cfg.size;
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            buildTestableWidget(
+              child: MediaQuery(
+                data: MediaQueryData(
+                  size: cfg.size,
+                  textScaler: TextScaler.linear(cfg.scale),
+                ),
+                child: SaintsScreen(referenceDate: DateTime(2026, 9, 29)),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Feast: St. Gabriel +2'), findsOneWidget);
+          await tester.tap(find.byKey(const Key('saints_today_feast_chip')));
+          await tester.pumpAndSettle();
+
+          expect(find.text("Today's Feast Days"), findsOneWidget);
+          expect(
+            find.byKey(const Key('feast_picker_tile_raphael-the-archangel')),
+            findsOneWidget,
+          );
+          expect(
+            tester.takeException(),
+            isNull,
+            reason:
+                'Feast picker overflowed at ${cfg.size} @ ${cfg.scale}x textScale',
+          );
+
+          // Dismiss sheet before next configuration.
+          await tester.tapAt(const Offset(10, 10));
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+
+    testWidgets(
       'SaintCrowdView and status bar render cleanly at 320px/2.0x textScale with Doctors & Apostles first sort in RTL',
       (tester) async {
         tester.view.physicalSize = const Size(320, 640);
