@@ -9,7 +9,8 @@ plugins {
 
 android {
     namespace = "com.mweastwood.twelve_stars"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications >= 23.2.0 / androidx.core 1.19.0 require API 37+.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
