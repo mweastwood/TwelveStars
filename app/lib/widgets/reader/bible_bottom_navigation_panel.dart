@@ -16,6 +16,7 @@ class BibleBottomNavigationPanel extends StatelessWidget {
   final VoidCallback onTogglePanel;
   final GestureDragUpdateCallback onVerticalDragUpdate;
   final GestureDragEndCallback onVerticalDragEnd;
+  final VoidCallback? onHeaderLongPress;
 
   const BibleBottomNavigationPanel({
     super.key,
@@ -31,6 +32,7 @@ class BibleBottomNavigationPanel extends StatelessWidget {
     required this.onTogglePanel,
     required this.onVerticalDragUpdate,
     required this.onVerticalDragEnd,
+    this.onHeaderLongPress,
   });
 
   Widget _buildBookGroup(
@@ -104,9 +106,11 @@ class BibleBottomNavigationPanel extends StatelessWidget {
         children: [
           // Drag Handle & Location Header
           GestureDetector(
+            key: const Key('bible_bottom_nav_header'),
             onVerticalDragUpdate: onVerticalDragUpdate,
             onVerticalDragEnd: onVerticalDragEnd,
             onTap: onTogglePanel,
+            onLongPress: onHeaderLongPress,
             behavior: HitTestBehavior.translucent,
             child: Container(
               width: double.infinity,

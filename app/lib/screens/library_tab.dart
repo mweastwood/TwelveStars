@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/bible_metadata.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/routing/app_router.dart';
@@ -9,6 +11,7 @@ import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
+import 'package:twelve_stars/widgets/easter_eggs/easter_egg_dialog.dart';
 import 'package:twelve_stars/widgets/library/library_catalog_view.dart';
 import 'package:twelve_stars/widgets/library/library_daily_folio_banner.dart';
 
@@ -50,6 +53,8 @@ class LibraryTab extends StatefulWidget {
   final List<LibraryBookItem>? catalog;
   final ValueChanged<FavoritePassage>? onSelectBibleFavorite;
   final ValueChanged<UserComment>? onSelectBibleComment;
+  final void Function(BibleBook book, int chapter, {int? verse, int? endVerse})?
+  onNavigateToBible;
 
   const LibraryTab({
     super.key,
@@ -57,6 +62,7 @@ class LibraryTab extends StatefulWidget {
     this.catalog,
     this.onSelectBibleFavorite,
     this.onSelectBibleComment,
+    this.onNavigateToBible,
   });
 
   @override
@@ -409,6 +415,29 @@ class _LibraryTabState extends State<LibraryTab> {
                 themeId: ThematicHelper.allPassagesStreamId,
                 initialPassage: _featuredPassage,
               ),
+              onLongPress: () {
+                final egg = EasterEggCatalog.byId(EasterEggId.tolleLege);
+                final target = egg.bibleTarget;
+                final romans = target != null
+                    ? catholicBooksByAbbrev[target.bookAbbrev]
+                    : null;
+                final onNav = widget.onNavigateToBible;
+                EasterEggDialog.trigger(
+                  context,
+                  egg,
+                  actionLabel: (romans != null && onNav != null)
+                      ? target!.label
+                      : null,
+                  onAction: (romans != null && onNav != null)
+                      ? () => onNav(
+                          romans,
+                          target!.chapter,
+                          verse: target.verse,
+                          endVerse: target.endVerse,
+                        )
+                      : null,
+                );
+              },
             )
           : null,
       onOpenReader:

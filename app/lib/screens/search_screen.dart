@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/bible_metadata.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_controller.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
@@ -17,6 +19,7 @@ import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
+import 'package:twelve_stars/widgets/easter_eggs/easter_egg_dialog.dart';
 import 'package:twelve_stars/widgets/library/library_book_detail_sheet.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 import 'package:twelve_stars/widgets/search/search_result_cards.dart';
@@ -261,6 +264,12 @@ class _SearchScreenState extends State<SearchScreen> {
             );
 
       if (!mounted || gen != _searchGeneration) return;
+      final easterEggMatch = EasterEggCatalog.matchSearchQuery(trimmed);
+      if (easterEggMatch != null) {
+        unawaited(
+          EasterEggController.instance.discover(easterEggMatch.definition.id),
+        );
+      }
       setState(() {
         _response = response;
         _isSearching = false;
@@ -992,10 +1001,33 @@ class _SearchScreenState extends State<SearchScreen> {
       );
     }).toList();
 
+    final easterEggMatch = EasterEggCatalog.matchSearchQuery(response.query);
+
     return ListView(
       controller: _scrollController,
       padding: const EdgeInsets.all(16),
       children: [
+        if (easterEggMatch != null)
+          EasterEggSearchBanner(
+            match: easterEggMatch,
+            onOpenDetails: () => EasterEggDialog.trigger(
+              context,
+              easterEggMatch.definition,
+              latinMotto: easterEggMatch.latinMotto,
+              actionLabel:
+                  easterEggMatch.definition.id == EasterEggId.stAnthonyLostFound
+                  ? 'Meet St. Anthony'
+                  : null,
+              onAction:
+                  easterEggMatch.definition.id == EasterEggId.stAnthonyLostFound
+                  ? () => _openSaintSheet(easterEggMatch.definition.saintId!)
+                  : null,
+            ),
+            onOpenSaint:
+                easterEggMatch.definition.id == EasterEggId.stAnthonyLostFound
+                ? () => _openSaintSheet(easterEggMatch.definition.saintId!)
+                : null,
+          ),
         if (response.didYouMean != null) ...[
           Card(
             key: const Key('search_did_you_mean_banner'),
@@ -1134,7 +1166,8 @@ class _SearchScreenState extends State<SearchScreen> {
         if (resultCards.isEmpty &&
             response.bibleOneBox.isEmpty &&
             response.summaOneBox.isEmpty &&
-            response.entityJumps.isEmpty)
+            response.entityJumps.isEmpty &&
+            easterEggMatch == null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
             child: Column(

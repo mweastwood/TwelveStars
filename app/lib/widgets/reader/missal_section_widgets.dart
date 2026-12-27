@@ -120,14 +120,16 @@ class MissalCommunionSectionCard extends StatelessWidget {
 
 class MissalLiturgicalCard extends StatelessWidget {
   final LiturgicalDay currentDay;
+  final VoidCallback? onTap;
 
-  const MissalLiturgicalCard({super.key, required this.currentDay});
+  const MissalLiturgicalCard({super.key, required this.currentDay, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Card(
+    final card = Card(
+      key: const Key('missal_liturgical_card'),
       margin: const EdgeInsets.symmetric(vertical: 8.0),
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
@@ -193,6 +195,9 @@ class MissalLiturgicalCard extends StatelessWidget {
         ),
       ),
     );
+
+    if (onTap == null) return card;
+    return GestureDetector(onTap: onTap, child: card);
   }
 }
 

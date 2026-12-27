@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/notification_service.dart';
+import 'package:twelve_stars/widgets/easter_eggs/settings_hidden_gems_section.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/main.dart';
 
@@ -413,6 +414,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   onEnabledChanged: _updateNovenaEnabled,
                   onTimeChanged: _updateNovenaTime,
                 ),
+                const SettingsHiddenGemsSection(),
               ],
             ),
     );

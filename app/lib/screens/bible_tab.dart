@@ -7,6 +7,7 @@ import 'package:twelve_stars/logic/bible_citation_parser.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/bible_translation_info.dart';
+import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/bible_reader_adapter.dart';
 import 'package:twelve_stars/logic/reader/paged_scroll_controller_pool.dart';
@@ -18,6 +19,7 @@ import 'package:twelve_stars/widgets/bible_chapter_view.dart';
 import 'package:twelve_stars/widgets/bible_translation_selector_card.dart';
 import 'package:twelve_stars/widgets/bible_translation_selector_dialog.dart';
 import 'package:twelve_stars/widgets/collapsible_selector_bar.dart';
+import 'package:twelve_stars/widgets/easter_eggs/easter_egg_dialog.dart';
 import 'package:twelve_stars/widgets/reader/bible_bottom_navigation_panel.dart';
 import 'package:twelve_stars/widgets/reader/bible_ribbons_widget.dart';
 
@@ -908,6 +910,28 @@ class BibleTabState extends State<BibleTab>
                   onTogglePanel: _togglePanel,
                   onVerticalDragUpdate: _onVerticalDragUpdate,
                   onVerticalDragEnd: _onVerticalDragEnd,
+                  onHeaderLongPress: () {
+                    final egg = EasterEggCatalog.byId(
+                      EasterEggId.shortestVerse,
+                    );
+                    final target = egg.bibleTarget;
+                    final john = target != null
+                        ? catholicBooksByAbbrev[target.bookAbbrev]
+                        : null;
+                    EasterEggDialog.trigger(
+                      context,
+                      egg,
+                      actionLabel: john != null ? target!.label : null,
+                      onAction: john != null
+                          ? () => navigateToChapter(
+                              john,
+                              target!.chapter,
+                              verse: target.verse,
+                              endVerse: target.endVerse,
+                            )
+                          : null,
+                    );
+                  },
                 );
               },
             ),

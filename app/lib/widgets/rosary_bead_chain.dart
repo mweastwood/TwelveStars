@@ -6,12 +6,14 @@ class RosaryBeadChain extends StatefulWidget {
   final List<RosaryStep> steps;
   final int currentStep;
   final ValueChanged<int> onStepSelected;
+  final VoidCallback? onBeadLongPress;
 
   const RosaryBeadChain({
     super.key,
     required this.steps,
     required this.currentStep,
     required this.onStepSelected,
+    this.onBeadLongPress,
   });
 
   @override
@@ -145,6 +147,7 @@ class _RosaryBeadChainState extends State<RosaryBeadChain> {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => widget.onStepSelected(index),
+                        onLongPress: widget.onBeadLongPress,
                         child: Stack(
                           alignment: Alignment.center,
                           clipBehavior: Clip.none,

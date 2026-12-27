@@ -16,12 +16,14 @@ class LibraryDailyFolioBanner extends StatelessWidget {
   final ThematicPassage passage;
   final List<LibraryBookItem>? catalog;
   final VoidCallback onOpenPassages;
+  final VoidCallback? onLongPress;
 
   const LibraryDailyFolioBanner({
     super.key,
     required this.passage,
     this.catalog,
     required this.onOpenPassages,
+    this.onLongPress,
   });
 
   LibraryBookItem _resolveBook() {
@@ -85,6 +87,7 @@ class LibraryDailyFolioBanner extends StatelessWidget {
         child: InkWell(
           key: const Key('library_daily_folio_banner'),
           onTap: onOpenPassages,
+          onLongPress: onLongPress,
           child: ExcludeSemantics(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
