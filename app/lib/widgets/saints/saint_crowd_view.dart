@@ -126,6 +126,59 @@ String crowdAlphabetLetter(Saint saint) {
   }
 }
 
+/// Builds a strictly alphabetical, monotonically non-decreasing A–Z scrub index
+/// for [saints] (`A→Z` when [descending] is `false`, `Z→A` when `true`).
+///
+/// Prefers canonical ASCII `"St. <Name>"` entries so `"Sts. "` prefixes and
+/// diacritic UTF-16 outliers (such as `"St. Óscar Romero"`) never cause the
+/// scrub rail to jump backwards while dragging.
+List<({String letter, int rankIndex})> buildCrowdAlphabetIndex(
+  List<Saint> saints, {
+  required int perRank,
+  required bool descending,
+}) {
+  if (saints.isEmpty || perRank <= 0) return const [];
+  final letterRank = <String, int>{};
+
+  // Pass 1: Prefer strictly "St. <ASCII A-Z>" entries (excluding "Sts. " and
+  // non-ASCII leading letters that sort out of ASCII order under UTF-16).
+  for (int i = 0; i < saints.length; i++) {
+    final name = saints[i].name.trim();
+    if (!name.startsWith('St. ') || name.length <= 4) continue;
+    final rawChar = name[4].toUpperCase();
+    final code = rawChar.codeUnitAt(0);
+    if (code < 65 || code > 90) continue;
+    letterRank.putIfAbsent(rawChar, () => i ~/ perRank);
+  }
+
+  // Pass 2: Fill remaining letters (e.g. A at rank 0, Z at the boundary, or
+  // filtered lists without "St. " prefixes).
+  for (int i = 0; i < saints.length; i++) {
+    final letter = crowdAlphabetLetter(saints[i]);
+    if (letter == '#') continue;
+    if (letter == 'A' && !descending && i == 0) {
+      letterRank['A'] = 0;
+    } else {
+      letterRank.putIfAbsent(letter, () => i ~/ perRank);
+    }
+  }
+
+  final sortedLetters = letterRank.keys.toList()
+    ..sort(descending ? (a, b) => b.compareTo(a) : (a, b) => a.compareTo(b));
+
+  // Enforce strict monotonic non-decreasing rank order so dragging down the
+  // rail can never teleport backwards even on unusual filtered subsets.
+  final monotonic = <({String letter, int rankIndex})>[];
+  int maxSeenRank = -1;
+  for (final letter in sortedLetters) {
+    final rank = letterRank[letter]!;
+    if (rank < maxSeenRank) continue;
+    monotonic.add((letter: letter, rankIndex: rank));
+    maxSeenRank = rank;
+  }
+  return monotonic;
+}
+
 /// Pure perspective-crowd layout metrics for the **Spotlight Trio**
 /// Communion of Saints vista.
 class SaintCrowdMetrics {
@@ -145,6 +198,7 @@ class SaintCrowdMetrics {
   final double nameplateMaxWidth;
   final double coreSpread;
   final double textScale;
+  final bool isCompactHeight;
 
   const SaintCrowdMetrics({
     required this.availableWidth,
@@ -159,6 +213,7 @@ class SaintCrowdMetrics {
     required this.nameplateMaxWidth,
     required this.coreSpread,
     required this.textScale,
+    this.isCompactHeight = false,
   });
 
   factory SaintCrowdMetrics.compute({
@@ -166,39 +221,56 @@ class SaintCrowdMetrics {
     required double availableHeight,
     required double textScale,
     bool reserveAlphabetRail = false,
+    bool isRtl = false,
   }) {
-    final safeWidth = math.max(180.0, availableWidth);
-    final safeHeight = math.max(220.0, availableHeight);
+    final safeWidth = availableWidth.isFinite
+        ? math.max(180.0, availableWidth)
+        : 390.0;
+    final safeHeight = availableHeight.isFinite
+        ? math.max(100.0, availableHeight)
+        : 480.0;
+    final isCompactHeight = safeHeight < 210.0;
     final clampedScale = textScale.clamp(1.0, 2.0).toDouble();
 
     final railPad = reserveAlphabetRail ? 26.0 : 0.0;
     final usableViewportWidth = math.max(176.0, safeWidth - railPad);
     final crowdWidth = math.min(usableViewportWidth, maxCrowdWidth);
-    final horizontalOffset = (usableViewportWidth - crowdWidth) / 2.0;
+    final leadingPad = isRtl ? railPad : 0.0;
+    final horizontalOffset =
+        leadingPad + (usableViewportWidth - crowdWidth) / 2.0;
 
     // Classic Spotlight Trio on phones & compact screens; expanded 5-saint
     // foreground stage on wide tablets/desktops.
     final perRank = crowdWidth >= 660.0 ? 5 : 3;
 
     // Reserve clean foreground floor space beneath the front rank's feet so
-    // nameplates & feast subtitles NEVER overlap any saint's sprite.
-    final nameplateHeight = (54.0 + (clampedScale - 1.0) * 32.0)
-        .clamp(54.0, 92.0)
-        .toDouble();
-    final bottomMargin = 22.0;
-    final floorHeight = math.min(
-      safeHeight * 0.44,
-      nameplateHeight + bottomMargin + 12.0,
-    );
+    // nameplates & feast subtitles NEVER overlap any saint's sprite or clip
+    // off the bottom on short landscape viewports.
+    final nameplateHeight = isCompactHeight
+        ? (48.0 + (clampedScale - 1.0) * 18.0).clamp(48.0, 68.0).toDouble()
+        : (54.0 + (clampedScale - 1.0) * 32.0).clamp(54.0, 92.0).toDouble();
+    final bottomMargin = isCompactHeight ? 6.0 : 22.0;
+    final floorHeight = isCompactHeight
+        ? math.min(safeHeight * 0.48, nameplateHeight + bottomMargin + 6.0)
+        : math.min(safeHeight * 0.44, nameplateHeight + bottomMargin + 12.0);
 
-    final horizonY = (safeHeight * 0.14).clamp(24.0, 88.0).toDouble();
-    final frontFootY = math.max(horizonY + 68.0, safeHeight - floorHeight);
-    final stageSpan = math.max(68.0, frontFootY - horizonY);
+    final horizonY = isCompactHeight
+        ? (safeHeight * 0.08).clamp(8.0, 24.0).toDouble()
+        : (safeHeight * 0.14).clamp(24.0, 88.0).toDouble();
+    final minStageSpan = isCompactHeight ? 40.0 : 68.0;
+    final frontFootY = math.max(
+      horizonY + minStageSpan,
+      safeHeight - floorHeight,
+    );
+    final stageSpan = math.max(minStageSpan, frontFootY - horizonY);
 
     final baseSpriteByWidth = perRank == 3
         ? (crowdWidth * 0.275).clamp(58.0, 100.0).toDouble()
         : (crowdWidth * 0.175).clamp(64.0, 96.0).toDouble();
-    final frontSpriteSize = math.min(baseSpriteByWidth, stageSpan * 0.56);
+    final frontSpriteSize = math.min(
+      baseSpriteByWidth,
+      stageSpan * (isCompactHeight ? 0.72 : 0.56),
+    );
 
     // Keep foreground columns well-spaced and nameplates strictly narrower than
     // column pitch so adjacent front-row labels never collide horizontally.
@@ -220,6 +292,7 @@ class SaintCrowdMetrics {
       nameplateMaxWidth: nameplateMaxWidth,
       coreSpread: coreSpread,
       textScale: clampedScale,
+      isCompactHeight: isCompactHeight,
     );
   }
 
@@ -283,14 +356,37 @@ class SaintCrowdView extends StatefulWidget {
 
 class _SaintCrowdViewState extends State<SaintCrowdView> {
   late final ScrollController _scrollController;
+  late final FocusNode _stageFocusNode;
+  final Map<String, FocusNode> _saintFocusNodes = {};
   String? _pressedSaintId;
   String? _focusedSaintId;
   String? _scrubbingLetter;
+  int _glideGeneration = 0;
+  int? _keyboardTargetRank;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
+    _stageFocusNode = FocusNode(
+      debugLabel: 'SaintCrowdStageFocus',
+      skipTraversal: true,
+    );
+  }
+
+  FocusNode _focusNodeForSaint(String saintId) {
+    return _saintFocusNodes.putIfAbsent(
+      saintId,
+      () => FocusNode(debugLabel: 'SaintCrowd_$saintId'),
+    );
+  }
+
+  bool _saintListChanged(List<Saint> prev, List<Saint> next) {
+    if (prev.length != next.length) return true;
+    for (int i = 0; i < prev.length; i++) {
+      if (prev[i].id != next[i].id) return true;
+    }
+    return false;
   }
 
   @override
@@ -298,27 +394,37 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
     super.didUpdateWidget(oldWidget);
     final listChanged =
         oldWidget.sortOption != widget.sortOption ||
-        oldWidget.saints.length != widget.saints.length ||
-        (widget.saints.isNotEmpty &&
-            oldWidget.saints.isNotEmpty &&
-            oldWidget.saints.first.id != widget.saints.first.id);
-    if (listChanged && _scrollController.hasClients) {
-      _scrollController.jumpTo(0.0);
+        _saintListChanged(oldWidget.saints, widget.saints);
+    if (listChanged) {
+      _keyboardTargetRank = null;
+      _glideGeneration++;
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0.0);
+      }
     }
-    if (_pressedSaintId != null || _focusedSaintId != null) {
-      final ids = widget.saints.map((s) => s.id).toSet();
-      if (_pressedSaintId != null && !ids.contains(_pressedSaintId)) {
-        _pressedSaintId = null;
-      }
-      if (_focusedSaintId != null && !ids.contains(_focusedSaintId)) {
-        _focusedSaintId = null;
-      }
+    final ids = widget.saints.map((s) => s.id).toSet();
+    if (_pressedSaintId != null && !ids.contains(_pressedSaintId)) {
+      _pressedSaintId = null;
+    }
+    if (_focusedSaintId != null && !ids.contains(_focusedSaintId)) {
+      _focusedSaintId = null;
+    }
+    final staleIds = _saintFocusNodes.keys
+        .where((id) => !ids.contains(id))
+        .toList(growable: false);
+    for (final id in staleIds) {
+      _saintFocusNodes.remove(id)?.dispose();
     }
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
+    _stageFocusNode.dispose();
+    for (final node in _saintFocusNodes.values) {
+      node.dispose();
+    }
+    _saintFocusNodes.clear();
     super.dispose();
   }
 
@@ -353,21 +459,48 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
     }
   }
 
-  void _glideToRank(int rankIndex, int totalRanks) {
+  Future<void> _glideToRank(
+    int rankIndex,
+    int totalRanks, {
+    int? perRankForFocus,
+  }) async {
     if (!_scrollController.hasClients || totalRanks <= 1) return;
-    final target =
-        (rankIndex.clamp(0, totalRanks - 1) *
-                SaintCrowdMetrics.rankScrollExtent)
-            .toDouble();
-    _scrollController.animateTo(
-      target,
-      duration: const Duration(milliseconds: 380),
-      curve: Curves.easeOutCubic,
-    );
+    final clampedRank = rankIndex.clamp(0, totalRanks - 1);
+    final target = (clampedRank * SaintCrowdMetrics.rankScrollExtent)
+        .toDouble();
+    final gen = ++_glideGeneration;
+    try {
+      await _scrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+      );
+    } finally {
+      if (_glideGeneration == gen) {
+        _keyboardTargetRank = null;
+      }
+    }
+    if (!mounted || _glideGeneration != gen || perRankForFocus == null) return;
+    if (!_stageFocusNode.hasFocus) return;
+    final leadIdx = clampedRank * perRankForFocus;
+    if (leadIdx >= 0 && leadIdx < widget.saints.length) {
+      final leadSaint = widget.saints[leadIdx];
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _glideGeneration != gen || !_stageFocusNode.hasFocus) {
+          return;
+        }
+        final node = _saintFocusNodes[leadSaint.id];
+        if (node != null && node.canRequestFocus) {
+          node.requestFocus();
+        }
+      });
+    }
   }
 
   void _jumpToRankImmediate(int rankIndex, int totalRanks) {
     if (!_scrollController.hasClients || totalRanks <= 1) return;
+    _keyboardTargetRank = null;
+    _glideGeneration++;
     final target =
         (rankIndex.clamp(0, totalRanks - 1) *
                 SaintCrowdMetrics.rankScrollExtent)
@@ -375,62 +508,30 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
     _scrollController.jumpTo(target);
   }
 
-  void _stepRankBy(int delta, int totalRanks) {
+  void _stepRankBy(int delta, int totalRanks, int perRank) {
     if (!_scrollController.hasClients || totalRanks <= 1) return;
-    final currentRank =
+    final baseRank =
+        _keyboardTargetRank ??
         (_scrollController.offset / SaintCrowdMetrics.rankScrollExtent).round();
-    _glideToRank(currentRank + delta, totalRanks);
+    final nextRank = (baseRank + delta).clamp(0, totalRanks - 1);
+    _keyboardTargetRank = nextRank;
+    // Anchor focus on the stage container while the outgoing front rank
+    // unmounts so repeated Arrow/PageUp/PageDown keys stay inside the crowd.
+    if (!_stageFocusNode.hasPrimaryFocus) {
+      _stageFocusNode.requestFocus();
+    }
+    _glideToRank(nextRank, totalRanks, perRankForFocus: perRank);
   }
 
   bool get _isAlphabeticalSort =>
       widget.sortOption == SaintSortOption.nameAsc ||
       widget.sortOption == SaintSortOption.nameDesc;
 
-  /// Builds a strictly alphabetical, monotonically ordered A–Z scrub index
-  /// matching [widget.sortOption] (`A→Z` for `nameAsc`, `Z→A` for `nameDesc`).
-  List<({String letter, int rankIndex})> _buildAlphabetIndex(int perRank) {
-    final descending = widget.sortOption == SaintSortOption.nameDesc;
-    final letterRank = <String, int>{};
-
-    // Prefer "St. <Name>" entries for B–W so the scrub rail walks cleanly and
-    // monotonically through the main canonized alphabet (while still mapping
-    // top/bottom letters like A and Z accurately even for Old Testament saints).
-    for (int i = 0; i < widget.saints.length; i++) {
-      final saint = widget.saints[i];
-      final letter = crowdAlphabetLetter(saint);
-      if (letter == '#') continue;
-      final isPrefixedSaint =
-          saint.name.startsWith('St. ') || saint.name.startsWith('Sts. ');
-      if (isPrefixedSaint) {
-        letterRank.putIfAbsent(letter, () => i ~/ perRank);
-      }
-    }
-    // Fill any remaining letters (e.g., A at rank 0, Z at the end, or filtered
-    // lists with only Old Testament saints).
-    for (int i = 0; i < widget.saints.length; i++) {
-      final letter = crowdAlphabetLetter(widget.saints[i]);
-      if (letter == '#') continue;
-      if (letter == 'A' && !descending) {
-        letterRank['A'] = 0;
-      } else {
-        letterRank.putIfAbsent(letter, () => i ~/ perRank);
-      }
-    }
-
-    final sortedLetters = letterRank.keys.toList()..sort();
-    if (descending) {
-      sortedLetters.sort((a, b) => b.compareTo(a));
-    }
-
-    return sortedLetters
-        .map((letter) => (letter: letter, rankIndex: letterRank[letter]!))
-        .toList(growable: false);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     final today = widget.referenceDate ?? DateTime.now();
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final showAlphabetRail = _isAlphabeticalSort && widget.saints.length >= 18;
@@ -442,6 +543,7 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
           availableHeight: constraints.maxHeight,
           textScale: textScale,
           reserveAlphabetRail: showAlphabetRail,
+          isRtl: isRtl,
         );
         final ranks = metrics.buildRanks(widget.saints);
         final totalRanks = ranks.length;
@@ -450,127 +552,143 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
           (totalRanks - 1) * SaintCrowdMetrics.rankScrollExtent,
         );
         final alphabetEntries = showAlphabetRail
-            ? _buildAlphabetIndex(metrics.perRank)
+            ? buildCrowdAlphabetIndex(
+                widget.saints,
+                perRank: metrics.perRank,
+                descending: widget.sortOption == SaintSortOption.nameDesc,
+              )
             : const <({String letter, int rankIndex})>[];
 
         return CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                _stepRankBy(1, totalRanks),
+                _stepRankBy(1, totalRanks, metrics.perRank),
             const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-                _stepRankBy(-1, totalRanks),
+                _stepRankBy(-1, totalRanks, metrics.perRank),
             const SingleActivator(LogicalKeyboardKey.pageDown): () =>
-                _stepRankBy(4, totalRanks),
+                _stepRankBy(4, totalRanks, metrics.perRank),
             const SingleActivator(LogicalKeyboardKey.pageUp): () =>
-                _stepRankBy(-4, totalRanks),
+                _stepRankBy(-4, totalRanks, metrics.perRank),
           },
-          child: Stack(
-            children: [
-              // Native Scrollable drives platform-adaptive fling physics,
-              // mouse wheel, and rank-snapping while keeping taps live.
-              Scrollable(
-                key: const Key('saints_crowd_scroll_view'),
-                controller: _scrollController,
-                axisDirection: AxisDirection.down,
-                physics: const _CrowdRankSnapPhysics(
-                  rankExtent: SaintCrowdMetrics.rankScrollExtent,
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
-                viewportBuilder: (context, ViewportOffset offset) {
-                  return _PerspectiveScrollViewport(
-                    offset: offset,
-                    maxScrollExtent: maxScrollExtent,
-                    child: AnimatedBuilder(
-                      animation: offset,
-                      builder: (context, _) {
-                        final pixels = offset.hasPixels ? offset.pixels : 0.0;
-                        final scrollRank = totalRanks <= 1
-                            ? 0.0
-                            : (pixels / SaintCrowdMetrics.rankScrollExtent)
-                                  .clamp(0.0, (totalRanks - 1).toDouble());
-                        return _buildPerspectiveStage(
-                          context: context,
-                          theme: theme,
-                          isDark: isDark,
-                          metrics: metrics,
-                          ranks: ranks,
-                          scrollRank: scrollRank,
-                          today: today,
-                        );
+          child: Focus(
+            focusNode: _stageFocusNode,
+            skipTraversal: true,
+            child: Stack(
+              children: [
+                // Native Scrollable drives platform-adaptive fling physics,
+                // mouse wheel, and rank-snapping while keeping taps live.
+                Scrollable(
+                  key: const Key('saints_crowd_scroll_view'),
+                  controller: _scrollController,
+                  axisDirection: AxisDirection.down,
+                  physics: const _CrowdRankSnapPhysics(
+                    rankExtent: SaintCrowdMetrics.rankScrollExtent,
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+                  viewportBuilder: (context, ViewportOffset offset) {
+                    return _PerspectiveScrollViewport(
+                      offset: offset,
+                      maxScrollExtent: maxScrollExtent,
+                      onDimensionsCorrected: () {
+                        if (mounted) {
+                          setState(() {});
+                        }
                       },
-                    ),
-                  );
-                },
-              ),
+                      child: AnimatedBuilder(
+                        animation: offset,
+                        builder: (context, _) {
+                          final pixels = offset.hasPixels ? offset.pixels : 0.0;
+                          final scrollRank = totalRanks <= 1
+                              ? 0.0
+                              : (pixels / SaintCrowdMetrics.rankScrollExtent)
+                                    .clamp(0.0, (totalRanks - 1).toDouble());
+                          return _buildPerspectiveStage(
+                            context: context,
+                            theme: theme,
+                            isDark: isDark,
+                            metrics: metrics,
+                            ranks: ranks,
+                            scrollRank: scrollRank,
+                            today: today,
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
 
-              // A–Z quick-scrub rail on trailing edge for alphabetical crowds
-              if (showAlphabetRail && alphabetEntries.length >= 4)
-                PositionedDirectional(
-                  end: 4,
-                  top: 10,
-                  bottom: (metrics.availableHeight - metrics.frontFootY + 12)
-                      .clamp(24.0, metrics.availableHeight * 0.45),
-                  child: _AlphabetScrubRail(
-                    entries: alphabetEntries,
-                    isDark: isDark,
-                    activeLetter: _scrubbingLetter,
-                    onScrubStart: (entry) {
-                      setState(() => _scrubbingLetter = entry.letter);
-                      _jumpToRankImmediate(entry.rankIndex, totalRanks);
-                    },
-                    onScrubUpdate: (entry) {
-                      if (_scrubbingLetter != entry.letter) {
+                // A–Z quick-scrub rail on trailing edge for alphabetical crowds
+                if (showAlphabetRail && alphabetEntries.length >= 4)
+                  PositionedDirectional(
+                    end: 4,
+                    top: metrics.isCompactHeight ? 6 : 10,
+                    bottom:
+                        (metrics.availableHeight -
+                                metrics.frontFootY +
+                                (metrics.isCompactHeight ? 4 : 12))
+                            .clamp(16.0, metrics.availableHeight * 0.48),
+                    child: _AlphabetScrubRail(
+                      entries: alphabetEntries,
+                      isDark: isDark,
+                      activeLetter: _scrubbingLetter,
+                      onScrubStart: (entry) {
                         setState(() => _scrubbingLetter = entry.letter);
-                      }
-                      _jumpToRankImmediate(entry.rankIndex, totalRanks);
-                    },
-                    onScrubEnd: () {
-                      if (_scrubbingLetter != null) {
-                        setState(() => _scrubbingLetter = null);
-                      }
-                    },
-                    onTapEntry: (entry) =>
-                        _glideToRank(entry.rankIndex, totalRanks),
+                        _jumpToRankImmediate(entry.rankIndex, totalRanks);
+                      },
+                      onScrubUpdate: (entry) {
+                        if (_scrubbingLetter != entry.letter) {
+                          setState(() => _scrubbingLetter = entry.letter);
+                          _jumpToRankImmediate(entry.rankIndex, totalRanks);
+                        }
+                      },
+                      onScrubEnd: () {
+                        if (_scrubbingLetter != null) {
+                          setState(() => _scrubbingLetter = null);
+                        }
+                      },
+                      onTapEntry: (entry) =>
+                          _glideToRank(entry.rankIndex, totalRanks),
+                    ),
                   ),
-                ),
 
-              // Floating golden letter callout while scrubbing the A–Z rail
-              if (_scrubbingLetter != null)
-                Center(
-                  child: IgnorePointer(
-                    child: Container(
-                      width: 60,
-                      height: 60,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xEE2B2212)
-                            : const Color(0xF2FFF6DF),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppThemeTokens.liturgicalGold,
-                          width: 2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.28),
-                            blurRadius: 12,
-                          ),
-                        ],
-                      ),
-                      child: Text(
-                        _scrubbingLetter!,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
+                // Floating golden letter callout while scrubbing the A–Z rail
+                if (_scrubbingLetter != null)
+                  Center(
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 60,
+                        height: 60,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
                           color: isDark
-                              ? AppThemeTokens.liturgicalGold
-                              : const Color(0xFF7B5608),
+                              ? const Color(0xEE2B2212)
+                              : const Color(0xF2FFF6DF),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppThemeTokens.liturgicalGold,
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.28),
+                              blurRadius: 12,
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          _scrubbingLetter!,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: isDark
+                                ? AppThemeTokens.liturgicalGold
+                                : const Color(0xFF7B5608),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -687,14 +805,12 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
                   width: sz,
                   height: sz,
                   child: IgnorePointer(
-                    child: Opacity(
+                    child: SaintSpriteImage(
+                      assetPath: flankSaint.primarySpriteAssetPath,
+                      size: sz,
+                      fallbackIcon: flankSaint.categoryIcon,
+                      fallbackColor: flankSaint.categoryColor(theme),
                       opacity: flankAlpha,
-                      child: SaintSpriteImage(
-                        assetPath: flankSaint.primarySpriteAssetPath,
-                        size: sz,
-                        fallbackIcon: flankSaint.categoryIcon,
-                        fallbackColor: flankSaint.categoryColor(theme),
-                      ),
                     ),
                   ),
                 ),
@@ -738,7 +854,8 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
           }
         }
 
-        // Glow + shadow + crisp sprite in Layer 1
+        // Glow + shadow + crisp sprite in Layer 1 (applying alpha directly into
+        // paints/images to avoid offscreen GPU saveLayer allocations per frame)
         final auraSize = sz * 1.22;
         if ((isFeastToday || isMary) && z < 6.5) {
           spriteWidgets.add(
@@ -748,19 +865,18 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
               width: auraSize,
               height: auraSize,
               child: IgnorePointer(
-                child: Opacity(
-                  opacity: rankAlpha,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          (isFeastToday ? gold : AppThemeTokens.marianBlue)
-                              .withValues(alpha: isFeastToday ? 0.42 : 0.28),
-                          Colors.transparent,
-                        ],
-                        stops: const [0.12, 0.78],
-                      ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        (isFeastToday ? gold : AppThemeTokens.marianBlue)
+                            .withValues(
+                              alpha: (isFeastToday ? 0.42 : 0.28) * rankAlpha,
+                            ),
+                        Colors.transparent,
+                      ],
+                      stops: const [0.12, 0.78],
                     ),
                   ),
                 ),
@@ -779,10 +895,9 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
             width: shadowW,
             height: shadowH,
             child: IgnorePointer(
-              child: Opacity(
-                opacity: rankAlpha,
-                child: CustomPaint(
-                  painter: _EllipticalShadowPainter(shadowColor),
+              child: CustomPaint(
+                painter: _EllipticalShadowPainter(
+                  shadowColor.withValues(alpha: shadowColor.a * rankAlpha),
                 ),
               ),
             ),
@@ -801,32 +916,30 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
           scale: isPressed ? 0.93 : 1.0,
           duration: const Duration(milliseconds: 110),
           curve: Curves.easeOut,
-          child: Opacity(
-            opacity: rankAlpha,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              clipBehavior: Clip.none,
-              children: [
-                IgnorePointer(
-                  child: SizedBox(
-                    width: sz,
-                    height: sz,
-                    child: SaintSpriteImage(
-                      assetPath: saint.primarySpriteAssetPath,
-                      size: sz,
-                      fallbackIcon: saint.categoryIcon,
-                      fallbackColor: saint.categoryColor(theme),
-                    ),
+          child: Stack(
+            alignment: Alignment.bottomCenter,
+            clipBehavior: Clip.none,
+            children: [
+              IgnorePointer(
+                child: SizedBox(
+                  width: sz,
+                  height: sz,
+                  child: SaintSpriteImage(
+                    assetPath: saint.primarySpriteAssetPath,
+                    size: sz,
+                    fallbackIcon: saint.categoryIcon,
+                    fallbackColor: saint.categoryColor(theme),
+                    opacity: rankAlpha,
                   ),
                 ),
-                // Centered body hit box so transparent corners never steal taps
-                SizedBox(
-                  width: sz * 0.72,
-                  height: sz * 0.88,
-                  child: const ColoredBox(color: Colors.transparent),
-                ),
-              ],
-            ),
+              ),
+              // Centered body hit box so transparent corners never steal taps
+              SizedBox(
+                width: sz * 0.72,
+                height: sz * 0.88,
+                child: const ColoredBox(color: Colors.transparent),
+              ),
+            ],
           ),
         );
 
@@ -869,6 +982,7 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
                     ),
                   },
                   child: Focus(
+                    focusNode: _focusNodeForSaint(saint.id),
                     onFocusChange: (focused) => _setFocused(saint.id, focused),
                     child: interactiveSprite,
                   ),
@@ -907,12 +1021,13 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
             final pillLeft = (colCenterX - metrics.nameplateMaxWidth / 2.0)
                 .clamp(minPillLeft, maxPillLeft)
                 .toDouble();
+            final pillTopGap = metrics.isCompactHeight ? 4.0 : 8.0;
 
             nameplateWidgets.add(
               Positioned(
                 key: ValueKey('crowd_pill_pos_${saint.id}'),
                 left: pillLeft,
-                top: metrics.frontFootY + 8.0 + z * 8.0,
+                top: metrics.frontFootY + pillTopGap + z * 8.0,
                 width: metrics.nameplateMaxWidth,
                 child: IgnorePointer(
                   ignoring: !isFrontRank,
@@ -922,6 +1037,7 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
                       saint: saint,
                       maxWidth: metrics.nameplateMaxWidth,
                       isFeastToday: isFeastToday,
+                      isCompactHeight: metrics.isCompactHeight,
                       pressed: isPressed,
                       focused: isFocused,
                       onPressedChanged: (p) => _setPressed(saint.id, p),
@@ -938,9 +1054,13 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
 
     // Show Scripture footer cleanly in the spacious horizon sky when the crowd
     // is small (<= 1 rank, e.g. filtered view) OR gently when reaching the end
-    // of the crowd!
+    // of the crowd, provided there is enough vertical sky headroom.
+    final hasSkyHeadroom =
+        (metrics.frontFootY - metrics.frontSpriteSize) >
+        (100.0 * metrics.textScale);
     final showFooterInSky =
         widget.footer != null &&
+        hasSkyHeadroom &&
         (totalRanks <= 1 || scrollRank >= totalRanks - 1.35);
 
     final leadRank = scrollRank.round().clamp(0, math.max(0, totalRanks - 1));
@@ -1059,7 +1179,7 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
             ...nameplateWidgets,
 
             // 5. Subtle Front-Rank Indicator & Scroll Cue at very bottom
-            if (totalRanks > 1)
+            if (totalRanks > 1 && !metrics.isCompactHeight)
               Positioned(
                 left: metrics.horizontalOffset,
                 width: metrics.crowdWidth,
@@ -1093,6 +1213,7 @@ class _SpotlightNameplate extends StatelessWidget {
   final Saint saint;
   final double maxWidth;
   final bool isFeastToday;
+  final bool isCompactHeight;
   final bool pressed;
   final bool focused;
   final ValueChanged<bool> onPressedChanged;
@@ -1102,6 +1223,7 @@ class _SpotlightNameplate extends StatelessWidget {
     required this.saint,
     required this.maxWidth,
     required this.isFeastToday,
+    this.isCompactHeight = false,
     required this.pressed,
     required this.focused,
     required this.onPressedChanged,
@@ -1139,9 +1261,9 @@ class _SpotlightNameplate extends StatelessWidget {
 
     final clampedScaler = MediaQuery.textScalerOf(
       context,
-    ).clamp(maxScaleFactor: 1.8);
+    ).clamp(maxScaleFactor: isCompactHeight ? 1.25 : 1.8);
     final nameStyle = theme.textTheme.labelSmall?.copyWith(
-      fontSize: 10.5,
+      fontSize: isCompactHeight ? 9.8 : 10.5,
       height: 1.12,
       fontWeight: FontWeight.w700,
       color: isFeastToday
@@ -1169,9 +1291,9 @@ class _SpotlightNameplate extends StatelessWidget {
                 constraints: BoxConstraints(maxWidth: maxWidth),
                 child: Container(
                   key: Key('saint_pill_${saint.id}'),
-                  padding: const EdgeInsets.symmetric(
+                  padding: EdgeInsets.symmetric(
                     horizontal: 6.0,
-                    vertical: 4.0,
+                    vertical: isCompactHeight ? 2.5 : 4.0,
                   ),
                   decoration: BoxDecoration(
                     color: pillBg,
@@ -1204,7 +1326,7 @@ class _SpotlightNameplate extends StatelessWidget {
                                   TextSpan(text: displayLabel),
                                 ],
                               ),
-                              maxLines: 2,
+                              maxLines: isCompactHeight ? 1 : 2,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               textScaler: clampedScaler,
@@ -1212,7 +1334,7 @@ class _SpotlightNameplate extends StatelessWidget {
                             )
                           : Text(
                               displayLabel,
-                              maxLines: 2,
+                              maxLines: isCompactHeight ? 1 : 2,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               textScaler: clampedScaler,
@@ -1398,8 +1520,27 @@ class _CrowdRankSnapPhysics extends ScrollPhysics {
     );
   }
 
+  double _estimateLandingPixels(Simulation sim, double fallbackPixels) {
+    // Sample finite timestamps instead of calling sim.x(double.infinity),
+    // which evaluates 0 * Infinity = double.nan under BouncingScrollSimulation
+    // on iOS and macOS.
+    double lastFinite = fallbackPixels;
+    for (double t = 0.25; t <= 4.0; t += 0.25) {
+      final candidate = sim.x(t);
+      if (candidate.isFinite) {
+        lastFinite = candidate;
+      }
+      if (sim.isDone(t)) {
+        return lastFinite;
+      }
+    }
+    return lastFinite;
+  }
+
   double _snapTarget(double pixels, ScrollMetrics position) {
-    if (rankExtent <= 0 || position.maxScrollExtent <= 0) return 0.0;
+    if (rankExtent <= 0 || position.maxScrollExtent <= 0 || !pixels.isFinite) {
+      return position.minScrollExtent;
+    }
     final snapped = (pixels / rankExtent).round() * rankExtent;
     return snapped.clamp(position.minScrollExtent, position.maxScrollExtent);
   }
@@ -1409,7 +1550,10 @@ class _CrowdRankSnapPhysics extends ScrollPhysics {
     ScrollMetrics position,
     double velocity,
   ) {
+    // Delegate out-of-range overscroll (e.g. iOS BouncingScrollPhysics
+    // rubber-banding) and boundary flings directly to the parent physics.
     if (position.maxScrollExtent <= 0 ||
+        position.outOfRange ||
         (velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
         (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
       return super.createBallisticSimulation(position, velocity);
@@ -1417,9 +1561,12 @@ class _CrowdRankSnapPhysics extends ScrollPhysics {
 
     final parentSim = super.createBallisticSimulation(position, velocity);
     final landingPixels = parentSim != null
-        ? parentSim.x(double.infinity)
+        ? _estimateLandingPixels(parentSim, position.pixels)
         : position.pixels;
-    final target = _snapTarget(landingPixels, position);
+    final safeLanding = landingPixels.isFinite
+        ? landingPixels
+        : position.pixels;
+    final target = _snapTarget(safeLanding, position);
     if ((target - position.pixels).abs() < 0.5 && velocity.abs() < 10.0) {
       return null;
     }
@@ -1443,10 +1590,12 @@ class _CrowdRankSnapPhysics extends ScrollPhysics {
 class _PerspectiveScrollViewport extends SingleChildRenderObjectWidget {
   final ViewportOffset offset;
   final double maxScrollExtent;
+  final VoidCallback? onDimensionsCorrected;
 
   const _PerspectiveScrollViewport({
     required this.offset,
     required this.maxScrollExtent,
+    this.onDimensionsCorrected,
     required super.child,
   });
 
@@ -1455,6 +1604,7 @@ class _PerspectiveScrollViewport extends SingleChildRenderObjectWidget {
     return _RenderPerspectiveScrollViewport(
       offset: offset,
       maxScrollExtent: maxScrollExtent,
+      onDimensionsCorrected: onDimensionsCorrected,
     );
   }
 
@@ -1465,22 +1615,27 @@ class _PerspectiveScrollViewport extends SingleChildRenderObjectWidget {
   ) {
     renderObject
       ..offset = offset
-      ..maxScrollExtent = maxScrollExtent;
+      ..maxScrollExtent = maxScrollExtent
+      ..onDimensionsCorrected = onDimensionsCorrected;
   }
 }
 
 class _RenderPerspectiveScrollViewport extends RenderProxyBox {
   ViewportOffset _offset;
   double _maxScrollExtent;
+  VoidCallback? _onDimensionsCorrected;
+  bool _correctionCallbackScheduled = false;
 
   _RenderPerspectiveScrollViewport({
     required ViewportOffset offset,
     required double maxScrollExtent,
-  }) : this._internal(offset, maxScrollExtent);
+    VoidCallback? onDimensionsCorrected,
+  }) : this._internal(offset, maxScrollExtent, onDimensionsCorrected);
 
   _RenderPerspectiveScrollViewport._internal(
     this._offset,
     this._maxScrollExtent,
+    this._onDimensionsCorrected,
   );
 
   set offset(ViewportOffset value) {
@@ -1495,11 +1650,28 @@ class _RenderPerspectiveScrollViewport extends RenderProxyBox {
     markNeedsLayout();
   }
 
+  set onDimensionsCorrected(VoidCallback? value) {
+    _onDimensionsCorrected = value;
+  }
+
   @override
   void performLayout() {
     super.performLayout();
-    _offset.applyViewportDimension(size.height);
-    _offset.applyContentDimensions(0.0, _maxScrollExtent);
+    final viewportAccepted = _offset.applyViewportDimension(size.height);
+    final contentAccepted = _offset.applyContentDimensions(
+      0.0,
+      _maxScrollExtent,
+    );
+    if ((!viewportAccepted || !contentAccepted) &&
+        !_correctionCallbackScheduled) {
+      _correctionCallbackScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _correctionCallbackScheduled = false;
+        if (attached) {
+          _onDimensionsCorrected?.call();
+        }
+      });
+    }
   }
 }
 

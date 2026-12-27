@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/widgets/saints/saint_crowd_view.dart';
+import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 
 void main() {
   group('SaintCrowdView Spotlight Trio perspective crowd', () {
@@ -451,6 +452,229 @@ void main() {
             reason: 'Overflow or error at ${cfg.size} @ ${cfg.scale}x',
           );
         }
+      },
+    );
+
+    testWidgets(
+      'iOS/macOS BouncingScrollPhysics mid-list and boundary flings snap cleanly without NaN crash',
+      (tester) async {
+        final sample = List.generate(
+          36,
+          (i) => Saint(
+            id: 'ios-fling-saint-$i',
+            name: 'St. Witness ${String.fromCharCode(65 + (i % 26))} $i',
+            nationality: 'Italian',
+            profession: 'Martyr',
+            feastDay: 'July 1',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(platform: TargetPlatform.iOS),
+            home: Scaffold(
+              body: SaintCrowdView(
+                saints: sample,
+                referenceDate: DateTime(2026, 7, 1),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scrollFinder = find.byKey(const Key('saints_crowd_scroll_view'));
+        // Mid-list fling down
+        await tester.fling(scrollFinder, const Offset(0, -320), 1400);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const Key('saint_pill_ios-fling-saint-0')),
+          findsNothing,
+        );
+
+        // Overscroll fling back past the top boundary
+        await tester.fling(scrollFinder, const Offset(0, 600), 1800);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const Key('saint_pill_ios-fling-saint-0')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'buildCrowdAlphabetIndex is strictly non-decreasing on the full 223-saint corpus for both A-Z and Z-A',
+      (tester) async {
+        final rawSaints = await SaintDatabase.loadSaints();
+        for (final sort in [
+          SaintSortOption.nameAsc,
+          SaintSortOption.nameDesc,
+        ]) {
+          final sorted = SaintDatabase.searchSaints(rawSaints, sortBy: sort);
+          final descending = sort == SaintSortOption.nameDesc;
+          for (final perRank in [3, 5]) {
+            final entries = buildCrowdAlphabetIndex(
+              sorted,
+              perRank: perRank,
+              descending: descending,
+            );
+            expect(entries.length, greaterThanOrEqualTo(18));
+            for (int i = 1; i < entries.length; i++) {
+              expect(
+                entries[i].rankIndex,
+                greaterThanOrEqualTo(entries[i - 1].rankIndex),
+                reason:
+                    'Rank jumped backwards at ${entries[i].letter} '
+                    '(${entries[i].rankIndex} < ${entries[i - 1].rankIndex}) '
+                    'under $sort (perRank=$perRank)',
+              );
+            }
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'multi-step keyboard navigation (Tab -> ArrowDown -> ArrowDown -> Enter) retains focus across rank transitions',
+      (tester) async {
+        final sample = List.generate(
+          15,
+          (i) => Saint(
+            id: 'kb-saint-$i',
+            name: 'St. Keyboard Witness $i',
+            nationality: 'Italian',
+            profession: 'Martyr',
+            feastDay: 'July 1',
+          ),
+        );
+
+        Saint? activated;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 400,
+                height: 700,
+                child: SaintCrowdView(
+                  saints: sample,
+                  referenceDate: DateTime(2026, 7, 1),
+                  onSaintTap: (s) => activated = s,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tab focuses rank 0 lead saint (kb-saint-0)
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+
+        // Step down to rank 1
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('saint_pill_kb-saint-3')), findsOneWidget);
+
+        // Step down again to rank 2 — focus must NOT have been lost!
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('saint_pill_kb-saint-6')), findsOneWidget);
+
+        // Enter activates the newly focused rank 2 lead saint
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(activated?.id, equals('kb-saint-6'));
+      },
+    );
+
+    testWidgets(
+      'RTL layout reserves leading rail space so the A-Z scrub rail never overlaps front-rank nameplates',
+      (tester) async {
+        final rawSaints = await SaintDatabase.loadSaints();
+        final saints = SaintDatabase.searchSaints(
+          rawSaints,
+          sortBy: SaintSortOption.nameAsc,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: SizedBox(
+                  width: 390,
+                  height: 700,
+                  child: SaintCrowdView(
+                    saints: saints,
+                    referenceDate: DateTime(2026, 7, 1),
+                    sortOption: SaintSortOption.nameAsc,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final railRect = tester.getRect(
+          find.byKey(const Key('saints_alphabet_rail')),
+        );
+        // Under RTL, end: 4 places the scrub rail on the physical left edge.
+        expect(railRect.left, lessThan(40.0));
+
+        for (final saint in saints.take(3)) {
+          final pillRect = tester.getRect(
+            find.byKey(Key('saint_pill_${saint.id}')),
+          );
+          expect(
+            railRect.overlaps(pillRect),
+            isFalse,
+            reason:
+                'RTL scrub rail ($railRect) overlaps nameplate for ${saint.id} ($pillRect)',
+          );
+          expect(pillRect.left, greaterThanOrEqualTo(railRect.right));
+        }
+      },
+    );
+
+    testWidgets(
+      'renders perspective sprites without wrapping SaintSpriteImage in offscreen Opacity layers',
+      (tester) async {
+        final sample = List.generate(
+          30,
+          (i) => Saint(
+            id: 'perf-saint-$i',
+            name: 'St. Perf Witness $i',
+            nationality: 'Italian',
+            profession: 'Martyr',
+            feastDay: 'July 1',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 400,
+                height: 700,
+                child: SaintCrowdView(
+                  saints: sample,
+                  referenceDate: DateTime(2026, 7, 1),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sprites = find.byType(SaintSpriteImage);
+        expect(sprites, findsWidgets);
+        final spritesInsideOpacity = find.descendant(
+          of: find.byType(Opacity),
+          matching: find.byType(SaintSpriteImage),
+        );
+        expect(spritesInsideOpacity, findsNothing);
       },
     );
   });

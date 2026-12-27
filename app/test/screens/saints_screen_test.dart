@@ -6,6 +6,7 @@ import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/screens/home_screen.dart';
 import 'package:twelve_stars/screens/saints_screen.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
+import 'package:twelve_stars/widgets/saints/saint_crowd_view.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
@@ -1281,6 +1282,43 @@ void main() {
         await tester.pumpAndSettle();
 
         await screenMatchesGolden(tester, 'saints_screen_widescreen_golden');
+      },
+    );
+
+    testWidgets(
+      'SaintsScreen at 640x360 landscape keeps front-rank nameplates fully unclipped inside crowd bounds',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(640, 360));
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(home: SaintsScreen(referenceDate: DateTime(2026, 1, 28))),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final crowdRect = tester.getRect(find.byType(SaintCrowdView));
+        expect(crowdRect.height, lessThan(200.0));
+
+        for (final id in [
+          'francis-of-assisi',
+          'thomas-aquinas',
+          'therese-of-lisieux',
+        ]) {
+          final pillRect = tester.getRect(find.byKey(Key('saint_pill_$id')));
+          expect(
+            pillRect.bottom,
+            lessThanOrEqualTo(crowdRect.bottom + 0.5),
+            reason: 'Nameplate for $id clipped past bottom of crowd viewport',
+          );
+          expect(
+            pillRect.top,
+            greaterThanOrEqualTo(crowdRect.top),
+            reason: 'Nameplate for $id clipped past top of crowd viewport',
+          );
+        }
       },
     );
   });
