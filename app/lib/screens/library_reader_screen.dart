@@ -997,7 +997,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
   }
 
   void _openBookScopedSearch(BuildContext context) {
-    _selectionController.clear(clearTemporaryHighlight: true);
+    _clearSelection();
     void handleSelect(
       LibraryBookItem book, {
       String? volumeKey,

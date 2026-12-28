@@ -818,7 +818,23 @@ void main() {
         expect(find.byType(ReaderSelectionActionBar), findsNothing);
         expect(find.byType(LibraryReaderScreen), findsOneWidget);
 
-        // Second Back pops LibraryReaderScreen cleanly
+        // Select again -> open book-scoped Search -> Back returns cleanly with
+        // selection cleared and PopScope unlocked (no Back-button deadlock).
+        await tester.longPress(firstParagraph);
+        await pumpFrames(tester);
+        expect(find.byType(ReaderSelectionActionBar), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.search).last);
+        await pumpFrames(tester);
+        expect(find.byType(SearchScreen), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await pumpFrames(tester);
+        expect(find.byType(SearchScreen), findsNothing);
+        expect(find.byType(LibraryReaderScreen), findsOneWidget);
+        expect(find.byType(ReaderSelectionActionBar), findsNothing);
+
+        // Next Back pops LibraryReaderScreen cleanly
         await tester.binding.handlePopRoute();
         await pumpFrames(tester);
         expect(find.byType(LibraryReaderScreen), findsNothing);
