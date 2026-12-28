@@ -51,8 +51,20 @@ int getCanonicalChapterIndex(int bookNumber, int chapterNum) =>
 class BibleTab extends StatefulWidget {
   final List<BibleVerse>? initialVerses;
   final double fontSize;
+  final BibleDeepLinkTarget? initialTarget;
+  final bool persistReadingPosition;
+  final VoidCallback? onBackStateChanged;
+  final ValueChanged<DateTime>? onOpenMissalDate;
 
-  const BibleTab({super.key, this.initialVerses, this.fontSize = 16.0});
+  const BibleTab({
+    super.key,
+    this.initialVerses,
+    this.fontSize = 16.0,
+    this.initialTarget,
+    this.persistReadingPosition = true,
+    this.onBackStateChanged,
+    this.onOpenMissalDate,
+  });
 
   @override
   BibleTabState createState() => BibleTabState();
@@ -64,6 +76,7 @@ class BibleTabState extends State<BibleTab>
   late PageController _pageController;
   int _currentPageIndex = 0;
   late final ValueNotifier<int> _currentPageIndexNotifier;
+  final ValueNotifier<int> _clearSelectionRevision = ValueNotifier<int>(0);
 
   // Bottom Peeking Panel Animation
   late AnimationController _panelController;
@@ -88,7 +101,27 @@ class BibleTabState extends State<BibleTab>
   bool _isSelectingVerses = false;
   bool _showTranslationSelectors = false;
 
+  bool get isPanelExpanded => _isPanelExpanded;
+  bool get isSelectingVerses => _isSelectingVerses;
+  bool get canHandleBackPress => _isPanelExpanded || _isSelectingVerses;
   bool get showTranslationSelectors => _showTranslationSelectors;
+
+  /// Consumes a single system Back press if the book/chapter picker is open or
+  /// verse selection is active. Returns `true` if handled.
+  bool handleBackPress() {
+    if (_isPanelExpanded || _panelController.value > 0.0) {
+      _collapsePanel();
+      return true;
+    }
+    if (_isSelectingVerses) {
+      setState(() => _isSelectingVerses = false);
+      _clearSelectionRevision.value++;
+      widget.onBackStateChanged?.call();
+      return true;
+    }
+    return false;
+  }
+
   late final CollapsibleSelectorController _translationSelectorController;
   late final CurvedAnimation _panelHeightCurvedAnimation;
 
@@ -122,6 +155,7 @@ class BibleTabState extends State<BibleTab>
     _translationSelectorController.dispose();
     _scrollControllerPool.dispose();
     _currentPageIndexNotifier.dispose();
+    _clearSelectionRevision.dispose();
     _selectedBookForPickerNotifier.dispose();
     _panelHeightCurvedAnimation.dispose();
     _panelController.dispose();
@@ -167,8 +201,35 @@ class BibleTabState extends State<BibleTab>
   @override
   void initState() {
     super.initState();
+    final initialTarget = widget.initialTarget;
+    final initialPageIndex = initialTarget != null
+        ? getCanonicalChapterIndex(
+            initialTarget.book.bookNumber,
+            initialTarget.chapter,
+          )
+        : -1;
+    if (initialPageIndex != -1 && initialTarget != null) {
+      _currentPageIndex = initialPageIndex;
+      _selectedBookForPicker = initialTarget.book;
+      _hasExplicitNavigation = true;
+      if (initialTarget.verse != null) {
+        final effectiveEnd =
+            (initialTarget.endVerse != null &&
+                initialTarget.endVerse! >= initialTarget.verse!)
+            ? initialTarget.endVerse
+            : initialTarget.verse;
+        _targetBookNumber = initialTarget.book.bookNumber;
+        _targetChapter = initialTarget.chapter;
+        _scrollToVerse = initialTarget.verse;
+        _highlightStartVerse = initialTarget.verse;
+        _highlightEndVerse = effectiveEnd;
+        _navigationSessionId = DateTime.now().millisecondsSinceEpoch.toString();
+      }
+    } else {
+      _selectedBookForPicker = catholicBooks.first;
+    }
+
     _currentPageIndexNotifier = ValueNotifier<int>(_currentPageIndex);
-    _selectedBookForPicker = catholicBooks.first;
     _selectedBookForPickerNotifier = ValueNotifier<BibleBook>(
       _selectedBookForPicker,
     );
@@ -179,7 +240,7 @@ class BibleTabState extends State<BibleTab>
       initiallyExpanded: _showTranslationSelectors,
     );
 
-    _pageController = PageController(initialPage: 0);
+    _pageController = PageController(initialPage: _currentPageIndex);
 
     // Panel controller
     _panelController = AnimationController(
@@ -277,6 +338,7 @@ class BibleTabState extends State<BibleTab>
   }
 
   void _saveReadingPosition(int index) {
+    if (!widget.persistReadingPosition) return;
     if (index >= 0 && index < _allChapters.length) {
       final ref = _allChapters[index];
       _settings?.lastBibleBookNumber = ref.book.bookNumber;
@@ -306,15 +368,20 @@ class BibleTabState extends State<BibleTab>
         _panelController.reverse();
       }
     });
+    widget.onBackStateChanged?.call();
   }
 
   void _collapsePanel() {
     if (_isPanelExpanded || _panelController.value > 0.0) {
+      final wasExpanded = _isPanelExpanded;
       _syncSelectedBookToCurrentChapter();
       setState(() {
         _isPanelExpanded = false;
         _panelController.reverse();
       });
+      if (wasExpanded) {
+        widget.onBackStateChanged?.call();
+      }
     }
   }
 
@@ -326,6 +393,7 @@ class BibleTabState extends State<BibleTab>
   }
 
   void _onVerticalDragEnd(DragEndDetails details) {
+    final wasExpanded = _isPanelExpanded;
     final double velocity = details.primaryVelocity ?? 0.0;
     if (velocity < -100.0) {
       _panelController.animateTo(1.0, curve: Curves.easeOutCubic);
@@ -343,6 +411,9 @@ class BibleTabState extends State<BibleTab>
         _panelController.animateTo(0.0, curve: Curves.easeOutCubic);
         setState(() => _isPanelExpanded = false);
       }
+    }
+    if (wasExpanded != _isPanelExpanded) {
+      widget.onBackStateChanged?.call();
     }
   }
 
@@ -456,6 +527,7 @@ class BibleTabState extends State<BibleTab>
       _currentPageIndexNotifier.value = pageIndex;
       if (_isSelectingVerses && pageIndex != previousPageIndex) {
         setState(() => _isSelectingVerses = false);
+        widget.onBackStateChanged?.call();
       }
       _saveReadingPosition(pageIndex);
       _prefetchSurroundingChapters(pageIndex);
@@ -609,11 +681,15 @@ class BibleTabState extends State<BibleTab>
           currentBook: currentRef?.book,
           currentChapter: currentRef?.chapter,
           onSelectFavorite: (fav) {
-            router.go(AppRoutes.biblePathForFavorite(fav));
+            if (router.canPop()) {
+              router.pop();
+            }
             navigateToFavorite(fav);
           },
           onSelectComment: (comment) {
-            router.go(AppRoutes.biblePathForComment(comment));
+            if (router.canPop()) {
+              router.pop();
+            }
             navigateToComment(comment);
           },
         ),
@@ -807,6 +883,7 @@ class BibleTabState extends State<BibleTab>
               _currentPageIndexNotifier.value = index;
               if (_isSelectingVerses) {
                 setState(() => _isSelectingVerses = false);
+                widget.onBackStateChanged?.call();
               }
               _saveReadingPosition(index);
               _prefetchSurroundingChapters(index);
@@ -842,10 +919,13 @@ class BibleTabState extends State<BibleTab>
                     _scrollControllerPool.onControllerMounted(scrollController),
                 onScrollControllerUnmounted: () => _scrollControllerPool
                     .onControllerUnmounted(scrollController),
+                clearSelectionListenable: _clearSelectionRevision,
+                onOpenMissalDate: widget.onOpenMissalDate,
                 onSelectionChanged: (isSelecting) {
                   if (index == _currentPageIndex &&
                       _isSelectingVerses != isSelecting) {
                     setState(() => _isSelectingVerses = isSelecting);
+                    widget.onBackStateChanged?.call();
                   }
                 },
               );

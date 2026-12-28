@@ -11,6 +11,7 @@ import 'package:twelve_stars/logic/reader/reader_node_id.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/screens/bible_passage_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/widgets/bible_annotation_card.dart';
 import 'package:twelve_stars/widgets/bible_chapter_view.dart';
@@ -572,21 +573,73 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
   void _onOpenBibleItem(BibleAnnotationItem item) {
     final router = GoRouter.maybeOf(context);
     if (item.type == BibleAnnotationType.favorite && item.favorite != null) {
+      final fav = item.favorite!;
       if (widget.onSelectFavorite != null) {
-        widget.onSelectFavorite!(item.favorite!);
+        widget.onSelectFavorite!(fav);
       } else if (router != null) {
-        router.go(AppRoutes.biblePathForFavorite(item.favorite!));
+        final path = AppRoutes.bibleReadPathForFavorite(fav);
+        if (path != null) {
+          router.push(path);
+        } else {
+          router.go(AppRoutes.bible);
+        }
       } else {
-        Navigator.pop(context, item.favorite);
+        final book = catholicBooksByNumber[fav.bookNumber];
+        if (book != null &&
+            fav.chapter >= 1 &&
+            fav.chapter <= book.chaptersCount) {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => BiblePassageScreen(
+                target: BibleDeepLinkTarget(
+                  book: book,
+                  chapter: fav.chapter,
+                  verse: fav.startVerse,
+                  endVerse: fav.endVerse,
+                ),
+              ),
+            ),
+          );
+        } else {
+          Navigator.pop(context, fav);
+        }
       }
     } else if (item.type == BibleAnnotationType.comment &&
         item.comment != null) {
+      final comment = item.comment!;
       if (widget.onSelectComment != null) {
-        widget.onSelectComment!(item.comment!);
+        widget.onSelectComment!(comment);
       } else if (router != null) {
-        router.go(AppRoutes.biblePathForComment(item.comment!));
+        final path = AppRoutes.bibleReadPathForComment(comment);
+        if (path != null) {
+          router.push(path);
+        } else {
+          router.go(AppRoutes.bible);
+        }
       } else {
-        Navigator.pop(context, item.comment);
+        final book =
+            catholicBooksByAbbrev[comment.documentId.toUpperCase()] ??
+            AppRoutes.findBibleBook(comment.documentId);
+        if (book != null &&
+            comment.sectionIndex >= 1 &&
+            comment.sectionIndex <= book.chaptersCount) {
+          final verse = ReaderNodeId.parseBibleVerseNumber(comment.nodeId);
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => BiblePassageScreen(
+                target: BibleDeepLinkTarget(
+                  book: book,
+                  chapter: comment.sectionIndex,
+                  verse: verse,
+                ),
+              ),
+            ),
+          );
+        } else {
+          Navigator.pop(context, comment);
+        }
       }
     }
   }

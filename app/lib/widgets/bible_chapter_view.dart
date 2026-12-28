@@ -35,6 +35,8 @@ class BibleChapterView extends StatefulWidget {
   final VoidCallback? onFavoriteSaved;
   final List<BibleRibbonBookmark>? bookmarks;
   final ValueChanged<bool>? onSelectionChanged;
+  final Listenable? clearSelectionListenable;
+  final ValueChanged<DateTime>? onOpenMissalDate;
   final int? pageIndex;
   final ValueListenable<int>? activePageListenable;
   final Listenable? keepAliveListenable;
@@ -59,6 +61,8 @@ class BibleChapterView extends StatefulWidget {
     this.onFavoriteSaved,
     this.bookmarks,
     this.onSelectionChanged,
+    this.clearSelectionListenable,
+    this.onOpenMissalDate,
     this.pageIndex,
     this.activePageListenable,
     this.keepAliveListenable,
@@ -100,6 +104,7 @@ class _BibleChapterViewState extends State<BibleChapterView>
     widget.onScrollControllerMounted?.call();
     widget.activePageListenable?.addListener(_onActivePageChanged);
     widget.keepAliveListenable?.addListener(_onKeepAliveChanged);
+    widget.clearSelectionListenable?.addListener(_onExternalClearSelection);
     BibleChapterView.annotationsRevision.addListener(
       _onAnnotationsRevisionChanged,
     );
@@ -164,6 +169,7 @@ class _BibleChapterViewState extends State<BibleChapterView>
 
   @override
   void dispose() {
+    widget.clearSelectionListenable?.removeListener(_onExternalClearSelection);
     widget.keepAliveListenable?.removeListener(_onKeepAliveChanged);
     widget.activePageListenable?.removeListener(_onActivePageChanged);
     BibleChapterView.annotationsRevision.removeListener(
@@ -172,6 +178,13 @@ class _BibleChapterViewState extends State<BibleChapterView>
     _selectionController.dispose();
     super.dispose();
     widget.onScrollControllerUnmounted?.call();
+  }
+
+  void _onExternalClearSelection() {
+    if (!mounted) return;
+    if (_selectionController.hasSelection) {
+      _clearSelection();
+    }
   }
 
   void _onActivePageChanged() {
@@ -235,6 +248,12 @@ class _BibleChapterViewState extends State<BibleChapterView>
     if (oldWidget.keepAliveListenable != widget.keepAliveListenable) {
       oldWidget.keepAliveListenable?.removeListener(_onKeepAliveChanged);
       widget.keepAliveListenable?.addListener(_onKeepAliveChanged);
+    }
+    if (oldWidget.clearSelectionListenable != widget.clearSelectionListenable) {
+      oldWidget.clearSelectionListenable?.removeListener(
+        _onExternalClearSelection,
+      );
+      widget.clearSelectionListenable?.addListener(_onExternalClearSelection);
     }
     if (oldWidget.pageIndex != widget.pageIndex ||
         oldWidget.activePageListenable != widget.activePageListenable) {
@@ -706,6 +725,7 @@ class _BibleChapterViewState extends State<BibleChapterView>
                               context: context,
                               title: verseRef,
                               occurrences: verseLectionaryOccurrences,
+                              onOpenMissalDate: widget.onOpenMissalDate,
                             ),
                             onTapComments: () => showVerseCommentsModal(
                               context: context,

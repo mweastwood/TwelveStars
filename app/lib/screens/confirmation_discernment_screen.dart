@@ -252,36 +252,52 @@ class _ConfirmationDiscernmentScreenState
   }
 
   void _openQuoteReader(ConfirmationQuoteStreamMode mode) {
-    late final Widget reader;
+    final String themeId;
+    List<ThematicPassage>? curatedPassages;
+    var curatedPassagesOnly = false;
+    String? customStreamTitle;
+
     switch (mode) {
       case ConfirmationQuoteStreamMode.scriptureAndFathers:
-        reader = ThematicQuoteBrowserScreen(
-          initialThemeId: 'sacraments.confirmation',
-          curatedPassages: ConfirmationGuideData.scripturePassages,
-          customStreamTitle: 'Confirmation: Scripture & Fathers',
-          onOpenBibleLink: _openBibleLink,
-        );
+        themeId = 'sacraments.confirmation';
+        curatedPassages = ConfirmationGuideData.scripturePassages;
+        customStreamTitle = 'Confirmation: Scripture & Fathers';
       case ConfirmationQuoteStreamMode.scriptureOnly:
-        reader = ThematicQuoteBrowserScreen(
-          initialThemeId: 'sacraments.confirmation',
-          curatedPassages: ConfirmationGuideData.scripturePassages,
-          curatedPassagesOnly: true,
-          customStreamTitle: 'Confirmation Scripture',
-          onOpenBibleLink: _openBibleLink,
-        );
+        themeId = 'sacraments.confirmation';
+        curatedPassages = ConfirmationGuideData.scripturePassages;
+        curatedPassagesOnly = true;
+        customStreamTitle = 'Confirmation Scripture';
       case ConfirmationQuoteStreamMode.patristicConfirmation:
-        reader = ThematicQuoteBrowserScreen(
-          initialThemeId: 'sacraments.confirmation',
-          onOpenBibleLink: _openBibleLink,
-        );
+        themeId = 'sacraments.confirmation';
       case ConfirmationQuoteStreamMode.holySpiritAndGrace:
-        reader = ThematicQuoteBrowserScreen(
-          initialThemeId: 'theology.holy_spirit_grace',
-          onOpenBibleLink: _openBibleLink,
-        );
+        themeId = 'theology.holy_spirit_grace';
     }
 
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => reader));
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(
+        AppRoutes.libraryThemePath(themeId),
+        extra: ThematicBrowserRouteExtra(
+          curatedPassages: curatedPassages,
+          curatedPassagesOnly: curatedPassagesOnly,
+          customStreamTitle: customStreamTitle,
+          onOpenBibleLink: _openBibleLink,
+        ),
+      );
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ThematicQuoteBrowserScreen(
+          initialThemeId: themeId,
+          curatedPassages: curatedPassages,
+          curatedPassagesOnly: curatedPassagesOnly,
+          customStreamTitle: customStreamTitle,
+          onOpenBibleLink: _openBibleLink,
+        ),
+      ),
+    );
   }
 
   void _openSaintsScreen() {

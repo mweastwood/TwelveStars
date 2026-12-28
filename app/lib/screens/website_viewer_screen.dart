@@ -367,15 +367,22 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    final hasParentRoute = Navigator.of(context).canPop();
+    final hasRouter = GoRouter.maybeOf(context) != null;
+
     return PopScope(
-      canPop: !_canGoBack,
+      canPop: !_canGoBack && (hasParentRoute || !hasRouter),
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         if (_controller != null && await _controller!.canGoBack()) {
           await _controller!.goBack();
           _updateNavState();
         } else if (context.mounted) {
-          Navigator.of(context).pop();
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          } else if (GoRouter.maybeOf(context) != null) {
+            context.go(AppRoutes.library);
+          }
         }
       },
       child: Scaffold(

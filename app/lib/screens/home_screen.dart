@@ -51,6 +51,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin, UserSettingsStateMixin<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<DevotionsSpeedDialFabState> _devotionsFabKey =
+      GlobalKey<DevotionsSpeedDialFabState>();
+  final List<int> _tabHistory = <int>[];
+  static const int _kMaxTabHistoryLength = 20;
+  bool _isDrawerOpen = false;
   late int _currentTab;
   PrayerLanguage _primaryLanguage = PrayerLanguage.english;
   PrayerLanguage? _compareLanguage = PrayerLanguage.latin;
@@ -64,6 +69,97 @@ class _HomeScreenState extends State<HomeScreen>
   String? _focusedPrayerId;
   int _versionTapCount = 0;
   DateTime? _lastVersionTapAt;
+
+  void _recordTabTransition(int previousTab, int nextTab) {
+    if (previousTab == nextTab) return;
+    if (_tabHistory.isEmpty || _tabHistory.last != previousTab) {
+      _tabHistory.add(previousTab);
+      if (_tabHistory.length > _kMaxTabHistoryLength) {
+        _tabHistory.removeAt(0);
+      }
+    }
+  }
+
+  bool get _canHandleHomeBack {
+    if (_isDrawerOpen || (_scaffoldKey.currentState?.isDrawerOpen ?? false)) {
+      return true;
+    }
+    if (_currentTab == 1 &&
+        (_devotionsFabKey.currentState?.isExpanded ?? false)) {
+      return true;
+    }
+    if (_currentTab == 2 &&
+        (_bibleTabKey.currentState?.canHandleBackPress ?? false)) {
+      return true;
+    }
+    if (_currentTab == 1 &&
+        _focusedPrayerId != null &&
+        _focusedPrayerId!.isNotEmpty) {
+      return true;
+    }
+    return _tabHistory.isNotEmpty || _currentTab != 0;
+  }
+
+  void _handleHomeBackPress() {
+    // 1. Close open navigation drawer first.
+    if (_isDrawerOpen || (_scaffoldKey.currentState?.isDrawerOpen ?? false)) {
+      _scaffoldKey.currentState?.closeDrawer();
+      return;
+    }
+
+    // 2. Collapse expanded Devotions speed-dial FAB on Prayers tab.
+    if (_currentTab == 1 &&
+        (_devotionsFabKey.currentState?.collapse() ?? false)) {
+      return;
+    }
+
+    // 3. Collapse Bible picker or clear Bible verse selection.
+    if (_currentTab == 2 &&
+        (_bibleTabKey.currentState?.handleBackPress() ?? false)) {
+      return;
+    }
+
+    // 4. Exit focused single-prayer view on Prayers tab.
+    if (_currentTab == 1 &&
+        _focusedPrayerId != null &&
+        _focusedPrayerId!.isNotEmpty) {
+      setState(() => _focusedPrayerId = null);
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        router.go(AppRoutes.prayers);
+      }
+      return;
+    }
+
+    // 5. Step back through tab history, or return to Missal (tab 0).
+    int? targetTab;
+    while (_tabHistory.isNotEmpty) {
+      final candidate = _tabHistory.removeLast();
+      if (candidate != _currentTab) {
+        targetTab = candidate;
+        break;
+      }
+    }
+    targetTab ??= (_currentTab != 0 ? 0 : null);
+    if (targetTab != null) {
+      if (_languageSelectorController.animationController.isAnimating) {
+        _languageSelectorController.syncExpanded(
+          _languageSelectorController.isExpanded,
+        );
+      }
+      final nextTab = targetTab;
+      setState(() {
+        _currentTab = nextTab;
+        if (nextTab != 1) {
+          _focusedPrayerId = null;
+        }
+      });
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        router.go(AppRoutes.tabPath(nextTab));
+      }
+    }
+  }
 
   void _onVersionTileTap() {
     final now = DateTime.now();
@@ -98,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen>
       onAction: revelation != null
           ? () {
               _scaffoldKey.currentState?.closeDrawer();
-              _navigateToBibleSearchResult(
+              _navigateToBibleTabPassage(
                 revelation,
                 target!.chapter,
                 verse: target.verse,
@@ -149,33 +245,26 @@ class _HomeScreenState extends State<HomeScreen>
     if (router != null) {
       router.push(
         AppRoutes.searchPath(corpus: initialCorpus),
-        extra: SearchRouteExtra(
-          initialCorpus: initialCorpus,
-          onSelectBibleResult: _navigateToBibleSearchResult,
-          onSelectPrayerResult: _navigateToPrayerSearchResult,
-        ),
+        extra: SearchRouteExtra(initialCorpus: initialCorpus),
       );
     } else {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => SearchScreen(
-            initialCorpus: initialCorpus,
-            onSelectBibleResult: _navigateToBibleSearchResult,
-            onSelectPrayerResult: _navigateToPrayerSearchResult,
-          ),
+          builder: (context) => SearchScreen(initialCorpus: initialCorpus),
         ),
       );
     }
   }
 
-  void _navigateToBibleSearchResult(
+  void _navigateToBibleTabPassage(
     BibleBook book,
     int chapter, {
     int? verse,
     int? endVerse,
     String? matchedTranslation,
   }) {
+    _recordTabTransition(_currentTab, 2);
     final router = GoRouter.maybeOf(context);
     if (router != null) {
       router.go(
@@ -187,7 +276,10 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       );
     }
-    setState(() => _currentTab = 2);
+    setState(() {
+      _currentTab = 2;
+      _focusedPrayerId = null;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bibleTabKey.currentState?.navigateToChapter(
         book,
@@ -195,25 +287,6 @@ class _HomeScreenState extends State<HomeScreen>
         verse: verse,
         endVerse: endVerse,
       );
-    });
-  }
-
-  void _navigateToPrayerSearchResult(
-    String prayerId, {
-    String? matchedLanguage,
-  }) {
-    final router = GoRouter.maybeOf(context);
-    if (router != null) {
-      router.go(
-        Uri(
-          path: AppRoutes.prayers,
-          queryParameters: {'id': prayerId},
-        ).toString(),
-      );
-    }
-    setState(() {
-      _currentTab = 1;
-      _focusedPrayerId = prayerId;
     });
   }
 
@@ -257,6 +330,7 @@ class _HomeScreenState extends State<HomeScreen>
           _languageSelectorController.isExpanded,
         );
       }
+      _recordTabTransition(_currentTab, nextTab);
       _currentTab = nextTab;
       if (nextTab != 1) {
         _focusedPrayerId = null;
@@ -412,6 +486,7 @@ class _HomeScreenState extends State<HomeScreen>
         _languageSelectorController.isExpanded,
       );
     }
+    _recordTabTransition(_currentTab, index);
     setState(() {
       _currentTab = index;
       if (index != 1) {
@@ -448,6 +523,7 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
 
+    _recordTabTransition(_currentTab, 2);
     setState(() {
       _currentTab = 2;
       _focusedPrayerId = null;
@@ -459,38 +535,6 @@ class _HomeScreenState extends State<HomeScreen>
         verse: target.verse,
         endVerse: target.endVerse,
       );
-    });
-  }
-
-  void _navigateToBibleFavorite(FavoritePassage fav) {
-    final router = GoRouter.maybeOf(context);
-    if (router != null) {
-      router.go(AppRoutes.biblePathForFavorite(fav));
-    } else if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
-    setState(() {
-      _currentTab = 2;
-      _focusedPrayerId = null;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _bibleTabKey.currentState?.navigateToFavorite(fav);
-    });
-  }
-
-  void _navigateToBibleComment(UserComment comment) {
-    final router = GoRouter.maybeOf(context);
-    if (router != null) {
-      router.go(AppRoutes.biblePathForComment(comment));
-    } else if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
-    setState(() {
-      _currentTab = 2;
-      _focusedPrayerId = null;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _bibleTabKey.currentState?.navigateToComment(comment);
     });
   }
 
@@ -537,13 +581,17 @@ class _HomeScreenState extends State<HomeScreen>
           isWide: isWide,
         );
       case 2:
-        return BibleTab(key: _bibleTabKey, fontSize: _fontSize);
+        return BibleTab(
+          key: _bibleTabKey,
+          fontSize: _fontSize,
+          onBackStateChanged: () {
+            if (mounted) setState(() {});
+          },
+        );
       case 3:
         return LibraryTab(
           controller: _libraryTabController,
-          onSelectBibleFavorite: _navigateToBibleFavorite,
-          onSelectBibleComment: _navigateToBibleComment,
-          onNavigateToBible: _navigateToBibleSearchResult,
+          onNavigateToBible: _navigateToBibleTabPassage,
         );
       default:
         return const SizedBox.shrink();
@@ -584,6 +632,11 @@ class _HomeScreenState extends State<HomeScreen>
     final scaffold = Scaffold(
       key: _scaffoldKey,
       drawer: _buildDrawer(context),
+      onDrawerChanged: (isOpened) {
+        if (_isDrawerOpen != isOpened && mounted) {
+          setState(() => _isDrawerOpen = isOpened);
+        }
+      },
       appBar: AppBar(
         title: const Text('Twelve Stars'),
         actions: [
@@ -699,6 +752,11 @@ class _HomeScreenState extends State<HomeScreen>
       ),
       floatingActionButton: _currentTab == 1
           ? DevotionsSpeedDialFab(
+              key: _devotionsFabKey,
+              registerPopScope: false,
+              onExpandedChanged: (_) {
+                if (mounted) setState(() {});
+              },
               onOpenRosary: () {
                 final router = GoRouter.maybeOf(context);
                 if (router != null) {
@@ -773,18 +831,28 @@ class _HomeScreenState extends State<HomeScreen>
             ),
     );
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.slash): () {
-          final primaryFocus = FocusManager.instance.primaryFocus;
-          final isEditableFocused =
-              primaryFocus?.context?.widget is EditableText;
-          if (!isEditableFocused) {
-            _openUnifiedSearch(initialCorpus: _defaultSearchCorpusForActiveTab);
-          }
-        },
+    return PopScope(
+      canPop: !_canHandleHomeBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleHomeBackPress();
+        }
       },
-      child: Focus(autofocus: true, child: scaffold),
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.slash): () {
+            final primaryFocus = FocusManager.instance.primaryFocus;
+            final isEditableFocused =
+                primaryFocus?.context?.widget is EditableText;
+            if (!isEditableFocused) {
+              _openUnifiedSearch(
+                initialCorpus: _defaultSearchCorpusForActiveTab,
+              );
+            }
+          },
+        },
+        child: Focus(autofocus: true, child: scaffold),
+      ),
     );
   }
 
@@ -902,21 +970,12 @@ class _HomeScreenState extends State<HomeScreen>
               Navigator.pop(context); // Close drawer
 
               if (router != null) {
-                router.push(
-                  AppRoutes.notes,
-                  extra: BibleNotesRouteExtra(
-                    onSelectFavorite: _navigateToBibleFavorite,
-                    onSelectComment: _navigateToBibleComment,
-                  ),
-                );
+                router.push(AppRoutes.notes);
               } else {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => BibleNotesScreen(
-                      onSelectFavorite: _navigateToBibleFavorite,
-                      onSelectComment: _navigateToBibleComment,
-                    ),
+                    builder: (context) => const BibleNotesScreen(),
                   ),
                 );
               }
