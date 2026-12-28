@@ -569,6 +569,282 @@ class TestLibraryBuilders(unittest.TestCase):
         )
         self.assertEqual(classics_bld.smart_title_case("J.M.J.T."), "J.M.J.T.")
 
+    def test_vatican_i_extraction_and_generated_integrity(self) -> None:
+        import xml.etree.ElementTree as ET
+        import build_pd_magisterium_books as mag_bld
+
+        # Synthetic ThML table reproducing CCEL creeds2.xml quirks:
+        # 1) <note><p class="footnote"> inside <td> (including mid-sentence with tail) must NOT replace <td> prose
+        # 2) non-indented continuation <td> across page break must merge
+        # 3) CSS whitespace ("text-align: center") and non-indented ALL-CAPS headings after text must NOT merge
+        # 4) Pastor Aeternus "Chapter IV." before "Chapter II." normalizes to "Chapter I."
+        # 5) Known CCEL typos ("Of Revelations.", "true aud good", unclosed Gregory quote) are repaired
+        sample_xml = ET.fromstring(
+            """
+            <div3 id="v.ii.i">
+              <table>
+                <tr><td>Lat</td><td style="text-align:center">Dogmatic Constitution on the Catholic Faith.</td></tr>
+                <tr><td>Lat</td><td style="text-align: center">Published in the Third Session held April 24, 1870.</td></tr>
+                <tr><td>Lat</td><td style="vertical-align:top">PIUS, BISHOP, SERVANT OF THE SERVANTS OF GOD.</td></tr>
+                <tr><td>Lat</td><td style="text-align: center">Chapter II.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center"><i>Of Revelations.</i></td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">The same holy Mother Church<note><p class="footnote">Rom. i. 20.</p></note> holds and teaches.</td></tr>
+                <tr><td>Lat</td><td style="vertical-align:top">And it continues cleanly without breaking.</td></tr>
+                <tr><td>Lat</td><td style="text-align: center">First Dogmatic Constitution on the Church of Christ.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center">Chapter IV.</td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">We teach true aud good doctrine: 'Honor due to each and all is not withheld.<note><p class="footnote">Gregory.</p></note></td></tr>
+                <tr><td>Lat</td><td style="text-align:center">Chapter II.</td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">Second chapter body.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center">Chapter IV.</td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">Fourth chapter body.</td></tr>
+              </table>
+            </div3>
+            """
+        )
+        dei, pastor = mag_bld._extract_vatican_i_sections(sample_xml)
+        self.assertEqual(
+            [(it["type"], it["text"]) for it in dei],
+            [
+                ("heading", "Dogmatic Constitution on the Catholic Faith."),
+                ("text", "Published in the Third Session held April 24, 1870."),
+                ("heading", "PIUS, BISHOP, SERVANT OF THE SERVANTS OF GOD."),
+                ("heading", "Chapter II."),
+                ("heading", "Of Revelation."),
+                (
+                    "text",
+                    "The same holy Mother Church holds and teaches. And it continues cleanly without breaking.",
+                ),
+            ],
+        )
+        self.assertFalse(any("Rom. i. 20" in it["text"] for it in dei))
+        self.assertEqual(
+            [it["text"] for it in pastor if it["type"] == "heading"],
+            [
+                "First Dogmatic Constitution on the Church of Christ.",
+                "Chapter I.",
+                "Chapter II.",
+                "Chapter IV.",
+            ],
+        )
+        self.assertIn("true and good", pastor[2]["text"])
+        self.assertIn("is not withheld.'", pastor[2]["text"])
+
+        # Verify actual generated asset on disk
+        v1_path = os.path.join(
+            APP_DIR, "assets", "catechism", "json", "vatican_i_constitutions.json"
+        )
+        with open(v1_path, "r", encoding="utf-8") as f:
+            v1 = json.load(f)
+        self.assertEqual(len(v1["sections"]), 2)
+        dei_items = v1["sections"][0]["content"]
+        pastor_items = v1["sections"][1]["content"]
+
+        # Dei Filius Chapter II opening paragraph & full Wisdom 8:1 sentence restored
+        self.assertIn(
+            "may be certainly known by the natural light of human reason",
+            dei_items[17]["text"],
+        )
+        self.assertIn(
+            "reaching from end to end mightily, and ordering all things sweetly",
+            dei_items[14]["text"],
+        )
+        self.assertEqual(dei_items[44]["text"], "Of Revelation.")
+        self.assertFalse(
+            any(it["text"] == "Of Revelations." for it in dei_items),
+            "Plural typo 'Of Revelations.' should be normalized to 'Of Revelation.'",
+        )
+        self.assertIn("true and good", " ".join(it["text"] for it in dei_items))
+        self.assertNotIn("true aud good", " ".join(it["text"] for it in dei_items))
+
+        # Pastor Aeternus has Chapters I..IV in order, closed Gregory quote, and ex cathedra text
+        pastor_chapters = [
+            it["text"]
+            for it in pastor_items
+            if it["type"] == "heading" and it["text"].startswith("Chapter ")
+        ]
+        self.assertEqual(
+            pastor_chapters,
+            ["Chapter I.", "Chapter II.", "Chapter III.", "Chapter IV."],
+        )
+        self.assertIn("is not withheld.'", pastor_items[16]["text"])
+        self.assertIn(
+            "ex cathedra",
+            " ".join(it["text"] for it in pastor_items).lower(),
+        )
+
+        # No leaked bare footnotes, balanced single quotes, and every prose paragraph ends cleanly
+        footnote_re = re.compile(
+            r"^(?:Rom|Heb|Wisd|John|Matt|Luke|Mark|Isaiah|2 Peter|1 Cor|2 Cor|Coloss)\.?\s+[ivx]+\."
+        )
+        for sec in v1["sections"]:
+            for idx, it in enumerate(sec["content"]):
+                txt = it["text"]
+                self.assertIsNone(
+                    footnote_re.match(txt),
+                    f"Leaked bare footnote in {sec['id']}[{idx}]: {txt}",
+                )
+                self.assertFalse(
+                    txt.startswith("From Sermon ") or txt.startswith("From the Acts "),
+                    f"Leaked editorial footnote in {sec['id']}[{idx}]: {txt}",
+                )
+                # Strip intra-word apostrophes (e.g. Lord's) before checking balanced quotes
+                quote_only = re.sub(r"(?<=\w)'(?=\w)", "", txt)
+                self.assertEqual(
+                    quote_only.count("'") % 2,
+                    0,
+                    f"Unbalanced single quotes in {sec['id']}[{idx}]: {txt}",
+                )
+                if it["type"] == "text":
+                    self.assertTrue(
+                        txt.endswith((".", "!", "?", "'", '"', "”", ")")),
+                        f"Truncated paragraph in {sec['id']}[{idx}]: {txt[-60:]}",
+                    )
+
+    def test_summa_and_trent_paragraph_split_repairs(self) -> None:
+        """Verify Summa, Trent Catechism, and Trent Canons have no split paragraphs or leaked banners."""
+        import xml.etree.ElementTree as ET
+        import build_pd_magisterium_books as mag_bld
+        import build_summa_theologiae as summa_bld
+
+        # 1) Synthetic Summa <p> merger: joins mid-sentence splits and single-word wrapped verse
+        #    lines, while keeping post-verse prose continuations (Suppl. Q. 55 Art. 1) separate.
+        sample_art = ET.fromstring(
+            """
+            <div4 id="TEST_A1">
+              <p>Only to the person proceeding from</p>
+              <p>another, whereas to send belongs to each person.</p>
+              <p>Frequent, undisguised, discreet, voluntary,</p>
+              <p>shamefaced,</p>
+              <p>While birth makes a new degree,</p>
+              <p>because, to wit, the person begotten is in the same kind of relationship.</p>
+            </div4>
+            """
+        )
+        self.assertEqual(
+            summa_bld.extract_element_paragraphs(sample_art),
+            [
+                "Only to the person proceeding from another, whereas to send belongs to each person.",
+                "Frequent, undisguised, discreet, voluntary, shamefaced,",
+                "While birth makes a new degree,",
+                "because, to wit, the person begotten is in the same kind of relationship.",
+            ],
+        )
+
+        # 2) Synthetic Trent Canons Hanover banner trimmer
+        banner_content = [
+            {"type": "text", "text": "The Fourteenth Session"},
+            {"type": "text", "text": "The canons and decrees of the sacred"},
+            {"type": "text", "text": "and oecumenical Council of Trent,"},
+            {"type": "text", "text": "Ed. and trans. J. Waterworth (London: Dolman, 1848), 92-121."},
+            {"type": "heading", "text": "SESSION THE FOURTEENTH,"},
+            {"type": "text", "text": "Body text."},
+        ]
+        self.assertEqual(
+            mag_bld._trim_trent_hanover_preamble(banner_content),
+            [
+                {"type": "heading", "text": "SESSION THE FOURTEENTH,"},
+                {"type": "text", "text": "Body text."},
+            ],
+        )
+        # Normal sessions without a Hanover banner remain untouched
+        normal_content = [
+            {"type": "heading", "text": "SESSION THE FIRST"},
+            {"type": "text", "text": "Body text."},
+        ]
+        self.assertEqual(
+            mag_bld._trim_trent_hanover_preamble(normal_content),
+            normal_content,
+        )
+
+        # 3) On-disk integrity across Vatican I, Trent Catechism, Trent Canons, and all 5 Summa volumes
+        json_dir = os.path.join(APP_DIR, "assets", "catechism", "json")
+        target_files = [
+            "vatican_i_constitutions.json",
+            "council_of_trent.json",
+            "council_of_trent_canons.json",
+            "summa_theologiae_i.json.gz",
+            "summa_theologiae_i_ii.json.gz",
+            "summa_theologiae_ii_ii.json.gz",
+            "summa_theologiae_iii.json.gz",
+            "summa_theologiae_suppl.json.gz",
+        ]
+        no_merge_end = summa_bld._NO_MERGE_END_CHARS
+        for fn in target_files:
+            full_path = os.path.join(json_dir, fn)
+            if fn.endswith(".gz"):
+                with gzip.open(full_path, "rt", encoding="utf-8") as f:
+                    book = json.load(f)
+            else:
+                with open(full_path, "r", encoding="utf-8") as f:
+                    book = json.load(f)
+            for sec in book["sections"]:
+                items = sec["content"]
+                for i in range(len(items) - 1):
+                    a, b = items[i], items[i + 1]
+                    if a.get("type") != "text" or b.get("type") != "text":
+                        continue
+                    ta, tb = a["text"].strip(), b["text"].strip()
+                    if not ta or not tb or not tb[0].islower():
+                        continue
+                    # Mid-sentence lowercase continuation (no terminal/clause punctuation)
+                    self.assertIn(
+                        ta[-1],
+                        no_merge_end,
+                        f"Mid-sentence split in {fn} {sec['id']}[{i}..{i + 1}]: "
+                        f"{ta[-40:]!r} | {tb[:40]!r}",
+                    )
+                    # Single-word wrapped verse line after comma
+                    self.assertFalse(
+                        ta.endswith(",") and tb.endswith(",") and " " not in tb,
+                        f"Wrapped verse word in {fn} {sec['id']}[{i}..{i + 1}]: "
+                        f"{ta[-40:]!r} | {tb!r}",
+                    )
+                    # Comma-split prose in Trent Catechism should also be zero
+                    if fn == "council_of_trent.json":
+                        self.assertFalse(
+                            ta.endswith(","),
+                            f"Comma-split prose in {fn} {sec['id']}[{i}..{i + 1}]: "
+                            f"{ta[-40:]!r} | {tb[:40]!r}",
+                        )
+
+        # 4) Verify Trent Catechism restored 1923 line & Trent Canons clean session headers
+        with open(os.path.join(json_dir, "council_of_trent.json"), "r", encoding="utf-8") as f:
+            trent = json.load(f)
+        trent_secs = {s["id"]: s["content"] for s in trent["sections"]}
+        self.assertIn(
+            "by whose wisdom and authority it is governed is called father, so by an analogy derived from human things",
+            trent_secs["sec_trent_2"][34]["text"],
+        )
+        self.assertNotIn("that Of the entire body", trent_secs["sec_trent_10"][84]["text"])
+        self.assertIn(
+            "but God gave the increase. Therefore neither",
+            trent_secs["sec_trent_14"][78]["text"],
+        )
+
+        with open(os.path.join(json_dir, "council_of_trent_canons.json"), "r", encoding="utf-8") as f:
+            canons = json.load(f)
+        canons_secs = {s["id"]: s["content"] for s in canons["sections"]}
+        self.assertEqual(canons_secs["sec_trent_s14"][0]["text"], "SESSION THE FOURTEENTH,")
+        self.assertEqual(canons_secs["sec_trent_s25"][0]["text"], "SESSION THE TWENTY-FIFTH,")
+
+        # 5) Verify thematic_metadata.json.gz coordinates for council_of_trent are all in-bounds
+        tm_path = os.path.join(APP_DIR, "tool", "search", "thematic_metadata.json.gz")
+        if os.path.exists(tm_path):
+            with gzip.open(tm_path, "rt", encoding="utf-8") as f:
+                tm = json.load(f)
+            for p in tm["passages"]:
+                if p.get("bookId") != "council_of_trent":
+                    continue
+                sid = p["sectionId"]
+                idx = int(p["itemIndex"])
+                self.assertIn(sid, trent_secs)
+                self.assertGreaterEqual(idx, 0)
+                self.assertLess(
+                    idx,
+                    len(trent_secs[sid]),
+                    f"Out-of-bounds thematic_metadata index {sid}[{idx}] >= {len(trent_secs[sid])}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

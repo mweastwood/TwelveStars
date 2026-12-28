@@ -302,6 +302,82 @@ def build_seven_ecumenical_councils(out_dir: str, cache_dir: str) -> List[str]:
 # 2. First Vatican Council (Dei Filius & Pastor Aeternus, 1870 / Manning 1871)
 # ---------------------------------------------------------------------------
 
+def _extract_vatican_i_sections(
+    vatican_el: ET.Element,
+) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
+    """Extract Dei Filius and Pastor Aeternus from Schaff's bilingual ThML tables.
+
+    In creeds2.xml, English prose sits directly inside the right-hand ``<td>``
+    while footnotes are nested inside ``<note><p class="footnote">...</p></note>``.
+    Extracting directly from ``en_td`` via ``_xml_text_without_notes`` preserves
+    all paragraphs containing footnotes without leaking bare footnote lines, and
+    merging non-indented, non-centered rows reassembles paragraphs split across
+    print page breaks.
+    """
+    dei_filius_items: List[Dict[str, str]] = []
+    pastor_aeternus_items: List[Dict[str, str]] = []
+    in_pastor = False
+    seen_pastor_ch2 = False
+
+    for tr in vatican_el.findall(".//tr"):
+        tds = tr.findall("td")
+        if len(tds) < 2:
+            continue
+        en_td = tds[-1]
+        txt = _xml_text_without_notes(en_td)
+        if not txt:
+            continue
+        # Repair known OCR/transcription typos in CCEL creeds2.xml
+        txt = txt.replace("true aud good", "true and good")
+        txt = re.sub(r"is not withheld\.(?!')", "is not withheld.'", txt)
+        if txt == "Of Revelations.":
+            txt = "Of Revelation."
+
+        if "FIRST DOGMATIC CONSTITUTION ON THE CHURCH OF CHRIST" in txt.upper() or (
+            "PASTOR AETERNUS" in txt.upper()
+        ):
+            in_pastor = True
+        target = pastor_aeternus_items if in_pastor else dei_filius_items
+
+        style = (en_td.attrib.get("style") or "").lower()
+        direct_ps = [c for c in en_td if c.tag.split("}")[-1].lower() == "p"]
+        all_styles = [style] + [
+            (p.attrib.get("style") or "").lower() for p in direct_ps
+        ]
+        is_centered = any(
+            re.search(r"text-align\s*:\s*center", s) for s in all_styles
+        )
+        is_indented = any("text-indent" in s for s in all_styles)
+
+        # Repair CCEL creeds2.xml typo labeling Pastor Aeternus Chapter I as Chapter IV
+        if in_pastor:
+            if txt == "Chapter II.":
+                seen_pastor_ch2 = True
+            elif txt == "Chapter IV." and not seen_pastor_ch2:
+                txt = "Chapter I."
+
+        is_heading = (
+            txt.isupper()
+            or (is_centered and not txt.startswith("Published in "))
+        ) and not re.match(r"^\d+\.\s+If any one", txt, re.I)
+
+        # Non-heading, non-centered, non-indented cells continue the previous
+        # paragraph across Schaff's print page breaks.
+        if (
+            not is_heading
+            and not is_centered
+            and not is_indented
+            and target
+            and target[-1]["type"] == "text"
+        ):
+            target[-1]["text"] = f"{target[-1]['text']} {txt}"
+            continue
+
+        target.append({"type": "heading" if is_heading else "text", "text": txt})
+
+    return dei_filius_items, pastor_aeternus_items
+
+
 def build_vatican_i(out_dir: str, cache_dir: str) -> str:
     xml_path = os.path.join(cache_dir, "creeds2.xml")
     fetch_bytes("https://www.ccel.org/ccel/schaff/creeds2.xml", xml_path)
@@ -321,47 +397,9 @@ def build_vatican_i(out_dir: str, cache_dir: str) -> str:
     if vatican_el is None:
         raise RuntimeError("Could not locate Vatican I decrees in creeds2.xml")
 
-    # Extract English (right-hand) cells from all bilingual <tr> rows.
-    raw_blocks: List[str] = []
-    for tr in vatican_el.findall(".//tr"):
-        tds = tr.findall("td")
-        if len(tds) < 2:
-            continue
-        en_td = tds[-1]
-        for p in en_td.findall(".//p"):
-            txt = _xml_text_without_notes(p)
-            if txt:
-                raw_blocks.append(txt)
-        if not en_td.findall(".//p"):
-            txt = _xml_text_without_notes(en_td)
-            if txt:
-                raw_blocks.append(txt)
-
-    if not raw_blocks:
-        raise RuntimeError("No English text extracted for Vatican I")
-
-    # Split into Dei Filius (Session III) and Pastor Aeternus (Session IV)
-    dei_filius_items: List[Dict[str, str]] = []
-    pastor_aeternus_items: List[Dict[str, str]] = []
-    in_pastor = False
-
-    for blk in raw_blocks:
-        if "FIRST DOGMATIC CONSTITUTION ON THE CHURCH OF CHRIST" in blk.upper() or (
-            "PASTOR AETERNUS" in blk.upper()
-        ):
-            in_pastor = True
-        target = pastor_aeternus_items if in_pastor else dei_filius_items
-        is_heading = (
-            blk.isupper()
-            or re.match(r"^(CHAPTER|CANONS?|SESSION|FIRST|DOGMATIC|CONSTITUTION)\b", blk, re.I)
-            and len(blk) < 120
-        )
-        # Keep short standalone canon/chapter headers as headings, full canons as text
-        if is_heading and not re.match(r"^\d+\.\s+If any one", blk, re.I):
-            target.append({"type": "heading", "text": blk})
-        else:
-            target.append({"type": "text", "text": blk})
-
+    dei_filius_items, pastor_aeternus_items = _extract_vatican_i_sections(
+        vatican_el
+    )
     if not dei_filius_items or not pastor_aeternus_items:
         raise RuntimeError(
             f"Unexpected Vatican I split: dei_filius={len(dei_filius_items)}, pastor={len(pastor_aeternus_items)}"
@@ -504,6 +542,31 @@ class _TrentHtmlParser(HTMLParser):
         return self.blocks
 
 
+def _trim_trent_hanover_preamble(
+    content: List[Dict[str, str]],
+) -> List[Dict[str, str]]:
+    """Strip leaked Hanover HTML page-header banners before ``SESSION ...``.
+
+    Most Hanover Trent HTML pages contain a duplicate ``<body>`` tag that skips
+    the bibliographic header block, but Sessions XIV and XXV omit it, leaking
+    four wrapper lines (``The Fourteenth Session`` / wrapped Waterworth title /
+    imprint) before the actual ``SESSION THE ...`` heading.
+    """
+    for idx, item in enumerate(content[:8]):
+        if (
+            idx > 0
+            and item.get("type") == "heading"
+            and item.get("text", "").upper().startswith("SESSION ")
+        ):
+            preamble = " ".join(
+                it.get("text", "").lower() for it in content[:idx]
+            )
+            if "waterworth" in preamble or "canons and decrees" in preamble:
+                return content[idx:]
+            break
+    return content
+
+
 def build_council_of_trent_canons(out_dir: str, cache_dir: str) -> str:
     trent_dir = os.path.join(cache_dir, "trent")
     toc: List[Dict[str, str]] = []
@@ -537,6 +600,7 @@ def build_council_of_trent_canons(out_dir: str, cache_dir: str) -> str:
                 content.append({"type": "heading", "text": cleaned})
             else:
                 content.append({"type": "text", "text": cleaned})
+        content = _trim_trent_hanover_preamble(content)
         while content and content[-1]["type"] == "heading":
             content.pop()
         if not content:

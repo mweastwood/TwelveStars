@@ -275,14 +275,34 @@ def clean_treatise_title(raw_title: str) -> str:
     return t
 
 
+_NO_MERGE_END_CHARS = frozenset('.?!:,;)}]"”’\'—–')
+
+
 def extract_element_paragraphs(el: ET.Element) -> List[str]:
-    """Extract clean non-empty direct `<p>` paragraphs from an XML element."""
+    """Extract clean non-empty direct `<p>` paragraphs from an XML element.
+
+    CCEL's ``summa.xml`` occasionally breaks a single sentence or verse line
+    across two consecutive ``<p>`` elements (e.g. ``...proceeding from`` /
+    ``another, whereas...`` or ``...discreet, voluntary,`` / ``shamefaced,``).
+    Rejoin those obvious mid-sentence continuations while keeping genuine
+    post-verse prose continuations (like Suppl. Q. 55 Art. 1) separate.
+    """
     out: List[str] = []
     for child in el:
         if child.tag == "p":
             txt = clean_ccel_text("".join(child.itertext()))
-            if txt:
-                out.append(txt)
+            if not txt:
+                continue
+            if out and txt[0].islower():
+                prev = out[-1]
+                is_mid_sentence = prev[-1] not in _NO_MERGE_END_CHARS
+                is_wrapped_verse_word = (
+                    prev.endswith(",") and txt.endswith(",") and " " not in txt
+                )
+                if is_mid_sentence or is_wrapped_verse_word:
+                    out[-1] = f"{prev} {txt}"
+                    continue
+            out.append(txt)
     return out
 
 

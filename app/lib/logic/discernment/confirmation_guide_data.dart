@@ -736,7 +736,7 @@ class ConfirmationGuideData {
       id: 'vatican_i',
       tabLabel: 'Vatican I',
       author: 'First Vatican Council (1870)',
-      workTitle: 'Dei Filius, Ch. 2 & Canon II.1 (On Revelation)',
+      workTitle: 'Dei Filius, Ch. 2 (Of Revelation)',
       icon: Icons.church_outlined,
       arguments: [
         GodArgumentEntry(
@@ -754,11 +754,11 @@ class ConfirmationGuideData {
               'reach God on its own, and grace builds on top of reason rather '
               'than replacing it.',
           libraryLink: ConfirmationLibraryLink(
-            id: 'vatican_i_dei_filius_canon1',
+            id: 'vatican_i_dei_filius_ch2',
             bookId: 'vatican_i_constitutions',
             sectionId: 'sec_vatican_i_dei_filius',
-            itemIndex: 68,
-            label: 'Read Dei Filius (Vatican I)',
+            itemIndex: 17,
+            label: 'Read Dei Filius, Ch. 2',
             subtitle: 'Dogmatic Constitution on the Catholic Faith',
           ),
         ),
