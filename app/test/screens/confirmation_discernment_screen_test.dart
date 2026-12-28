@@ -81,8 +81,15 @@ void main() {
     await testDb.close();
   });
 
-  Finder hubScrollable() => find.descendant(
-    of: find.byKey(const Key('confirmation_hub_scroll')),
+  Finder hubScrollable() => find
+      .descendant(
+        of: find.byKey(const Key('confirmation_hub_scroll')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+
+  Finder thinkerBarScrollable() => find.descendant(
+    of: find.byKey(const Key('confirmation_god_thinker_bar')),
     matching: find.byType(Scrollable),
   );
 
@@ -361,21 +368,197 @@ void main() {
         expect(openedLibraryLink?.sectionId, equals('q_2'));
         expect(openedLibraryLink?.itemIndex, equals(32));
 
-        // Switch thinker to G. K. Chesterton (Ch. III & Ch. IV)
+        // Switch thinker to St. Bonaventure (Stage I & Stage V)
+        final thinkerBar = find.byKey(
+          const Key('confirmation_god_thinker_bar'),
+        );
+        await tester.scrollUntilVisible(
+          thinkerBar,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(thinkerBar);
+
+        final bonaventureChip = find.byKey(
+          const Key('confirmation_god_thinker_bonaventure'),
+        );
+        await tester.scrollUntilVisible(
+          bonaventureChip,
+          150,
+          scrollable: thinkerBarScrollable(),
+        );
+        await tester.ensureVisible(bonaventureChip);
+        await tester.tap(bonaventureChip);
+        await tester.pumpAndSettle();
+        expect(find.text('TWO STEPS UP THE LADDER'), findsOneWidget);
+        expect(find.text('Footprints of God in Creation'), findsOneWidget);
+        expect(
+          find.textContaining('The Mind’s Road to God — Stage I'),
+          findsOneWidget,
+        );
+
+        final readVestigesBtn = find.byKey(
+          const Key('confirmation_god_read_bonaventure_vestiges'),
+        );
+        await tester.scrollUntilVisible(
+          readVestigesBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readVestigesBtn);
+        await tester.tap(readVestigesBtn);
+        await tester.pumpAndSettle();
+        expect(
+          openedLibraryLink?.bookId,
+          equals('bonaventure_minds_road_to_god'),
+        );
+        expect(
+          openedLibraryLink?.sectionId,
+          equals('sec_bonaventure_minds_road_2'),
+        );
+        expect(openedLibraryLink?.itemIndex, equals(7));
+
+        final pureBeingChip = find.byKey(
+          const Key('confirmation_god_way_bonaventure_being'),
+        );
+        await tester.scrollUntilVisible(
+          pureBeingChip,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(pureBeingChip);
+        await tester.tap(pureBeingChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Light of Pure Being (“I AM WHO AM”)'),
+          findsOneWidget,
+        );
+        final readBonaventureBtn = find.byKey(
+          const Key('confirmation_god_read_bonaventure_being'),
+        );
+        await tester.scrollUntilVisible(
+          readBonaventureBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readBonaventureBtn);
+        await tester.tap(readBonaventureBtn);
+        await tester.pumpAndSettle();
+        expect(
+          openedLibraryLink?.bookId,
+          equals('bonaventure_minds_road_to_god'),
+        );
+        expect(
+          openedLibraryLink?.sectionId,
+          equals('sec_bonaventure_minds_road_6'),
+        );
+        expect(openedLibraryLink?.itemIndex, equals(2));
+
+        // Switch thinker to St. Gregory of Nazianzus
+        await tester.scrollUntilVisible(
+          thinkerBar,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        final gregoryChip = find.byKey(
+          const Key('confirmation_god_thinker_gregory_nazianzus'),
+        );
+        await tester.scrollUntilVisible(
+          gregoryChip,
+          150,
+          scrollable: thinkerBarScrollable(),
+        );
+        await tester.ensureVisible(gregoryChip);
+        await tester.tap(gregoryChip);
+        await tester.pumpAndSettle();
+        expect(find.text('The Lute & the Lutemaker'), findsOneWidget);
+
+        final readGregoryBtn = find.byKey(
+          const Key('confirmation_god_read_gregory_lute'),
+        );
+        await tester.scrollUntilVisible(
+          readGregoryBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readGregoryBtn);
+        await tester.tap(readGregoryBtn);
+        await tester.pumpAndSettle();
+        expect(
+          openedLibraryLink?.bookId,
+          equals('gregory_theological_orations'),
+        );
+        expect(openedLibraryLink?.volumeKey, equals('oration2'));
+        expect(
+          openedLibraryLink?.sectionId,
+          equals('sec_gregory_theological_orations_oration2_6'),
+        );
+        expect(openedLibraryLink?.itemIndex, equals(0));
+
+        // Switch thinker to Vatican I (Dei Filius)
+        await tester.scrollUntilVisible(
+          thinkerBar,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        final vaticanChip = find.byKey(
+          const Key('confirmation_god_thinker_vatican_i'),
+        );
+        await tester.scrollUntilVisible(
+          vaticanChip,
+          150,
+          scrollable: thinkerBarScrollable(),
+        );
+        await tester.ensureVisible(vaticanChip);
+        await tester.tap(vaticanChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Knowing God by the Natural Light of Reason'),
+          findsOneWidget,
+        );
+
+        final readVaticanBtn = find.byKey(
+          const Key('confirmation_god_read_vatican_i_natural_reason'),
+        );
+        await tester.scrollUntilVisible(
+          readVaticanBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readVaticanBtn);
+        await tester.tap(readVaticanBtn);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('vatican_i_constitutions'));
+        expect(
+          openedLibraryLink?.sectionId,
+          equals('sec_vatican_i_dei_filius'),
+        );
+        expect(openedLibraryLink?.itemIndex, equals(68));
+
+        // Switch thinker to G. K. Chesterton (Orthodoxy Ch. III-IV & Everlasting Man I.1)
+        await tester.scrollUntilVisible(
+          thinkerBar,
+          -200,
+          scrollable: hubScrollable(),
+        );
         final chestertonChip = find.byKey(
           const Key('confirmation_god_thinker_chesterton'),
         );
         await tester.scrollUntilVisible(
           chestertonChip,
-          -200,
-          scrollable: hubScrollable(),
+          150,
+          scrollable: thinkerBarScrollable(),
         );
         await tester.ensureVisible(chestertonChip);
         await tester.tap(chestertonChip);
         await tester.pumpAndSettle();
-        expect(find.text('TWO ARGUMENTS FROM ORTHODOXY'), findsOneWidget);
+        expect(find.text('THREE ARGUMENTS FROM CHESTERTON'), findsOneWidget);
         expect(
           find.text('The Argument from Reason (The Suicide of Thought)'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Orthodoxy (1908), Ch. III'),
           findsOneWidget,
         );
 
@@ -421,6 +604,40 @@ void main() {
         await tester.pumpAndSettle();
         expect(openedLibraryLink?.bookId, equals('chesterton_orthodoxy'));
         expect(openedLibraryLink?.sectionId, equals('ch_4'));
+
+        final humanityChip = find.byKey(
+          const Key('confirmation_god_way_chesterton_humanity'),
+        );
+        await tester.scrollUntilVisible(
+          humanityChip,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(humanityChip);
+        await tester.tap(humanityChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Man in the Cave (“Art Is the Signature of Man”)'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('The Everlasting Man (1925), Part I, Ch. I'),
+          findsOneWidget,
+        );
+        final readEverlastingBtn = find.byKey(
+          const Key('confirmation_god_read_chesterton_humanity'),
+        );
+        await tester.scrollUntilVisible(
+          readEverlastingBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readEverlastingBtn);
+        await tester.tap(readEverlastingBtn);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('chesterton_everlasting_man'));
+        expect(openedLibraryLink?.sectionId, equals('sec_3'));
+        expect(openedLibraryLink?.itemIndex, equals(13));
 
         // Creation's Witness Bible chip (Romans 1:20)
         final romansChip = find.byKey(
@@ -976,16 +1193,38 @@ void main() {
         await tester.tap(veniToggle);
         await tester.pumpAndSettle();
 
-        final anselmChip = find.byKey(
-          const Key('confirmation_god_thinker_anselm'),
+        final thinkerBar = find.byKey(
+          const Key('confirmation_god_thinker_bar'),
         );
         await tester.scrollUntilVisible(
-          anselmChip,
+          thinkerBar,
           300,
           scrollable: hubScrollable(),
         );
-        await tester.ensureVisible(anselmChip);
-        await tester.tap(anselmChip);
+        await tester.ensureVisible(thinkerBar);
+
+        for (final thinkerId in const [
+          'anselm',
+          'bonaventure',
+          'gregory_nazianzus',
+          'vatican_i',
+          'chesterton',
+        ]) {
+          final chip = find.byKey(Key('confirmation_god_thinker_$thinkerId'));
+          await tester.scrollUntilVisible(
+            chip,
+            150,
+            scrollable: thinkerBarScrollable(),
+          );
+          await tester.ensureVisible(chip);
+          await tester.tap(chip);
+          await tester.pumpAndSettle();
+        }
+        final chestertonHumanity = find.byKey(
+          const Key('confirmation_god_way_chesterton_humanity'),
+        );
+        await tester.ensureVisible(chestertonHumanity);
+        await tester.tap(chestertonHumanity);
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -1068,6 +1307,67 @@ void main() {
               .selected,
           isTrue,
         );
+      },
+    );
+
+    testWidgets(
+      'rapid animated quick-jump taps cancel prior animations without generation collision or chip flicker',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: const MediaQuery(
+              data: MediaQueryData(
+                size: Size(412, 915),
+                disableAnimations: false,
+              ),
+              child: ConfirmationDiscernmentScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scrollState = tester.state<ScrollableState>(hubScrollable());
+        final jumpSacrament = find.byKey(
+          const Key('confirmation_jump_sacrament'),
+        );
+        final jumpGod = find.byKey(const Key('confirmation_jump_god'));
+
+        // Rapid tap: jump down to Part 3 (starts 320ms animation), then
+        // immediately tap Part 1 before the first frame moves pixels off 0.0.
+        await tester.tap(jumpGod);
+        await tester.tap(jumpSacrament);
+        await tester.pump(const Duration(milliseconds: 160));
+        expect(tester.widget<ChoiceChip>(jumpSacrament).selected, isTrue);
+        await tester.pumpAndSettle();
+        expect(tester.widget<ChoiceChip>(jumpSacrament).selected, isTrue);
+        expect(scrollState.position.pixels, equals(0.0));
+
+        // Second rapid pair mid-animation: Part 3 -> Part 2 mid-flight -> Part 3
+        final jumpPrayer = find.byKey(const Key('confirmation_jump_prayer'));
+        await tester.tap(jumpGod);
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.tap(jumpPrayer);
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.tap(jumpGod);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.widget<ChoiceChip>(jumpGod).selected, isTrue);
+        await tester.pumpAndSettle();
+        expect(tester.widget<ChoiceChip>(jumpGod).selected, isTrue);
+        expect(scrollState.position.pixels, greaterThan(0.0));
+
+        // Tapping a thinker chip inside Part 3's horizontal carousel must NOT
+        // yank the outer vertical Hub scroll or flip the active jump pill.
+        final pixelsBeforeThinkerTap = scrollState.position.pixels;
+        await tester.tap(
+          find.byKey(const Key('confirmation_god_thinker_anselm')),
+        );
+        await tester.pumpAndSettle();
+        expect(scrollState.position.pixels, equals(pixelsBeforeThinkerTap));
+        expect(tester.widget<ChoiceChip>(jumpGod).selected, isTrue);
       },
     );
 

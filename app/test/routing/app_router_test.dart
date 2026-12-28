@@ -700,10 +700,12 @@ void main() {
 
         expect(find.byType(ConfirmationDiscernmentScreen), findsOneWidget);
 
-        final hubScrollable = find.descendant(
-          of: find.byKey(const Key('confirmation_hub_scroll')),
-          matching: find.byType(Scrollable),
-        );
+        final hubScrollable = find
+            .descendant(
+              of: find.byKey(const Key('confirmation_hub_scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first;
 
         // 1. Jump directly from Hub's "Read Isaiah 11:1–3 in Bible" button
         final isaiahBtn = find.byKey(
@@ -782,10 +784,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle();
 
-        final hubScrollable = find.descendant(
-          of: find.byKey(const Key('confirmation_hub_scroll')),
-          matching: find.byType(Scrollable),
-        );
+        final hubScrollable = find
+            .descendant(
+              of: find.byKey(const Key('confirmation_hub_scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first;
 
         // 1. Tap CCC Confirmation chip -> WebsiteViewerScreen at Vatican.va §1286
         final cccChip = find.byKey(

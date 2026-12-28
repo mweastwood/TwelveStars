@@ -46,15 +46,15 @@ void main() {
     );
 
     test(
-      'provides 5 thinkers (including Aquinas Five Ways and Chesterton Ch. III-IV) with summaries, takeaways, and valid Library targets on disk',
+      'provides 8 Catholic voices (15 arguments) with summaries, takeaways, and exact on-disk Library targets',
       () {
         final thinkers = ConfirmationGuideData.godExistenceThinkers;
-        expect(thinkers.length, equals(5));
+        expect(thinkers.length, equals(8));
         expect(thinkers.first.id, equals('aquinas'));
         expect(thinkers.first.arguments.length, equals(5));
         expect(thinkers.first.subArgumentsHeading, equals('THE FIVE WAYS'));
         expect(thinkers.last.id, equals('chesterton'));
-        expect(thinkers.last.arguments.length, equals(2));
+        expect(thinkers.last.arguments.length, equals(3));
 
         // Verify CCC Confirmation web deep link points directly to Vatican.va §1286
         final cccLink = ConfirmationGuideData.sacramentLibraryLinks.firstWhere(
@@ -133,36 +133,62 @@ void main() {
           verifyLibraryLink(link);
         }
 
-        final aquinasWayKeywords = [
-          'first',
-          'second',
-          'third',
-          'fourth',
-          'fifth',
-        ];
+        const expectedAnchorKeywords = <String, String>{
+          'aquinas_motion': 'first',
+          'aquinas_cause': 'second',
+          'aquinas_contingency': 'third',
+          'aquinas_perfection': 'fourth',
+          'aquinas_design': 'fifth',
+          'bonaventure_vestiges': 'vestiges',
+          'bonaventure_being': 'non-being',
+          'gregory_lute': 'lute',
+          'vatican_i_natural_reason': 'natural light of human reason',
+          'chesterton_humanity': 'signature of man',
+        };
+        var totalArguments = 0;
+        final thinkerIds = <String>{};
+        final argumentIds = <String>{};
+        final libraryLinkIds = <String>{};
         for (final thinker in thinkers) {
+          expect(
+            thinkerIds.add(thinker.id),
+            isTrue,
+            reason: 'Duplicate thinker.id: ${thinker.id}',
+          );
           expect(thinker.tabLabel.trim(), isNotEmpty);
           expect(thinker.author.trim(), isNotEmpty);
           expect(thinker.workTitle.trim(), isNotEmpty);
           expect(thinker.arguments, isNotEmpty);
-          for (var i = 0; i < thinker.arguments.length; i++) {
-            final arg = thinker.arguments[i];
+          for (final arg in thinker.arguments) {
+            totalArguments++;
+            expect(
+              argumentIds.add(arg.id),
+              isTrue,
+              reason: 'Duplicate arg.id: ${arg.id}',
+            );
+            expect(
+              libraryLinkIds.add(arg.libraryLink.id),
+              isTrue,
+              reason: 'Duplicate libraryLink.id: ${arg.libraryLink.id}',
+            );
             expect(arg.shortLabel.trim(), isNotEmpty);
             expect(arg.title.trim(), isNotEmpty);
             expect(arg.summary.trim(), isNotEmpty);
             expect(arg.whatWeLearn.trim(), isNotEmpty);
             final anchoredText = verifyLibraryLink(arg.libraryLink);
-            if (thinker.id == 'aquinas') {
+            final expectedKeyword = expectedAnchorKeywords[arg.id];
+            if (expectedKeyword != null) {
               expect(
                 anchoredText?.toLowerCase(),
-                contains(aquinasWayKeywords[i]),
+                contains(expectedKeyword),
                 reason:
-                    'Aquinas way ${i + 1} itemIndex ${arg.libraryLink.itemIndex} '
-                    'should land directly on the ${aquinasWayKeywords[i]} way text',
+                    'Argument ${arg.id} itemIndex ${arg.libraryLink.itemIndex} '
+                    'should land directly on "$expectedKeyword"',
               );
             }
           }
         }
+        expect(totalArguments, equals(15));
       },
     );
 

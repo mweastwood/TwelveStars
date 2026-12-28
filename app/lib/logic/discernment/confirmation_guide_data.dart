@@ -96,6 +96,7 @@ class GodArgumentEntry {
   final String id;
   final String shortLabel;
   final String title;
+  final String? workTitle;
   final String summary;
   final String whatWeLearn;
   final ConfirmationLibraryLink libraryLink;
@@ -104,6 +105,7 @@ class GodArgumentEntry {
     required this.id,
     required this.shortLabel,
     required this.title,
+    this.workTitle,
     required this.summary,
     required this.whatWeLearn,
     required this.libraryLink,
@@ -613,6 +615,93 @@ class ConfirmationGuideData {
       ],
     ),
     GodThinkerGroup(
+      id: 'bonaventure',
+      tabLabel: 'St. Bonaventure',
+      author: 'St. Bonaventure (1221–1274)',
+      workTitle: 'The Mind’s Road to God',
+      icon: Icons.wb_sunny_outlined,
+      subArgumentsHeading: 'TWO STEPS UP THE LADDER',
+      arguments: [
+        GodArgumentEntry(
+          id: 'bonaventure_vestiges',
+          shortLabel: '1. Footprints',
+          title: 'Footprints of God in Creation',
+          workTitle: 'The Mind’s Road to God — Stage I',
+          summary:
+              'Every created thing bears weight, number, and measure — leaving '
+              'the Creator’s “vestiges” (footprints) across the universe. '
+              'Vastness reveals His power, beauty and variety reveal His '
+              'wisdom, and abundance reveals His goodness.',
+          whatWeLearn:
+              'Nature is not dead matter — it is a bright mirror through which '
+              'the Creator invites your mind and heart to climb toward Him.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'bonaventure_vestiges_link',
+            bookId: 'bonaventure_minds_road_to_god',
+            sectionId: 'sec_bonaventure_minds_road_2',
+            itemIndex: 7,
+            label: 'Read Mind’s Road · Stage I',
+            subtitle: 'St. Bonaventure · Weight, Number & Measure',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'bonaventure_being',
+          shortLabel: '2. Pure Being',
+          title: 'The Light of Pure Being (“I AM WHO AM”)',
+          workTitle: 'The Mind’s Road to God — Stage V',
+          summary:
+              'Non-being can only be understood as the absence of being — just '
+              'as darkness only makes sense as the absence of light. Pure, '
+              'eternal Being is the first light of the mind; we miss Him only '
+              'as a bat’s eyes are dazzled by the noon sun.',
+          whatWeLearn:
+              'God is not hard to find because He is distant or obscure — He '
+              'is Pure Being itself, closer to your mind than anything else.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'bonaventure_being_link',
+            bookId: 'bonaventure_minds_road_to_god',
+            sectionId: 'sec_bonaventure_minds_road_6',
+            itemIndex: 2,
+            label: 'Read Mind’s Road · Stage V',
+            subtitle: 'St. Bonaventure · Contemplating Pure Being',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'gregory_nazianzus',
+      tabLabel: 'St. Gregory of Nazianzus',
+      author: 'St. Gregory of Nazianzus (c. 329–390)',
+      workTitle: 'Second Theological Oration, Ch. 6',
+      icon: Icons.music_note_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'gregory_lute',
+          shortLabel: 'The Lute',
+          title: 'The Lute & the Lutemaker',
+          summary:
+              'Anyone who sees a finely crafted lute or hears its melody '
+              'immediately knows there is a lutemaker and a musician, even '
+              'without seeing them. In the same way, our eyes and natural '
+              'reason look at the stability and harmony of the cosmos and '
+              'recognize its unseen Author.',
+          whatWeLearn:
+              'Reason reliably points to the Creator who makes and preserves '
+              'everything — yet God is infinitely greater than any sketch we '
+              'imagine, which is why we also need the Holy Spirit (1 Cor 2:10).',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'gregory_oration2_ch6',
+            bookId: 'gregory_theological_orations',
+            volumeKey: 'oration2',
+            sectionId: 'sec_gregory_theological_orations_oration2_6',
+            itemIndex: 0,
+            label: 'Read Oration II, Ch. 6',
+            subtitle: 'St. Gregory the Theologian · Visible Order & God',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
       id: 'damascene',
       tabLabel: 'St. John Damascene',
       author: 'St. John of Damascus (c. 675–749)',
@@ -644,19 +733,53 @@ class ConfirmationGuideData {
       ],
     ),
     GodThinkerGroup(
+      id: 'vatican_i',
+      tabLabel: 'Vatican I',
+      author: 'First Vatican Council (1870)',
+      workTitle: 'Dei Filius, Ch. 2 & Canon II.1 (On Revelation)',
+      icon: Icons.church_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'vatican_i_natural_reason',
+          shortLabel: 'Natural Reason',
+          title: 'Knowing God by the Natural Light of Reason',
+          summary:
+              'The Catholic Church solemnly teaches that the one true God, our '
+              'Creator and Lord, can be known with certainty through created '
+              'things by the natural light of human reason — while divine '
+              'revelation helps everyone grasp these truths easily, with firm '
+              'assurance, and without error.',
+          whatWeLearn:
+              'Catholicism never asks for “blind faith.” Reason can genuinely '
+              'reach God on its own, and grace builds on top of reason rather '
+              'than replacing it.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'vatican_i_dei_filius_canon1',
+            bookId: 'vatican_i_constitutions',
+            sectionId: 'sec_vatican_i_dei_filius',
+            itemIndex: 68,
+            label: 'Read Dei Filius (Vatican I)',
+            subtitle: 'Dogmatic Constitution on the Catholic Faith',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
       id: 'chesterton',
       tabLabel: 'G. K. Chesterton',
       author: 'G. K. Chesterton (1874–1936)',
-      workTitle: 'Orthodoxy, Ch. III–IV',
+      workTitle: 'Orthodoxy (1908) & The Everlasting Man (1925)',
       icon: Icons.auto_stories_outlined,
-      subArgumentsHeading: 'TWO ARGUMENTS FROM ORTHODOXY',
+      subArgumentsHeading: 'THREE ARGUMENTS FROM CHESTERTON',
       arguments: [
         GodArgumentEntry(
           id: 'chesterton_reason',
           shortLabel: '1. Reason',
           title: 'The Argument from Reason (The Suicide of Thought)',
+          workTitle: 'Orthodoxy (1908), Ch. III',
           summary:
-              'If human thoughts were purely blind collisions of atoms shaped '
+              'Written on his journey into the Catholic Church (received 1922): '
+              'if human thoughts were purely blind collisions of atoms shaped '
               'only for survival, materialism would undermine the validity of '
               'thinking itself — leaving no reason to trust our own reasoning, '
               'even when arguing against God.',
@@ -676,6 +799,7 @@ class ConfirmationGuideData {
           id: 'chesterton_gratitude',
           shortLabel: '2. Wonder',
           title: 'The Argument from Wonder & Gratitude',
+          workTitle: 'Orthodoxy (1908), Ch. IV',
           summary:
               'Why is the sky blue, why does the sun rise every morning, and '
               'why do we feel a deep urge to thank someone when life is '
@@ -691,6 +815,30 @@ class ConfirmationGuideData {
             sectionId: 'ch_4',
             label: 'Read Orthodoxy Ch. IV',
             subtitle: 'Chapter IV — The Ethics of Elfland',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'chesterton_humanity',
+          shortLabel: '3. Humanity',
+          title: 'The Man in the Cave (“Art Is the Signature of Man”)',
+          workTitle: 'The Everlasting Man (1925), Part I, Ch. I',
+          summary:
+              'Written after his conversion to Catholicism: prehistoric people '
+              'painted reindeer on cave walls simply for the joy of beauty, '
+              'yet no animal has ever drawn a picture of a man. Humanity is '
+              'different in kind, not merely degree — a creator as well as a '
+              'creature.',
+          whatWeLearn:
+              'You are not an accidental smart animal; your capacity for art, '
+              'meaning, humor, and worship reflects being made in the image of '
+              'the Creator.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'chesterton_everlasting_man_ch1',
+            bookId: 'chesterton_everlasting_man',
+            sectionId: 'sec_3',
+            itemIndex: 13,
+            label: 'Read Everlasting Man I.1',
+            subtitle: 'Part I, Chapter I — The Man in the Cave',
           ),
         ),
       ],
