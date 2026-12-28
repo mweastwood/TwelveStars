@@ -4,21 +4,23 @@ import 'package:twelve_stars/logic/confirmation_discernment.dart';
 import 'package:twelve_stars/logic/discernment/confirmation_guide_data.dart';
 import 'package:twelve_stars/logic/thematic_models.dart';
 import 'package:twelve_stars/theme/app_theme_tokens.dart';
+import 'package:twelve_stars/widgets/discernment/confirmation_god_arguments_card.dart';
+import 'package:twelve_stars/widgets/discernment/confirmation_sacrament_section.dart';
 import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 
-/// Modes for launching the vertical swipeable quote reader from the
-/// Confirmation Discernment Hub.
-enum ConfirmationQuoteStreamMode {
-  scriptureAndFathers,
-  scriptureOnly,
-  patristicConfirmation,
-  holySpiritAndGrace,
-}
+export 'package:twelve_stars/logic/discernment/confirmation_guide_data.dart'
+    show ConfirmationQuoteStreamMode;
 
-/// Cohesive Confirmation Discernment Hub combining introductory catechesis,
-/// the Seven Gifts of the Holy Spirit, Scripture & Patristic swipeable quotes,
-/// preparatory prayer, and entry into the Patron Saint Quiz & Tournament.
+enum _ConfirmationPrayerTab { discernment, comeHolySpirit, veniCreator }
+
+/// Cohesive 5-part Confirmation Discernment Hub structured as a numbered
+/// vertical pilgrimage:
+/// 1. What Is the Sacrament of Confirmation? (catechesis, Mass mechanics, texts)
+/// 2. Prayer for Confirmation Discernment
+/// 3. Arguments for the Existence of God (Aquinas, Anselm, Augustine, etc.)
+/// 4. The Gifts of Confirmation (Seven Gifts of the Holy Spirit)
+/// 5. Selecting a Patron Saint (14-question profile quiz & 16-saint tournament)
 class ConfirmationHubView extends StatefulWidget {
   final int saintCount;
   final int? confirmationPatristicCount;
@@ -29,6 +31,7 @@ class ConfirmationHubView extends StatefulWidget {
   final VoidCallback? onViewChampion;
   final ValueChanged<ConfirmationQuoteStreamMode> onOpenQuoteReader;
   final ValueChanged<BiblePassageLink> onOpenBibleLink;
+  final ValueChanged<ConfirmationLibraryLink> onOpenLibraryLink;
   final VoidCallback? onBrowseSaints;
 
   const ConfirmationHubView({
@@ -42,6 +45,7 @@ class ConfirmationHubView extends StatefulWidget {
     this.onViewChampion,
     required this.onOpenQuoteReader,
     required this.onOpenBibleLink,
+    required this.onOpenLibraryLink,
     this.onBrowseSaints,
   });
 
@@ -50,14 +54,35 @@ class ConfirmationHubView extends StatefulWidget {
 }
 
 class _ConfirmationHubViewState extends State<ConfirmationHubView> {
-  bool _showRiteDetails = false;
-  bool _showVeniCreator = false;
+  static const List<({String id, String label})> _jumpSections = [
+    (id: 'sacrament', label: '1. Sacrament'),
+    (id: 'prayer', label: '2. Prayer'),
+    (id: 'god', label: '3. God Exists?'),
+    (id: 'gifts', label: '4. Seven Gifts'),
+    (id: 'patron', label: '5. Patron Saint'),
+  ];
+
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _scrollViewportKey = GlobalKey();
+  final List<GlobalKey> _sectionKeys = List.generate(5, (_) => GlobalKey());
+  final List<GlobalKey> _jumpChipKeys = List.generate(5, (_) => GlobalKey());
+  bool _isProgrammaticScroll = false;
+  int _activeJumpIndex = 0;
+  _ConfirmationPrayerTab _selectedPrayer = _ConfirmationPrayerTab.discernment;
   String _selectedGiftId = ConfirmationGuideData.sevenGifts.first.id;
 
-  // Liturgical Pentecost crimson paired with Twelve Stars antique gold.
-  static const Color _pentecostCrimsonLight = Color(0xFF8B1E24);
-  static const Color _pentecostCrimsonDark = Color(0xFFD96B6F);
-  static const Color _parchmentLight = Color(0xFFFBF8F1);
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_syncActiveJumpOnScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_syncActiveJumpOnScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   ConfirmationSpiritGift get _selectedGift =>
       ConfirmationGuideData.sevenGifts.firstWhere(
@@ -65,10 +90,89 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
         orElse: () => ConfirmationGuideData.sevenGifts.first,
       );
 
+  Duration _motionDuration(BuildContext context) {
+    return MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 320);
+  }
+
+  void _ensureJumpChipVisible(int index) {
+    final chipCtx = _jumpChipKeys[index].currentContext;
+    if (chipCtx == null) return;
+    Scrollable.ensureVisible(
+      chipCtx,
+      duration: _motionDuration(context),
+      curve: Curves.easeOutCubic,
+      alignment: 0.5,
+    );
+  }
+
+  void _syncActiveJumpOnScroll() {
+    if (!mounted || _isProgrammaticScroll || !_scrollController.hasClients) {
+      return;
+    }
+    final position = _scrollController.position;
+    int nextIndex = 0;
+
+    if (position.maxScrollExtent > 0 &&
+        position.pixels >= position.maxScrollExtent - 16) {
+      nextIndex = _sectionKeys.length - 1;
+    } else {
+      final viewportBox =
+          _scrollViewportKey.currentContext?.findRenderObject() as RenderBox?;
+      if (viewportBox == null || !viewportBox.attached) return;
+      final viewportTop = viewportBox.localToGlobal(Offset.zero).dy;
+      const double thresholdOffset = 72;
+
+      for (var i = 0; i < _sectionKeys.length; i++) {
+        final box =
+            _sectionKeys[i].currentContext?.findRenderObject() as RenderBox?;
+        if (box == null || !box.attached) continue;
+        final sectionTop = box.localToGlobal(Offset.zero).dy - viewportTop;
+        if (sectionTop <= thresholdOffset) {
+          nextIndex = i;
+        }
+      }
+    }
+
+    if (nextIndex != _activeJumpIndex) {
+      setState(() => _activeJumpIndex = nextIndex);
+      _ensureJumpChipVisible(nextIndex);
+    }
+  }
+
+  Future<void> _scrollToSection(int index) async {
+    setState(() => _activeJumpIndex = index);
+    _ensureJumpChipVisible(index);
+    final ctx = _sectionKeys[index].currentContext;
+    if (ctx == null) return;
+
+    _isProgrammaticScroll = true;
+    try {
+      await Scrollable.ensureVisible(
+        ctx,
+        duration: _motionDuration(context),
+        curve: Curves.easeOutCubic,
+        alignment: 0.02,
+      );
+    } finally {
+      _isProgrammaticScroll = false;
+    }
+  }
+
   Future<void> _copyPrayer() async {
-    final text = _showVeniCreator
-        ? 'Veni Creator Spiritus\n\n${ConfirmationGuideData.veniCreatorExcerpt}'
-        : 'Come, Holy Spirit\n\n${ConfirmationGuideData.comeHolySpiritPrayer}';
+    final String text;
+    switch (_selectedPrayer) {
+      case _ConfirmationPrayerTab.discernment:
+        text =
+            'Prayer for Confirmation Discernment\n\n${ConfirmationGuideData.discernmentPrayer}';
+      case _ConfirmationPrayerTab.comeHolySpirit:
+        text =
+            'Come, Holy Spirit\n\n${ConfirmationGuideData.comeHolySpiritPrayer}';
+      case _ConfirmationPrayerTab.veniCreator:
+        text =
+            'Veni Creator Spiritus\n\n${ConfirmationGuideData.veniCreatorExcerpt}';
+    }
     try {
       await Clipboard.setData(ClipboardData(text: text));
       HapticFeedback.selectionClick();
@@ -98,222 +202,522 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final crimson = isDark ? _pentecostCrimsonDark : _pentecostCrimsonLight;
-    final gold = AppThemeTokens.liturgicalGold;
-    final featuredQuote = ConfirmationGuideData.scripturePassages.first;
+    final crimson = isDark
+        ? ConfirmationGuideColors.pentecostCrimsonDark
+        : ConfirmationGuideColors.pentecostCrimsonLight;
+    final goldText = isDark
+        ? ConfirmationGuideColors.goldTextDark
+        : ConfirmationGuideColors.goldTextLight;
+    final goldBorder = AppThemeTokens.liturgicalGold;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Confirmation Discernment')),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: SingleChildScrollView(
-              key: const Key('confirmation_hub_scroll'),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeroAndIntro(theme, isDark, crimson, gold),
-                  const SizedBox(height: 18),
-                  _buildDiscernmentJourneyCard(theme, isDark, crimson, gold),
-                  const SizedBox(height: 20),
-                  _buildScriptureAndFathersSection(
-                    theme,
-                    isDark,
-                    crimson,
-                    gold,
-                    featuredQuote,
+        child: Column(
+          children: [
+            // Sticky horizontal quick-jump strip across the 5 discernment parts
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                border: Border(
+                  bottom: BorderSide(
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: 0.45,
+                    ),
                   ),
-                  const SizedBox(height: 20),
-                  _buildSevenGiftsSection(theme, isDark, crimson, gold),
-                  const SizedBox(height: 20),
-                  _buildPrayerSection(theme, isDark, crimson, gold),
-                ],
+                ),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: SingleChildScrollView(
+                    key: const Key('confirmation_jump_bar'),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < _jumpSections.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          KeyedSubtree(
+                            key: _jumpChipKeys[i],
+                            child: ChoiceChip(
+                              key: Key(
+                                'confirmation_jump_${_jumpSections[i].id}',
+                              ),
+                              showCheckmark: false,
+                              visualDensity: const VisualDensity(
+                                horizontal: -1,
+                                vertical: -2,
+                              ),
+                              label: Text(_jumpSections[i].label),
+                              selected: _activeJumpIndex == i,
+                              selectedColor: crimson.withValues(
+                                alpha: isDark ? 0.25 : 0.14,
+                              ),
+                              side: BorderSide(
+                                color: _activeJumpIndex == i
+                                    ? crimson.withValues(alpha: 0.55)
+                                    : theme.colorScheme.outlineVariant
+                                          .withValues(alpha: 0.45),
+                              ),
+                              onSelected: (_) => _scrollToSection(i),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+
+            // Five-part numbered pilgrimage scroll
+            Expanded(
+              key: _scrollViewportKey,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: SingleChildScrollView(
+                    key: const Key('confirmation_hub_scroll'),
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // PART 1: What Is the Sacrament of Confirmation?
+                        KeyedSubtree(
+                          key: _sectionKeys[0],
+                          child: _buildChapterHeader(
+                            theme,
+                            number: '1',
+                            eyebrow: 'THE SACRAMENT',
+                            title: 'What Is Confirmation?',
+                            crimson: crimson,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ConfirmationSacramentSection(
+                          crimson: crimson,
+                          goldText: goldText,
+                          goldBorder: goldBorder,
+                          confirmationPatristicCount:
+                              widget.confirmationPatristicCount,
+                          holySpiritPassageCount: widget.holySpiritPassageCount,
+                          onOpenQuoteReader: widget.onOpenQuoteReader,
+                          onOpenBibleLink: widget.onOpenBibleLink,
+                          onOpenLibraryLink: widget.onOpenLibraryLink,
+                        ),
+                        const SizedBox(height: 24),
+
+                        // PART 2: Prayer for Confirmation Discernment
+                        KeyedSubtree(
+                          key: _sectionKeys[1],
+                          child: _buildChapterHeader(
+                            theme,
+                            number: '2',
+                            eyebrow: 'PAUSE & PRAY',
+                            title: 'Prayer for Confirmation Discernment',
+                            crimson: crimson,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildPrayerSection(theme, isDark, crimson, goldBorder),
+                        const SizedBox(height: 24),
+
+                        // PART 3: Arguments for the Existence of God
+                        KeyedSubtree(
+                          key: _sectionKeys[2],
+                          child: _buildChapterHeader(
+                            theme,
+                            number: '3',
+                            eyebrow: 'FAITH & REASON',
+                            title: 'Arguments for the Existence of God',
+                            crimson: crimson,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ConfirmationGodArgumentsCard(
+                          crimson: crimson,
+                          goldText: goldText,
+                          goldBorder: goldBorder,
+                          onOpenLibraryLink: widget.onOpenLibraryLink,
+                          onOpenBibleLink: widget.onOpenBibleLink,
+                        ),
+                        const SizedBox(height: 24),
+
+                        // PART 4: The Gifts of Confirmation
+                        KeyedSubtree(
+                          key: _sectionKeys[3],
+                          child: _buildChapterHeader(
+                            theme,
+                            number: '4',
+                            eyebrow: 'ISAIAH 11:2–3',
+                            title: 'The Gifts of Confirmation',
+                            crimson: crimson,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildSevenGiftsSection(
+                          theme,
+                          isDark,
+                          crimson,
+                          goldBorder,
+                        ),
+                        const SizedBox(height: 24),
+
+                        // PART 5: Selecting a Patron Saint
+                        KeyedSubtree(
+                          key: _sectionKeys[4],
+                          child: _buildChapterHeader(
+                            theme,
+                            number: '5',
+                            eyebrow: 'YOUR HEAVENLY ALLY',
+                            title: 'Selecting a Patron Saint',
+                            crimson: crimson,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildPatronSaintSection(
+                          theme,
+                          isDark,
+                          crimson,
+                          goldText,
+                          goldBorder,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildHeroAndIntro(
-    ThemeData theme,
-    bool isDark,
-    Color crimson,
-    Color gold,
-  ) {
-    final heroBg = isDark ? const Color(0xFF241617) : const Color(0xFFFAF2EC);
-    final borderCol = isDark
-        ? gold.withValues(alpha: 0.28)
-        : crimson.withValues(alpha: 0.22);
-
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            heroBg,
-            isDark ? theme.colorScheme.surfaceContainerLow : _parchmentLight,
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderCol, width: 1.1),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildChapterHeader(
+    ThemeData theme, {
+    required String number,
+    required String eyebrow,
+    required String title,
+    required Color crimson,
+  }) {
+    final isDark = theme.brightness == Brightness.dark;
+    return Semantics(
+      header: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: crimson.withValues(alpha: isDark ? 0.22 : 0.12),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: gold.withValues(alpha: isDark ? 0.5 : 0.45),
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: crimson, shape: BoxShape.circle),
+            child: Text(
+              number,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.black : Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  eyebrow,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                    color: crimson,
                   ),
                 ),
-                child: Icon(
-                  Icons.local_fire_department_rounded,
-                  color: crimson,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'SACRAMENT OF CONFIRMATION',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                        color: crimson,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      ConfirmationGuideData.heroTitle,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        height: 1.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            ConfirmationGuideData.introWhatIsConfirmation,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              height: 1.5,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            ConfirmationGuideData.introWhyPatronSaint,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              height: 1.5,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Semantics(
-            button: true,
-            expanded: _showRiteDetails,
-            child: InkWell(
-              key: const Key('confirmation_rite_toggle'),
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => setState(() => _showRiteDetails = !_showRiteDetails),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-                child: Row(
-                  children: [
-                    Icon(Icons.auto_stories_outlined, size: 17, color: crimson),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'The Rite & Meaning of Confirmation',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: crimson,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      _showRiteDetails
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      color: crimson,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (_showRiteDetails) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface.withValues(
-                  alpha: isDark ? 0.55 : 0.82,
-                ),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.45,
+                Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
                   ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (
-                    int i = 0;
-                    i < ConfirmationGuideData.riteAndMeaningPoints.length;
-                    i++
-                  ) ...[
-                    if (i > 0) const SizedBox(height: 12),
-                    Text(
-                      ConfirmationGuideData.riteAndMeaningPoints[i].title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      ConfirmationGuideData.riteAndMeaningPoints[i].body,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        height: 1.45,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildDiscernmentJourneyCard(
+  Widget _buildPrayerSection(
     ThemeData theme,
     bool isDark,
     Color crimson,
-    Color gold,
+    Color goldBorder,
+  ) {
+    final String prayerText;
+    switch (_selectedPrayer) {
+      case _ConfirmationPrayerTab.discernment:
+        prayerText = ConfirmationGuideData.discernmentPrayer;
+      case _ConfirmationPrayerTab.comeHolySpirit:
+        prayerText = ConfirmationGuideData.comeHolySpiritPrayer;
+      case _ConfirmationPrayerTab.veniCreator:
+        prayerText = ConfirmationGuideData.veniCreatorExcerpt;
+    }
+
+    return Container(
+      key: const Key('confirmation_prayer_card'),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark
+            ? theme.colorScheme.surfaceContainerLow
+            : ConfirmationGuideColors.parchmentLight,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: goldBorder.withValues(alpha: isDark ? 0.28 : 0.42),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.volunteer_activism_outlined, size: 20, color: crimson),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Invite the Holy Spirit before deciding',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const Key('confirmation_copy_prayer_button'),
+                tooltip: 'Copy prayer',
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                onPressed: _copyPrayer,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              ChoiceChip(
+                key: const Key('confirmation_prayer_discernment_chip'),
+                showCheckmark: false,
+                visualDensity: const VisualDensity(
+                  horizontal: -1,
+                  vertical: -2,
+                ),
+                label: const Text('Discernment Prayer'),
+                selected: _selectedPrayer == _ConfirmationPrayerTab.discernment,
+                selectedColor: crimson.withValues(alpha: isDark ? 0.25 : 0.14),
+                side: BorderSide(
+                  color: _selectedPrayer == _ConfirmationPrayerTab.discernment
+                      ? crimson.withValues(alpha: 0.55)
+                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                ),
+                onSelected: (_) => setState(
+                  () => _selectedPrayer = _ConfirmationPrayerTab.discernment,
+                ),
+              ),
+              ChoiceChip(
+                key: const Key('confirmation_prayer_come_spirit_chip'),
+                showCheckmark: false,
+                visualDensity: const VisualDensity(
+                  horizontal: -1,
+                  vertical: -2,
+                ),
+                label: const Text('Come, Holy Spirit'),
+                selected:
+                    _selectedPrayer == _ConfirmationPrayerTab.comeHolySpirit,
+                selectedColor: crimson.withValues(alpha: isDark ? 0.25 : 0.14),
+                side: BorderSide(
+                  color:
+                      _selectedPrayer == _ConfirmationPrayerTab.comeHolySpirit
+                      ? crimson.withValues(alpha: 0.55)
+                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                ),
+                onSelected: (_) => setState(
+                  () => _selectedPrayer = _ConfirmationPrayerTab.comeHolySpirit,
+                ),
+              ),
+              ChoiceChip(
+                key: const Key('confirmation_veni_creator_toggle'),
+                showCheckmark: false,
+                visualDensity: const VisualDensity(
+                  horizontal: -1,
+                  vertical: -2,
+                ),
+                label: const Text('Veni Creator Spiritus'),
+                selected: _selectedPrayer == _ConfirmationPrayerTab.veniCreator,
+                selectedColor: crimson.withValues(alpha: isDark ? 0.25 : 0.14),
+                side: BorderSide(
+                  color: _selectedPrayer == _ConfirmationPrayerTab.veniCreator
+                      ? crimson.withValues(alpha: 0.55)
+                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                ),
+                onSelected: (_) => setState(
+                  () => _selectedPrayer = _ConfirmationPrayerTab.veniCreator,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            prayerText,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontStyle: FontStyle.italic,
+              height: 1.55,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSevenGiftsSection(
+    ThemeData theme,
+    bool isDark,
+    Color crimson,
+    Color goldBorder,
+  ) {
+    final gift = _selectedGift;
+
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tap a gift to meditate on how the Holy Spirit strengthens your soul.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final item in ConfirmationGuideData.sevenGifts)
+                  ChoiceChip(
+                    key: Key('confirmation_gift_${item.id}'),
+                    showCheckmark: false,
+                    avatar: Icon(
+                      item.icon,
+                      size: 16,
+                      color: item.id == gift.id
+                          ? crimson
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    label: Text(item.name),
+                    selected: item.id == gift.id,
+                    selectedColor: crimson.withValues(
+                      alpha: isDark ? 0.25 : 0.14,
+                    ),
+                    side: BorderSide(
+                      color: item.id == gift.id
+                          ? crimson.withValues(alpha: 0.55)
+                          : theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.5,
+                            ),
+                    ),
+                    onSelected: (_) {
+                      setState(() => _selectedGiftId = item.id);
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              key: const Key('confirmation_gift_detail_box'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: goldBorder.withValues(alpha: isDark ? 0.28 : 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(gift.icon, size: 18, color: crimson),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${gift.name} (${gift.latinName})',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    gift.summary,
+                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '“${gift.prayerPrompt}”',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: theme.colorScheme.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                key: const Key('confirmation_read_isaiah_button'),
+                onPressed: () => widget.onOpenBibleLink(
+                  ConfirmationGuideData.sevenGiftsScriptureLink,
+                ),
+                icon: const Icon(Icons.menu_book_rounded, size: 16),
+                label: const Text('Read Isaiah 11:1–3 in Bible'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPatronSaintSection(
+    ThemeData theme,
+    bool isDark,
+    Color crimson,
+    Color goldText,
+    Color goldBorder,
   ) {
     final tournament = widget.activeTournament;
     final champion = tournament?.champion;
@@ -334,24 +738,17 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Icon(Icons.emoji_events_outlined, color: crimson, size: 22),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Patron Saint Discernment',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
+            Text(
+              ConfirmationGuideData.introWhyPatronSaint,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurface,
+                height: 1.48,
+              ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             Text(
               'Discover a patron from ${widget.saintCount > 0 ? widget.saintCount : 223} saints through a two-part discernment journey:',
-              style: theme.textTheme.bodyMedium?.copyWith(
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.4,
               ),
@@ -380,9 +777,9 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                 key: const Key('confirmation_hub_champion_banner'),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: gold.withValues(alpha: isDark ? 0.14 : 0.16),
+                  color: goldBorder.withValues(alpha: isDark ? 0.14 : 0.16),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: gold.withValues(alpha: 0.55)),
+                  border: Border.all(color: goldBorder.withValues(alpha: 0.55)),
                 ),
                 child: LayoutBuilder(
                   builder: (bannerCtx, bannerConstraints) {
@@ -407,9 +804,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 0.8,
-                                  color: isDark
-                                      ? gold
-                                      : const Color(0xFF7B5608),
+                                  color: goldText,
                                 ),
                               ),
                               Text(
@@ -556,435 +951,6 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildScriptureAndFathersSection(
-    ThemeData theme,
-    bool isDark,
-    Color crimson,
-    Color gold,
-    ThematicPassage featuredQuote,
-  ) {
-    final patristicCount = widget.confirmationPatristicCount;
-    final spiritCount = widget.holySpiritPassageCount;
-    final totalCombined =
-        ConfirmationGuideData.scripturePassages.length + (patristicCount ?? 0);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.auto_stories_rounded, size: 20, color: crimson),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Scripture & Church Fathers',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Swipe vertically through Sacred Scripture and Patristic teachings on Confirmation and the Holy Spirit.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Full-card tap target launching the vertical TikTok-style reader
-        // with the complete, untruncated featured Scripture passage.
-        InkWell(
-          key: const Key('confirmation_featured_quote_card'),
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => widget.onOpenQuoteReader(
-            ConfirmationQuoteStreamMode.scriptureAndFathers,
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? theme.colorScheme.surfaceContainerLow
-                  : _parchmentLight,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: gold.withValues(alpha: isDark ? 0.32 : 0.45),
-                width: 1.1,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.auto_awesome_rounded, size: 14, color: crimson),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        featuredQuote.sectionTitle.toUpperCase(),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
-                          color: crimson,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.swipe_vertical_rounded,
-                      size: 16,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '“${featuredQuote.keyExcerpt}”',
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontStyle: FontStyle.italic,
-                    height: 1.55,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '— ${featuredQuote.author} • Tap to swipe Scripture & Fathers',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Icon(Icons.arrow_forward_rounded, size: 16, color: crimson),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Clean stream launch tiles (zero segmented buttons)
-        Card(
-          elevation: 0,
-          margin: EdgeInsets.zero,
-          color: theme.colorScheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
-            ),
-          ),
-          child: Column(
-            children: [
-              _buildStreamTile(
-                theme,
-                key: const Key('confirmation_open_all_quotes'),
-                icon: Icons.layers_outlined,
-                color: crimson,
-                title: 'Scripture & Fathers on Confirmation',
-                subtitle: patristicCount != null && patristicCount > 0
-                    ? '$totalCombined interleaved Bible & Patristic passages'
-                    : 'Interleaved Bible & Patristic passages',
-                onTap: () => widget.onOpenQuoteReader(
-                  ConfirmationQuoteStreamMode.scriptureAndFathers,
-                ),
-              ),
-              const Divider(height: 1, indent: 56),
-              _buildStreamTile(
-                theme,
-                key: const Key('confirmation_open_scripture_quotes'),
-                icon: Icons.menu_book_rounded,
-                color: crimson,
-                title: 'Sacred Scripture on Confirmation',
-                subtitle:
-                    '${ConfirmationGuideData.scripturePassages.length} key passages with direct Bible links',
-                onTap: () => widget.onOpenQuoteReader(
-                  ConfirmationQuoteStreamMode.scriptureOnly,
-                ),
-              ),
-              const Divider(height: 1, indent: 56),
-              _buildStreamTile(
-                theme,
-                key: const Key('confirmation_open_patristic_quotes'),
-                icon: Icons.account_balance_outlined,
-                color: crimson,
-                title: 'Church Fathers & Doctors on Confirmation',
-                subtitle: patristicCount != null && patristicCount > 0
-                    ? '$patristicCount passages (St. Ambrose, St. Thomas Aquinas & more)'
-                    : 'St. Ambrose, St. Thomas Aquinas & Magisterium',
-                onTap: () => widget.onOpenQuoteReader(
-                  ConfirmationQuoteStreamMode.patristicConfirmation,
-                ),
-              ),
-              const Divider(height: 1, indent: 56),
-              _buildStreamTile(
-                theme,
-                key: const Key('confirmation_open_spirit_quotes'),
-                icon: Icons.air_rounded,
-                color: crimson,
-                title: 'The Holy Spirit & Sanctifying Grace',
-                subtitle: spiritCount != null && spiritCount > 0
-                    ? '$spiritCount passages across the Catholic Library'
-                    : 'Classic works on life in the Holy Spirit',
-                onTap: () => widget.onOpenQuoteReader(
-                  ConfirmationQuoteStreamMode.holySpiritAndGrace,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStreamTile(
-    ThemeData theme, {
-    required Key key,
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      key: key,
-      leading: CircleAvatar(
-        radius: 18,
-        backgroundColor: color.withValues(alpha: 0.12),
-        child: Icon(icon, size: 18, color: color),
-      ),
-      title: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-      onTap: onTap,
-    );
-  }
-
-  Widget _buildSevenGiftsSection(
-    ThemeData theme,
-    bool isDark,
-    Color crimson,
-    Color gold,
-  ) {
-    final gift = _selectedGift;
-
-    return Card(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      color: theme.colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.auto_awesome_outlined, color: crimson, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'The Seven Gifts of the Holy Spirit',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Tap a gift to meditate on how the Spirit strengthens your soul.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final item in ConfirmationGuideData.sevenGifts)
-                  ChoiceChip(
-                    key: Key('confirmation_gift_${item.id}'),
-                    showCheckmark: false,
-                    avatar: Icon(
-                      item.icon,
-                      size: 16,
-                      color: item.id == gift.id
-                          ? crimson
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                    label: Text(item.name),
-                    selected: item.id == gift.id,
-                    selectedColor: crimson.withValues(
-                      alpha: isDark ? 0.25 : 0.14,
-                    ),
-                    side: BorderSide(
-                      color: item.id == gift.id
-                          ? crimson.withValues(alpha: 0.55)
-                          : theme.colorScheme.outlineVariant.withValues(
-                              alpha: 0.5,
-                            ),
-                    ),
-                    onSelected: (_) {
-                      setState(() => _selectedGiftId = item.id);
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Container(
-              key: const Key('confirmation_gift_detail_box'),
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: gold.withValues(alpha: isDark ? 0.28 : 0.35),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(gift.icon, size: 18, color: crimson),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${gift.name} (${gift.latinName})',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    gift.summary,
-                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '“${gift.prayerPrompt}”',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontStyle: FontStyle.italic,
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton.icon(
-                key: const Key('confirmation_read_isaiah_button'),
-                onPressed: () => widget.onOpenBibleLink(
-                  ConfirmationGuideData.sevenGiftsScriptureLink,
-                ),
-                icon: const Icon(Icons.menu_book_rounded, size: 16),
-                label: const Text('Read Isaiah 11:1–3 in Bible'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPrayerSection(
-    ThemeData theme,
-    bool isDark,
-    Color crimson,
-    Color gold,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surfaceContainerLow : _parchmentLight,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: gold.withValues(alpha: isDark ? 0.28 : 0.4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.volunteer_activism_outlined, size: 20, color: crimson),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Prayer Before Discerning',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              IconButton(
-                key: const Key('confirmation_copy_prayer_button'),
-                tooltip: 'Copy prayer',
-                icon: const Icon(Icons.copy_rounded, size: 18),
-                onPressed: _copyPrayer,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _showVeniCreator
-                ? ConfirmationGuideData.veniCreatorExcerpt
-                : ConfirmationGuideData.comeHolySpiritPrayer,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontStyle: FontStyle.italic,
-              height: 1.55,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextButton.icon(
-            key: const Key('confirmation_veni_creator_toggle'),
-            onPressed: () =>
-                setState(() => _showVeniCreator = !_showVeniCreator),
-            icon: const Icon(Icons.music_note_rounded, size: 16),
-            label: Text(
-              _showVeniCreator
-                  ? 'Show Come, Holy Spirit'
-                  : 'Pray Veni Creator Spiritus',
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

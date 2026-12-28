@@ -9,7 +9,9 @@ import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
+import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
+import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/confirmation_bracket_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_hub_view.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
@@ -79,9 +81,14 @@ void main() {
     await testDb.close();
   });
 
+  Finder hubScrollable() => find.descendant(
+    of: find.byKey(const Key('confirmation_hub_scroll')),
+    matching: find.byType(Scrollable),
+  );
+
   group('ConfirmationDiscernmentScreen Widget Tests', () {
     testWidgets(
-      'lands on Confirmation Hub, launches quiz & tournament, crowns champion, and preserves champion on return to Hub',
+      'lands on 5-part Confirmation Hub, launches quiz & tournament, crowns champion, and preserves champion on return to Hub',
       (tester) async {
         await tester.runAsync(() async {
           await SaintDatabase.loadSaints();
@@ -92,17 +99,28 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Verify Confirmation Hub loaded with intro catechesis & primary actions
+        // Verify all 5 chapters and quick-jump bar exist in order
         expect(find.text('Confirmation Discernment'), findsOneWidget);
         expect(find.text(ConfirmationGuideData.heroTitle), findsOneWidget);
-        expect(find.text('Patron Saint Discernment'), findsOneWidget);
-        expect(find.text('Scripture & Church Fathers'), findsOneWidget);
+        expect(find.text('What Is Confirmation?'), findsOneWidget);
+        expect(
+          find.text('Prayer for Confirmation Discernment'),
+          findsOneWidget,
+        );
+        expect(find.text('Arguments for the Existence of God'), findsOneWidget);
+        expect(find.text('The Gifts of Confirmation'), findsOneWidget);
+        expect(find.text('Selecting a Patron Saint'), findsOneWidget);
 
-        // Tap Begin Patron Saint Quiz from the Hub
+        // Tap Begin Patron Saint Quiz from Part 5 of the Hub
         final startBtn = find.byKey(
           const Key('confirmation_start_quiz_button'),
         );
-        await tester.scrollUntilVisible(startBtn, 200);
+        await tester.scrollUntilVisible(
+          startBtn,
+          300,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(startBtn);
         await tester.tap(startBtn);
         await tester.pumpAndSettle();
 
@@ -180,62 +198,104 @@ void main() {
           find.byKey(const Key('discernment_back_to_hub_button')),
         );
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(const Key('confirmation_hub_champion_banner')),
-          findsOneWidget,
+        final championBanner = find.byKey(
+          const Key('confirmation_hub_champion_banner'),
         );
+        await tester.scrollUntilVisible(
+          championBanner,
+          300,
+          scrollable: hubScrollable(),
+        );
+        expect(championBanner, findsOneWidget);
       },
     );
 
     testWidgets(
-      'Hub supports Rite disclosure, interactive Seven Gifts, Isaiah Bible jump, and Prayer toggle',
+      'Hub supports Mass walkthrough, Sacrament links, Prayers, God-existence arguments, Seven Gifts, and Bible/Library deep links',
       (tester) async {
         await tester.runAsync(() async {
           await SaintDatabase.loadSaints();
         });
 
         BiblePassageLink? openedBibleLink;
+        ConfirmationLibraryLink? openedLibraryLink;
         await tester.pumpWidget(
           buildTestableWidget(
             child: ConfirmationDiscernmentScreen(
               onOpenBibleLink: (link) => openedBibleLink = link,
+              onOpenLibraryLink: (link) => openedLibraryLink = link,
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        // 1. Expand Rite & Meaning catechesis
-        expect(find.text('Anointing with Sacred Chrism'), findsNothing);
-        await tester.tap(find.byKey(const Key('confirmation_rite_toggle')));
+        // 1. Walk through Confirmation Mass mechanics (Step 1 -> Step 4 Chrism dialogue)
+        expect(find.text('Presentation of Candidates'), findsOneWidget);
+        final step4Chip = find.byKey(const Key('confirmation_mass_step_4'));
+        await tester.scrollUntilVisible(
+          step4Chip,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(step4Chip);
+        await tester.tap(step4Chip);
         await tester.pumpAndSettle();
         expect(find.text('Anointing with Sacred Chrism'), findsOneWidget);
-
-        // 2. Select Fortitude gift chip and verify detail panel updates
-        final fortitudeChip = find.byKey(
-          const Key('confirmation_gift_fortitude'),
+        expect(
+          find.textContaining('be sealed with the Gift of the Holy Spirit'),
+          findsOneWidget,
         );
-        await tester.scrollUntilVisible(fortitudeChip, 250);
-        await tester.tap(fortitudeChip);
+
+        // Verify Sacrament Bible & Library links fire cleanly
+        final actsChip = find.byKey(
+          const Key('confirmation_sacrament_bible_acts_8'),
+        );
+        await tester.scrollUntilVisible(
+          actsChip,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(actsChip);
+        await tester.tap(actsChip);
         await tester.pumpAndSettle();
-        expect(find.text('Fortitude (Fortitudo)'), findsOneWidget);
+        expect(openedBibleLink?.bookName, equals('Acts'));
+        expect(openedBibleLink?.chapter, equals(8));
 
-        // 3. Tap "Read Isaiah 11:1–3 in Bible"
-        final isaiahBtn = find.byKey(
-          const Key('confirmation_read_isaiah_button'),
+        final cyrilChip = find.byKey(
+          const Key('confirmation_sacrament_book_cyril_chrism'),
         );
-        await tester.scrollUntilVisible(isaiahBtn, 200);
-        await tester.tap(isaiahBtn);
+        await tester.ensureVisible(cyrilChip);
+        await tester.tap(cyrilChip);
         await tester.pumpAndSettle();
         expect(
-          openedBibleLink,
-          equals(ConfirmationGuideData.sevenGiftsScriptureLink),
+          openedLibraryLink?.bookId,
+          equals('cyril_catechetical_lectures'),
+        );
+        expect(openedLibraryLink?.volumeKey, equals('vol4'));
+        expect(
+          openedLibraryLink?.sectionId,
+          equals('sec_cyril_lectures_vol4_3'),
         );
 
-        // 4. Toggle Veni Creator Spiritus prayer and copy prayer
+        final cccChip = find.byKey(
+          const Key('confirmation_sacrament_book_ccc_confirmation'),
+        );
+        await tester.ensureVisible(cccChip);
+        await tester.tap(cccChip);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('ccc_usccb'));
+
+        // 2. Prayer section: Discernment Prayer default -> switch to Veni Creator & copy
         final veniBtn = find.byKey(
           const Key('confirmation_veni_creator_toggle'),
         );
-        await tester.scrollUntilVisible(veniBtn, 250);
+        await tester.scrollUntilVisible(
+          veniBtn,
+          250,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(veniBtn);
+        expect(find.textContaining('quiet my doubts'), findsOneWidget);
         await tester.tap(veniBtn);
         await tester.pumpAndSettle();
         expect(find.textContaining('Creator come'), findsOneWidget);
@@ -266,6 +326,147 @@ void main() {
         await tester.pumpAndSettle();
         expect(copiedText, contains('Veni Creator Spiritus'));
         expect(find.text('Prayer copied to clipboard'), findsOneWidget);
+
+        // 3. Arguments for the Existence of God: Aquinas Way 3 + Anselm + Romans 1:20
+        final way3Chip = find.byKey(
+          const Key('confirmation_god_way_aquinas_contingency'),
+        );
+        await tester.scrollUntilVisible(
+          way3Chip,
+          250,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(way3Chip);
+        await tester.tap(way3Chip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Third Way: Contingency & Necessity'),
+          findsOneWidget,
+        );
+        expect(find.text('WHAT WE LEARN ABOUT GOD'), findsOneWidget);
+
+        final readSummaBtn = find.byKey(
+          const Key('confirmation_god_read_aquinas_contingency'),
+        );
+        await tester.scrollUntilVisible(
+          readSummaBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readSummaBtn);
+        await tester.tap(readSummaBtn);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('summa_theologiae'));
+        expect(openedLibraryLink?.volumeKey, equals('prima_pars'));
+        expect(openedLibraryLink?.sectionId, equals('q_2'));
+        expect(openedLibraryLink?.itemIndex, equals(32));
+
+        // Switch thinker to G. K. Chesterton (Ch. III & Ch. IV)
+        final chestertonChip = find.byKey(
+          const Key('confirmation_god_thinker_chesterton'),
+        );
+        await tester.scrollUntilVisible(
+          chestertonChip,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(chestertonChip);
+        await tester.tap(chestertonChip);
+        await tester.pumpAndSettle();
+        expect(find.text('TWO ARGUMENTS FROM ORTHODOXY'), findsOneWidget);
+        expect(
+          find.text('The Argument from Reason (The Suicide of Thought)'),
+          findsOneWidget,
+        );
+
+        final readChestertonBtn = find.byKey(
+          const Key('confirmation_god_read_chesterton_reason'),
+        );
+        await tester.scrollUntilVisible(
+          readChestertonBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readChestertonBtn);
+        await tester.tap(readChestertonBtn);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('chesterton_orthodoxy'));
+        expect(openedLibraryLink?.sectionId, equals('ch_3'));
+
+        final wonderChip = find.byKey(
+          const Key('confirmation_god_way_chesterton_gratitude'),
+        );
+        await tester.scrollUntilVisible(
+          wonderChip,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(wonderChip);
+        await tester.tap(wonderChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Argument from Wonder & Gratitude'),
+          findsOneWidget,
+        );
+        final readCh4Btn = find.byKey(
+          const Key('confirmation_god_read_chesterton_gratitude'),
+        );
+        await tester.scrollUntilVisible(
+          readCh4Btn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readCh4Btn);
+        await tester.tap(readCh4Btn);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('chesterton_orthodoxy'));
+        expect(openedLibraryLink?.sectionId, equals('ch_4'));
+
+        // Creation's Witness Bible chip (Romans 1:20)
+        final romansChip = find.byKey(
+          const Key('confirmation_god_bible_rom_1_20'),
+        );
+        await tester.scrollUntilVisible(
+          romansChip,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(romansChip);
+        await tester.tap(romansChip);
+        await tester.pumpAndSettle();
+        expect(openedBibleLink?.bookName, equals('Romans'));
+        expect(openedBibleLink?.chapter, equals(1));
+        expect(openedBibleLink?.startVerse, equals(20));
+
+        // 4. Select Fortitude gift chip and verify detail panel + Isaiah link
+        final fortitudeChip = find.byKey(
+          const Key('confirmation_gift_fortitude'),
+        );
+        await tester.scrollUntilVisible(
+          fortitudeChip,
+          250,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(fortitudeChip);
+        await tester.tap(fortitudeChip);
+        await tester.pumpAndSettle();
+        expect(find.text('Fortitude (Fortitudo)'), findsOneWidget);
+
+        final isaiahBtn = find.byKey(
+          const Key('confirmation_read_isaiah_button'),
+        );
+        await tester.scrollUntilVisible(
+          isaiahBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(isaiahBtn);
+        await tester.tap(isaiahBtn);
+        await tester.pumpAndSettle();
+        expect(
+          openedBibleLink,
+          equals(ConfirmationGuideData.sevenGiftsScriptureLink),
+        );
       },
     );
 
@@ -289,7 +490,12 @@ void main() {
         final quoteCard = find.byKey(
           const Key('confirmation_featured_quote_card'),
         );
-        await tester.scrollUntilVisible(quoteCard, 250);
+        await tester.scrollUntilVisible(
+          quoteCard,
+          250,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(quoteCard);
         await tester.tap(quoteCard);
         await tester.pumpAndSettle();
 
@@ -563,7 +769,12 @@ void main() {
         final startBtn = find.byKey(
           const Key('confirmation_start_quiz_button'),
         );
-        await tester.scrollUntilVisible(startBtn, 200);
+        await tester.scrollUntilVisible(
+          startBtn,
+          300,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(startBtn);
         await tester.tap(startBtn);
         await tester.pumpAndSettle();
 
@@ -586,6 +797,14 @@ void main() {
           find.byKey(const Key('discernment_back_to_hub_button')),
         );
         await tester.pumpAndSettle();
+        final resumeBtnBefore = find.byKey(
+          const Key('confirmation_resume_tournament_button'),
+        );
+        await tester.scrollUntilVisible(
+          resumeBtnBefore,
+          300,
+          scrollable: hubScrollable(),
+        );
         expect(find.text('Resume Tournament (Match 3 of 15)'), findsOneWidget);
 
         // Tap "Start New Patron Saint Quiz", then immediately back out via
@@ -593,7 +812,12 @@ void main() {
         final newQuizBtn = find.byKey(
           const Key('confirmation_start_quiz_button'),
         );
-        await tester.scrollUntilVisible(newQuizBtn, 200);
+        await tester.scrollUntilVisible(
+          newQuizBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(newQuizBtn);
         await tester.tap(newQuizBtn);
         await tester.pumpAndSettle();
         expect(find.textContaining('QUESTION 1 OF 14'), findsOneWidget);
@@ -605,8 +829,13 @@ void main() {
         final resumeBtn = find.byKey(
           const Key('confirmation_resume_tournament_button'),
         );
+        await tester.scrollUntilVisible(
+          resumeBtn,
+          300,
+          scrollable: hubScrollable(),
+        );
         expect(resumeBtn, findsOneWidget);
-        await tester.scrollUntilVisible(resumeBtn, 200);
+        await tester.ensureVisible(resumeBtn);
         await tester.tap(resumeBtn);
         await tester.pumpAndSettle();
         expect(find.textContaining('MATCH 3 OF 15'), findsOneWidget);
@@ -625,7 +854,23 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        final moreStreamsToggle = find.byKey(
+          const Key('confirmation_more_streams_toggle'),
+        );
+        await tester.scrollUntilVisible(
+          moreStreamsToggle,
+          250,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(moreStreamsToggle);
+        await tester.tap(moreStreamsToggle);
+        await tester.pumpAndSettle();
+
         for (final entry in const [
+          (
+            key: Key('confirmation_open_all_quotes'),
+            expectedTitle: 'Confirmation: Scripture & Fathers',
+          ),
           (
             key: Key('confirmation_open_scripture_quotes'),
             expectedTitle: 'Confirmation Scripture',
@@ -640,7 +885,12 @@ void main() {
           ),
         ]) {
           final tile = find.byKey(entry.key);
-          await tester.scrollUntilVisible(tile, 250);
+          await tester.scrollUntilVisible(
+            tile,
+            250,
+            scrollable: hubScrollable(),
+          );
+          await tester.ensureVisible(tile);
           await tester.tap(tile);
           await tester.pumpAndSettle();
 
@@ -654,7 +904,7 @@ void main() {
     );
 
     testWidgets(
-      'expanded Hub with Rite details, Champion Banner, and Veni Creator renders cleanly at 320px/2.0x in RTL',
+      'expanded 5-part Hub with Chrism dialogue, God arguments, Champion Banner, and Veni Creator renders cleanly at 320px/2.0x in RTL',
       (tester) async {
         await tester.runAsync(() async {
           await SaintDatabase.loadSaints();
@@ -696,6 +946,7 @@ void main() {
                   onViewChampion: () => viewedChampion = true,
                   onOpenQuoteReader: (_) {},
                   onOpenBibleLink: (_) {},
+                  onOpenLibraryLink: (_) {},
                 ),
               ),
             ),
@@ -703,16 +954,38 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final riteToggle = find.byKey(const Key('confirmation_rite_toggle'));
-        await tester.scrollUntilVisible(riteToggle, 250);
-        await tester.tap(riteToggle);
+        final chrismChip = find.byKey(const Key('confirmation_mass_step_4'));
+        await tester.scrollUntilVisible(
+          chrismChip,
+          250,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(chrismChip);
+        await tester.tap(chrismChip);
         await tester.pumpAndSettle();
 
         final veniToggle = find.byKey(
           const Key('confirmation_veni_creator_toggle'),
         );
-        await tester.scrollUntilVisible(veniToggle, 300);
+        await tester.scrollUntilVisible(
+          veniToggle,
+          300,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(veniToggle);
         await tester.tap(veniToggle);
+        await tester.pumpAndSettle();
+
+        final anselmChip = find.byKey(
+          const Key('confirmation_god_thinker_anselm'),
+        );
+        await tester.scrollUntilVisible(
+          anselmChip,
+          300,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(anselmChip);
+        await tester.tap(anselmChip);
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -721,10 +994,138 @@ void main() {
         final viewBtn = find.byKey(
           const Key('confirmation_view_champion_button'),
         );
-        await tester.scrollUntilVisible(viewBtn, -300);
+        await tester.scrollUntilVisible(
+          viewBtn,
+          300,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(viewBtn);
         await tester.tap(viewBtn);
         await tester.pumpAndSettle();
         expect(viewedChampion, isTrue);
+      },
+    );
+
+    testWidgets(
+      'sticky quick-jump bar jumps cleanly, syncs active pill on manual scroll, and respects disableAnimations',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: const MediaQuery(
+              data: MediaQueryData(
+                size: Size(412, 915),
+                disableAnimations: true,
+              ),
+              child: ConfirmationDiscernmentScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scrollState = tester.state<ScrollableState>(hubScrollable());
+        expect(scrollState.position.pixels, equals(0.0));
+        expect(
+          tester
+              .widget<ChoiceChip>(
+                find.byKey(const Key('confirmation_jump_sacrament')),
+              )
+              .selected,
+          isTrue,
+        );
+
+        // Jump to Part 3: God Exists?
+        final jumpGod = find.byKey(const Key('confirmation_jump_god'));
+        expect(jumpGod, findsOneWidget);
+        await tester.tap(jumpGod);
+        await tester.pumpAndSettle();
+        expect(scrollState.position.pixels, greaterThan(0.0));
+        expect(tester.widget<ChoiceChip>(jumpGod).selected, isTrue);
+
+        // Manual scroll all the way to the bottom -> Part 5 pill activates automatically
+        scrollState.position.jumpTo(scrollState.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<ChoiceChip>(
+                find.byKey(const Key('confirmation_jump_patron')),
+              )
+              .selected,
+          isTrue,
+        );
+
+        // Manual scroll back to top -> Part 1 pill activates automatically
+        scrollState.position.jumpTo(0.0);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<ChoiceChip>(
+                find.byKey(const Key('confirmation_jump_sacrament')),
+              )
+              .selected,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'Hub Library links push offline LibraryReaderScreen and Vatican.va CCC WebsiteViewerScreen via Navigator fallback',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        await tester.pumpWidget(
+          buildTestableWidget(child: const ConfirmationDiscernmentScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Offline book (St. Cyril · On Holy Chrism) -> LibraryReaderScreen
+        final cyrilChip = find.byKey(
+          const Key('confirmation_sacrament_book_cyril_chrism'),
+        );
+        await tester.scrollUntilVisible(
+          cyrilChip,
+          250,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(cyrilChip);
+        await tester.tap(cyrilChip);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(LibraryReaderScreen), findsOneWidget);
+        final reader = tester.widget<LibraryReaderScreen>(
+          find.byType(LibraryReaderScreen),
+        );
+        expect(reader.bookItem.id, equals('cyril_catechetical_lectures'));
+        expect(reader.initialVolumeKey, equals('vol4'));
+        expect(reader.initialSectionId, equals('sec_cyril_lectures_vol4_3'));
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        // 2. Web book (Catechism · §1286–1292) -> WebsiteViewerScreen at Vatican.va §1286
+        final cccChip = find.byKey(
+          const Key('confirmation_sacrament_book_ccc_confirmation'),
+        );
+        await tester.ensureVisible(cccChip);
+        await tester.tap(cccChip);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(WebsiteViewerScreen), findsOneWidget);
+        final viewer = tester.widget<WebsiteViewerScreen>(
+          find.byType(WebsiteViewerScreen),
+        );
+        expect(
+          viewer.url,
+          equals('https://www.vatican.va/archive/ENG0015/__P3Q.HTM'),
+        );
+        expect(viewer.scrollToParagraph, equals('1286'));
       },
     );
   });

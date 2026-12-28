@@ -2,12 +2,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
 import 'package:twelve_stars/logic/discernment/confirmation_guide_data.dart';
+import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/saints_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
+import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_champion_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_hub_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_quiz_view.dart';
@@ -15,20 +18,24 @@ import 'package:twelve_stars/widgets/discernment/confirmation_tournament_view.da
 
 enum DiscernmentStage { hub, quiz, tournament, champion }
 
-/// Cohesive Confirmation Discernment experience combining introductory
-/// catechesis, the Seven Gifts of the Holy Spirit, a vertical Scripture &
-/// Church Fathers quote reader, preparatory prayer, a 14-question spiritual
-/// profile quiz, and a 16-saint head-to-head patron tournament.
+/// Cohesive 5-part Confirmation Discernment experience combining:
+/// 1. What Is Confirmation (catechesis, Mass mechanics, Bible & Library texts)
+/// 2. Prayer for Confirmation Discernment
+/// 3. Arguments for the Existence of God (Aquinas, Anselm, Augustine, etc.)
+/// 4. The Seven Gifts of Confirmation
+/// 5. Selecting a Patron Saint (14-question profile quiz & 16-saint tournament)
 class ConfirmationDiscernmentScreen extends StatefulWidget {
   final List<DiscernmentQuestion>? initialQuestions;
   final DiscernmentStage initialStage;
   final void Function(BiblePassageLink link)? onOpenBibleLink;
+  final void Function(ConfirmationLibraryLink link)? onOpenLibraryLink;
 
   const ConfirmationDiscernmentScreen({
     super.key,
     this.initialQuestions,
     this.initialStage = DiscernmentStage.hub,
     this.onOpenBibleLink,
+    this.onOpenLibraryLink,
   }) : assert(
          initialStage == DiscernmentStage.hub ||
              initialStage == DiscernmentStage.quiz,
@@ -166,6 +173,84 @@ class _ConfirmationDiscernmentScreenState
     );
   }
 
+  void _openLibraryLink(ConfirmationLibraryLink link) {
+    if (widget.onOpenLibraryLink != null) {
+      widget.onOpenLibraryLink!(link);
+      return;
+    }
+
+    final book = LibraryHelper.findBookById(link.bookId);
+    if (book == null) return;
+
+    final resolvedVol = book.resolveVolume(volumeKey: link.volumeKey);
+    final effectiveVolumeKey = resolvedVol?.volumeKey ?? link.volumeKey;
+    final effectiveAssetPath = resolvedVol?.assetPath ?? book.defaultAssetPath;
+    final webTarget = book.resolveWebTarget(
+      volumeKey: effectiveVolumeKey,
+      assetPath: effectiveAssetPath,
+    );
+    final router = GoRouter.maybeOf(context);
+
+    final directWebUrl = (link.webUrl != null && link.webUrl!.isNotEmpty)
+        ? link.webUrl
+        : webTarget?.url;
+    if (directWebUrl != null) {
+      final webTitle = webTarget?.title ?? book.title;
+      if (router != null) {
+        router.push(
+          AppRoutes.libraryWebPath(
+            directWebUrl,
+            title: webTitle,
+            paragraph: link.webParagraph,
+          ),
+        );
+      } else {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => WebsiteViewerScreen(
+              title: webTitle,
+              url: directWebUrl,
+              scrollToParagraph: link.webParagraph,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (effectiveAssetPath == null) return;
+
+    if (router != null) {
+      router.push(
+        AppRoutes.libraryBookPath(
+          book.id,
+          volumeKey: effectiveVolumeKey,
+          sectionId: link.sectionId,
+          itemIndex: link.itemIndex,
+        ),
+        extra: LibraryReaderRouteExtra(
+          bookItem: book,
+          initialVolumeKey: effectiveVolumeKey,
+          initialAssetPath: effectiveAssetPath,
+          initialSectionId: link.sectionId,
+          initialItemIndex: link.itemIndex,
+        ),
+      );
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LibraryReaderScreen(
+            bookItem: book,
+            initialVolumeKey: effectiveVolumeKey,
+            initialAssetPath: effectiveAssetPath,
+            initialSectionId: link.sectionId,
+            initialItemIndex: link.itemIndex,
+          ),
+        ),
+      );
+    }
+  }
+
   void _openQuoteReader(ConfirmationQuoteStreamMode mode) {
     late final Widget reader;
     switch (mode) {
@@ -223,6 +308,7 @@ class _ConfirmationDiscernmentScreenState
       onViewChampion: _tournament?.champion != null ? _resumeTournament : null,
       onOpenQuoteReader: _openQuoteReader,
       onOpenBibleLink: _openBibleLink,
+      onOpenLibraryLink: _openLibraryLink,
       onBrowseSaints: _openSaintsScreen,
     );
   }

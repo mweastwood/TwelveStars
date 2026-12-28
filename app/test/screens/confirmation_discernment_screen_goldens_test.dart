@@ -311,6 +311,43 @@ void main() {
     });
 
     testGoldens(
+      'renders Confirmation Hub scrolled to Arguments for the Existence of God (light & dark)',
+      (tester) async {
+        for (final entry in const [
+          (
+            brightness: Brightness.light,
+            name: 'confirmation_discernment_god_arguments_light_golden',
+          ),
+          (
+            brightness: Brightness.dark,
+            name: 'confirmation_discernment_god_arguments_dark_golden',
+          ),
+        ]) {
+          await tester.pumpWidgetBuilder(
+            ConfirmationDiscernmentScreen(key: ValueKey(entry.brightness)),
+            wrapper: materialAppWrapper(
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: const Color(0xFF1E3A8A),
+                  brightness: entry.brightness,
+                ),
+                useMaterial3: true,
+              ),
+            ),
+            surfaceSize: const Size(420, 960),
+          );
+          await tester.pump();
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('confirmation_jump_god')));
+          await tester.pumpAndSettle();
+
+          await screenMatchesGolden(tester, entry.name);
+        }
+      },
+    );
+
+    testGoldens(
       'renders Quiz Stage — Question 1 (light theme, no answer selected)',
       (tester) async {
         final mockQuestions = [
