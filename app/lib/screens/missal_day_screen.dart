@@ -30,6 +30,7 @@ class _MissalDayScreenState extends State<MissalDayScreen>
 
   late final CollapsibleSelectorController _languageSelectorController;
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey<MissalTabState> _missalTabKey = GlobalKey<MissalTabState>();
 
   PrayerLanguage _primaryLanguage = PrayerLanguage.english;
   PrayerLanguage? _compareLanguage = PrayerLanguage.latin;
@@ -185,14 +186,20 @@ class _MissalDayScreenState extends State<MissalDayScreen>
 
   @override
   Widget build(BuildContext context) {
+    final missalCanHandleBack =
+        _missalTabKey.currentState?.canHandleBackPress ?? false;
     final hasParentRoute = Navigator.of(context).canPop();
     final hasRouter = GoRouter.maybeOf(context) != null;
-    final canPop = hasParentRoute || !hasRouter;
+    final canPop = !missalCanHandleBack && (hasParentRoute || !hasRouter);
 
     return PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _handleExit();
+        if (didPop) return;
+        if (_missalTabKey.currentState?.handleBackPress() == true) {
+          return;
+        }
+        _handleExit();
       },
       child: Scaffold(
         appBar: AppBar(
@@ -228,6 +235,7 @@ class _MissalDayScreenState extends State<MissalDayScreen>
           child: Stack(
             children: [
               MissalTab(
+                key: _missalTabKey,
                 primaryLanguage: _primaryLanguage,
                 compareLanguage: _compareLanguage,
                 initialDate: widget.date,
@@ -236,6 +244,9 @@ class _MissalDayScreenState extends State<MissalDayScreen>
                 scrollController: _scrollController,
                 fontSize: _fontSize,
                 onOpenReadingInBible: _openReadingInBible,
+                onBackStateChanged: () {
+                  if (mounted) setState(() {});
+                },
               ),
               Positioned(
                 top: 0,

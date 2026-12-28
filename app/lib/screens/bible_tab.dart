@@ -103,13 +103,17 @@ class BibleTabState extends State<BibleTab>
 
   bool get isPanelExpanded => _isPanelExpanded;
   bool get isSelectingVerses => _isSelectingVerses;
-  bool get canHandleBackPress => _isPanelExpanded || _isSelectingVerses;
+  bool get _isPanelOpenOrOpening =>
+      _isPanelExpanded ||
+      (_panelController.value > 0.0 &&
+          _panelController.status != AnimationStatus.reverse);
+  bool get canHandleBackPress => _isPanelOpenOrOpening || _isSelectingVerses;
   bool get showTranslationSelectors => _showTranslationSelectors;
 
   /// Consumes a single system Back press if the book/chapter picker is open or
   /// verse selection is active. Returns `true` if handled.
   bool handleBackPress() {
-    if (_isPanelExpanded || _panelController.value > 0.0) {
+    if (_isPanelOpenOrOpening) {
       _collapsePanel();
       return true;
     }
@@ -178,10 +182,14 @@ class BibleTabState extends State<BibleTab>
         translationChanged ||
         numberingChanged ||
         ribbonsChanged) {
+      final clearedSelection = translationChanged && _isSelectingVerses;
       setState(() {
         _primaryTranslation = settings.primaryBibleTranslation;
         _compareTranslation = settings.compareBibleTranslation;
         _numberingSystem = settings.bibleNumberingSystem;
+        if (clearedSelection) {
+          _isSelectingVerses = false;
+        }
         _bibleRibbons = settings.bibleRibbons != null
             ? List<BibleRibbonBookmark>.from(settings.bibleRibbons!)
             : null;
@@ -192,6 +200,9 @@ class BibleTabState extends State<BibleTab>
           );
         }
       });
+      if (clearedSelection) {
+        widget.onBackStateChanged?.call();
+      }
       if (translationChanged || ribbonsChanged) {
         _prefetchSurroundingChapters(_currentPageIndex);
       }
@@ -373,27 +384,31 @@ class BibleTabState extends State<BibleTab>
 
   void _collapsePanel() {
     if (_isPanelExpanded || _panelController.value > 0.0) {
-      final wasExpanded = _isPanelExpanded;
+      final wasHandling = _isPanelOpenOrOpening;
       _syncSelectedBookToCurrentChapter();
       setState(() {
         _isPanelExpanded = false;
         _panelController.reverse();
       });
-      if (wasExpanded) {
+      if (wasHandling) {
         widget.onBackStateChanged?.call();
       }
     }
   }
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
+    final wasHandling = _isPanelOpenOrOpening;
     if (!_isPanelExpanded && _panelController.value == 0.0) {
       _syncSelectedBookToCurrentChapter();
     }
     _panelController.value -= details.primaryDelta! / (500.0 - 72.0);
+    if (wasHandling != _isPanelOpenOrOpening) {
+      widget.onBackStateChanged?.call();
+    }
   }
 
   void _onVerticalDragEnd(DragEndDetails details) {
-    final wasExpanded = _isPanelExpanded;
+    final wasHandling = _isPanelOpenOrOpening;
     final double velocity = details.primaryVelocity ?? 0.0;
     if (velocity < -100.0) {
       _panelController.animateTo(1.0, curve: Curves.easeOutCubic);
@@ -412,7 +427,7 @@ class BibleTabState extends State<BibleTab>
         setState(() => _isPanelExpanded = false);
       }
     }
-    if (wasExpanded != _isPanelExpanded) {
+    if (wasHandling != _isPanelOpenOrOpening) {
       widget.onBackStateChanged?.call();
     }
   }
@@ -429,10 +444,13 @@ class BibleTabState extends State<BibleTab>
           if (_compareTranslation != 'none') {
             final nextPrimary = _compareTranslation;
             final nextCompare = _primaryTranslation;
+            final clearedSelection = _isSelectingVerses;
             setState(() {
               _primaryTranslation = nextPrimary;
               _compareTranslation = nextCompare;
+              if (clearedSelection) _isSelectingVerses = false;
             });
+            if (clearedSelection) widget.onBackStateChanged?.call();
             UserSettingsController.instance.mutate((s) {
               s.primaryBibleTranslation = nextPrimary;
               s.compareBibleTranslation = nextCompare;
@@ -440,9 +458,12 @@ class BibleTabState extends State<BibleTab>
           }
         },
         onClearCompare: () {
+          final clearedSelection = _isSelectingVerses;
           setState(() {
             _compareTranslation = 'none';
+            if (clearedSelection) _isSelectingVerses = false;
           });
+          if (clearedSelection) widget.onBackStateChanged?.call();
           UserSettingsController.instance.mutate((s) {
             s.compareBibleTranslation = 'none';
           });
@@ -470,10 +491,16 @@ class BibleTabState extends State<BibleTab>
         final nextCompare = _compareTranslation == newPrimary
             ? 'none'
             : _compareTranslation;
+        final clearedSelection =
+            _isSelectingVerses &&
+            (_primaryTranslation != newPrimary ||
+                _compareTranslation != nextCompare);
         setState(() {
           _primaryTranslation = newPrimary;
           _compareTranslation = nextCompare;
+          if (clearedSelection) _isSelectingVerses = false;
         });
+        if (clearedSelection) widget.onBackStateChanged?.call();
         await UserSettingsController.instance.mutate((s) {
           s.primaryBibleTranslation = newPrimary;
           s.compareBibleTranslation = nextCompare;
@@ -488,10 +515,16 @@ class BibleTabState extends State<BibleTab>
               .toList();
           nextPrimary = options.firstWhere((o) => o != newCompare);
         }
+        final clearedSelection =
+            _isSelectingVerses &&
+            (_primaryTranslation != nextPrimary ||
+                _compareTranslation != nextCompare);
         setState(() {
           _primaryTranslation = nextPrimary;
           _compareTranslation = nextCompare;
+          if (clearedSelection) _isSelectingVerses = false;
         });
+        if (clearedSelection) widget.onBackStateChanged?.call();
         await UserSettingsController.instance.mutate((s) {
           s.primaryBibleTranslation = nextPrimary;
           s.compareBibleTranslation = nextCompare;

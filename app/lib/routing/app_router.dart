@@ -905,24 +905,6 @@ Widget _buildNotesScreenFromState(BuildContext context, GoRouterState state) {
       state.matchedLocation == AppRoutes.bibleNotes ? NotesCorpus.bible : null,
   };
 
-  void openFavorite(FavoritePassage fav) {
-    final path = AppRoutes.bibleReadPathForFavorite(fav);
-    if (path != null) {
-      context.push(path);
-    } else {
-      context.go(AppRoutes.bible);
-    }
-  }
-
-  void openComment(UserComment comment) {
-    final path = AppRoutes.bibleReadPathForComment(comment);
-    if (path != null) {
-      context.push(path);
-    } else {
-      context.go(AppRoutes.bible);
-    }
-  }
-
   if (extra is BibleNotesRouteExtra) {
     return BibleNotesScreen(
       initialCorpus: extra.initialCorpus,
@@ -930,18 +912,14 @@ Widget _buildNotesScreenFromState(BuildContext context, GoRouterState state) {
       currentChapter: extra.currentChapter,
       libraryCatalog: extra.libraryCatalog,
       currentLibraryBookId: extra.currentLibraryBookId,
-      onSelectFavorite: extra.onSelectFavorite ?? openFavorite,
-      onSelectComment: extra.onSelectComment ?? openComment,
+      onSelectFavorite: extra.onSelectFavorite,
+      onSelectComment: extra.onSelectComment,
       onSelectLibraryAnnotation: extra.onSelectLibraryAnnotation,
       onFavoritesOrCommentsChanged: extra.onFavoritesOrCommentsChanged,
     );
   }
 
-  return BibleNotesScreen(
-    initialCorpus: queryCorpus,
-    onSelectFavorite: openFavorite,
-    onSelectComment: openComment,
-  );
+  return BibleNotesScreen(initialCorpus: queryCorpus);
 }
 
 class SearchRouteExtra {

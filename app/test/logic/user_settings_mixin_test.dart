@@ -9,6 +9,8 @@ import 'package:twelve_stars/logic/notification_service.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
+import 'package:twelve_stars/screens/bible_notes_screen.dart';
+import 'package:twelve_stars/screens/bible_passage_screen.dart';
 import 'package:twelve_stars/screens/home_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
 import '../test_helper.dart';
@@ -261,7 +263,7 @@ void main() {
     });
 
     testWidgets(
-      'jumping to a Bible favorite or comment from Drawer clears focused prayer filter',
+      'jumping to a Bible favorite or comment from Drawer pushes BiblePassageScreen and switching tabs clears focused prayer filter',
       (tester) async {
         PrayerDatabase.mockPrayers = [
           Prayer.mock(
@@ -305,38 +307,43 @@ void main() {
 
         expect(find.byKey(const Key('prayers_show_all_chip')), findsOneWidget);
 
-        // 1. Open Drawer via ScaffoldState and navigate to Bible Notes -> select Favorite
+        // 1. Open Drawer -> Notes & Favorites -> select Favorite -> pushes BiblePassageScreen
         tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const Key('drawer_bible_notes_tile')));
         await tester.pumpAndSettle();
+        expect(find.byType(BibleNotesScreen), findsOneWidget);
 
         await tester.tap(
           find.byKey(const Key('bible_annotation_favorite_1_1_1')),
         );
         await tester.pumpAndSettle();
+        expect(find.byType(BiblePassageScreen), findsOneWidget);
 
-        // Should now be on Bible tab with standard title bar
+        // Popping returns to BibleNotesScreen, then select Comment -> pushes BiblePassageScreen
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(BibleNotesScreen), findsOneWidget);
+
+        await tester.tap(find.text('Note on Genesis 1:1'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BiblePassageScreen), findsOneWidget);
+
+        // Pop back to Notes, then back to HomeScreen
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
         expect(find.text('Twelve Stars'), findsOneWidget);
 
-        // Switching back to Prayers confirms the focused prayer filter was cleared
+        // Switching to Bible tab and back to Prayers clears the focused prayer filter
+        await tester.tap(find.text('Bible').last);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Prayers').last);
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('prayers_show_all_chip')), findsNothing);
         expect(find.text('Hail Mary'), findsOneWidget);
-
-        // 2. Repeat for selecting a Comment via Drawer Notes & Favorites
-        tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.byKey(const Key('drawer_bible_notes_tile')));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Note on Genesis 1:1'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Twelve Stars'), findsOneWidget);
       },
     );
   });

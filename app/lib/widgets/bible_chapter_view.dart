@@ -257,7 +257,18 @@ class _BibleChapterViewState extends State<BibleChapterView>
     }
     if (oldWidget.pageIndex != widget.pageIndex ||
         oldWidget.activePageListenable != widget.activePageListenable) {
-      _onActivePageChanged();
+      final activePage = widget.activePageListenable?.value;
+      if (activePage != null &&
+          widget.pageIndex != null &&
+          activePage != widget.pageIndex &&
+          _selectionController.hasSelection) {
+        _selectionController.clear();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_selectionController.hasSelection) {
+            widget.onSelectionChanged?.call(false);
+          }
+        });
+      }
     }
     if (oldWidget.isKeptAlive != widget.isKeptAlive) {
       updateKeepAlive();
@@ -270,10 +281,15 @@ class _BibleChapterViewState extends State<BibleChapterView>
     if (chapterChanged ||
         oldWidget.primaryTranslation != widget.primaryTranslation ||
         oldWidget.compareTranslation != widget.compareTranslation) {
-      if (_selectionController.hasSelection) {
-        widget.onSelectionChanged?.call(false);
-      }
+      final hadSelection = _selectionController.hasSelection;
       _selectionController.clear();
+      if (hadSelection) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_selectionController.hasSelection) {
+            widget.onSelectionChanged?.call(false);
+          }
+        });
+      }
       if (chapterChanged) {
         _verseKeys.clear();
         _favoritesByVerse = {};

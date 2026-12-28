@@ -51,6 +51,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin, UserSettingsStateMixin<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<MissalTabState> _missalTabKey = GlobalKey<MissalTabState>();
   final GlobalKey<DevotionsSpeedDialFabState> _devotionsFabKey =
       GlobalKey<DevotionsSpeedDialFabState>();
   final List<int> _tabHistory = <int>[];
@@ -84,6 +85,10 @@ class _HomeScreenState extends State<HomeScreen>
     if (_isDrawerOpen || (_scaffoldKey.currentState?.isDrawerOpen ?? false)) {
       return true;
     }
+    if (_currentTab == 0 &&
+        (_missalTabKey.currentState?.canHandleBackPress ?? false)) {
+      return true;
+    }
     if (_currentTab == 1 &&
         (_devotionsFabKey.currentState?.isExpanded ?? false)) {
       return true;
@@ -97,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen>
         _focusedPrayerId!.isNotEmpty) {
       return true;
     }
-    return _tabHistory.isNotEmpty || _currentTab != 0;
+    return _tabHistory.any((t) => t != _currentTab) || _currentTab != 0;
   }
 
   void _handleHomeBackPress() {
@@ -107,19 +112,25 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
 
-    // 2. Collapse expanded Devotions speed-dial FAB on Prayers tab.
+    // 2. Clear active verse selection in Missal readings.
+    if (_currentTab == 0 &&
+        (_missalTabKey.currentState?.handleBackPress() ?? false)) {
+      return;
+    }
+
+    // 3. Collapse expanded Devotions speed-dial FAB on Prayers tab.
     if (_currentTab == 1 &&
         (_devotionsFabKey.currentState?.collapse() ?? false)) {
       return;
     }
 
-    // 3. Collapse Bible picker or clear Bible verse selection.
+    // 4. Collapse Bible picker or clear Bible verse selection.
     if (_currentTab == 2 &&
         (_bibleTabKey.currentState?.handleBackPress() ?? false)) {
       return;
     }
 
-    // 4. Exit focused single-prayer view on Prayers tab.
+    // 5. Exit focused single-prayer view on Prayers tab.
     if (_currentTab == 1 &&
         _focusedPrayerId != null &&
         _focusedPrayerId!.isNotEmpty) {
@@ -131,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
 
-    // 5. Step back through tab history, or return to Missal (tab 0).
+    // 6. Step back through tab history, or return to Missal (tab 0).
     int? targetTab;
     while (_tabHistory.isNotEmpty) {
       final candidate = _tabHistory.removeLast();
@@ -542,6 +553,7 @@ class _HomeScreenState extends State<HomeScreen>
     switch (_currentTab) {
       case 0:
         return MissalTab(
+          key: _missalTabKey,
           primaryLanguage: _primaryLanguage,
           compareLanguage: _compareLanguage,
           initialDate: widget.initialDate,
@@ -549,6 +561,9 @@ class _HomeScreenState extends State<HomeScreen>
           scrollController: _missalScrollController,
           fontSize: _fontSize,
           onOpenReadingInBible: _openReadingInBible,
+          onBackStateChanged: () {
+            if (mounted) setState(() {});
+          },
         );
       case 1:
         if (_loading) {

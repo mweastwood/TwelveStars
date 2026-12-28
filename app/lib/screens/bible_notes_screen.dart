@@ -576,70 +576,98 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
       final fav = item.favorite!;
       if (widget.onSelectFavorite != null) {
         widget.onSelectFavorite!(fav);
-      } else if (router != null) {
+        return;
+      }
+      if (router != null) {
         final path = AppRoutes.bibleReadPathForFavorite(fav);
-        if (path != null) {
-          router.push(path);
-        } else {
-          router.go(AppRoutes.bible);
-        }
-      } else {
-        final book = catholicBooksByNumber[fav.bookNumber];
-        if (book != null &&
-            fav.chapter >= 1 &&
-            fav.chapter <= book.chaptersCount) {
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => BiblePassageScreen(
-                target: BibleDeepLinkTarget(
-                  book: book,
-                  chapter: fav.chapter,
-                  verse: fav.startVerse,
-                  endVerse: fav.endVerse,
-                ),
-              ),
+        if (path == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not locate this passage in the Bible.'),
             ),
           );
-        } else {
-          Navigator.pop(context, fav);
+          return;
         }
+        router.push(path).then((_) {
+          if (mounted) _loadData();
+        });
+      } else {
+        final book = catholicBooksByNumber[fav.bookNumber];
+        if (book == null ||
+            fav.chapter < 1 ||
+            fav.chapter > book.chaptersCount) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not locate this passage in the Bible.'),
+            ),
+          );
+          return;
+        }
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => BiblePassageScreen(
+              target: BibleDeepLinkTarget(
+                book: book,
+                chapter: fav.chapter,
+                verse: fav.startVerse,
+                endVerse: fav.endVerse,
+              ),
+            ),
+          ),
+        ).then((_) {
+          if (mounted) _loadData();
+        });
       }
     } else if (item.type == BibleAnnotationType.comment &&
         item.comment != null) {
       final comment = item.comment!;
       if (widget.onSelectComment != null) {
         widget.onSelectComment!(comment);
-      } else if (router != null) {
+        return;
+      }
+      if (router != null) {
         final path = AppRoutes.bibleReadPathForComment(comment);
-        if (path != null) {
-          router.push(path);
-        } else {
-          router.go(AppRoutes.bible);
+        if (path == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not locate this passage in the Bible.'),
+            ),
+          );
+          return;
         }
+        router.push(path).then((_) {
+          if (mounted) _loadData();
+        });
       } else {
         final book =
             catholicBooksByAbbrev[comment.documentId.toUpperCase()] ??
             AppRoutes.findBibleBook(comment.documentId);
-        if (book != null &&
-            comment.sectionIndex >= 1 &&
-            comment.sectionIndex <= book.chaptersCount) {
-          final verse = ReaderNodeId.parseBibleVerseNumber(comment.nodeId);
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => BiblePassageScreen(
-                target: BibleDeepLinkTarget(
-                  book: book,
-                  chapter: comment.sectionIndex,
-                  verse: verse,
-                ),
-              ),
+        if (book == null ||
+            comment.sectionIndex < 1 ||
+            comment.sectionIndex > book.chaptersCount) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not locate this passage in the Bible.'),
             ),
           );
-        } else {
-          Navigator.pop(context, comment);
+          return;
         }
+        final verse = ReaderNodeId.parseBibleVerseNumber(comment.nodeId);
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => BiblePassageScreen(
+              target: BibleDeepLinkTarget(
+                book: book,
+                chapter: comment.sectionIndex,
+                verse: verse,
+              ),
+            ),
+          ),
+        ).then((_) {
+          if (mounted) _loadData();
+        });
       }
     }
   }

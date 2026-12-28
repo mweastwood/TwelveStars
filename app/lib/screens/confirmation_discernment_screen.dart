@@ -281,7 +281,7 @@ class _ConfirmationDiscernmentScreenState
           curatedPassages: curatedPassages,
           curatedPassagesOnly: curatedPassagesOnly,
           customStreamTitle: customStreamTitle,
-          onOpenBibleLink: _openBibleLink,
+          onOpenBibleLink: widget.onOpenBibleLink,
         ),
       );
       return;
@@ -294,7 +294,7 @@ class _ConfirmationDiscernmentScreenState
           curatedPassages: curatedPassages,
           curatedPassagesOnly: curatedPassagesOnly,
           customStreamTitle: customStreamTitle,
-          onOpenBibleLink: _openBibleLink,
+          onOpenBibleLink: widget.onOpenBibleLink,
         ),
       ),
     );

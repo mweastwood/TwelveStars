@@ -32,6 +32,7 @@ class _FocusedPrayerScreenState extends State<FocusedPrayerScreen>
   Prayer? _prayer;
   bool _loading = true;
   String? _error;
+  int _loadGeneration = 0;
   UserSettings? _settings;
   PrayerLanguage _primaryLanguage = PrayerLanguage.english;
   PrayerLanguage? _compareLanguage = PrayerLanguage.latin;
@@ -53,7 +54,7 @@ class _FocusedPrayerScreenState extends State<FocusedPrayerScreen>
         if (mounted) setState(() {});
       },
     );
-    _loadData();
+    _loadData(showLoading: false);
   }
 
   @override
@@ -71,8 +72,9 @@ class _FocusedPrayerScreenState extends State<FocusedPrayerScreen>
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    if (mounted) {
+  Future<void> _loadData({bool showLoading = true}) async {
+    final generation = ++_loadGeneration;
+    if (showLoading && mounted) {
       setState(() {
         _loading = true;
         _error = null;
@@ -84,7 +86,7 @@ class _FocusedPrayerScreenState extends State<FocusedPrayerScreen>
       final matched = prayers
           .where((p) => p.prayerId == widget.prayerId)
           .firstOrNull;
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _prayer = matched;
         _settings = settings;
@@ -94,7 +96,7 @@ class _FocusedPrayerScreenState extends State<FocusedPrayerScreen>
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _error = e.toString();
         _loading = false;
