@@ -184,10 +184,13 @@ List<({String letter, int rankIndex})> buildCrowdAlphabetIndex(
 class SaintCrowdMetrics {
   static const double maxCrowdWidth = 760.0;
   static const double rankScrollExtent = 128.0;
-  static const int maxDepthRanks = 18;
+  static const int maxDepthRanks = 24;
+  static const double _kPerspectiveDecay = 0.20;
+  static const double _kDepthExponent = 1.15;
 
   final double availableWidth;
   final double availableHeight;
+  final double bottomInset;
   final double crowdWidth;
   final double horizontalOffset;
   final int perRank;
@@ -203,6 +206,7 @@ class SaintCrowdMetrics {
   const SaintCrowdMetrics({
     required this.availableWidth,
     required this.availableHeight,
+    this.bottomInset = 0.0,
     required this.crowdWidth,
     required this.horizontalOffset,
     required this.perRank,
@@ -220,6 +224,7 @@ class SaintCrowdMetrics {
     required double availableWidth,
     required double availableHeight,
     required double textScale,
+    double bottomInset = 0.0,
     bool reserveAlphabetRail = false,
     bool isRtl = false,
   }) {
@@ -229,7 +234,14 @@ class SaintCrowdMetrics {
     final safeHeight = availableHeight.isFinite
         ? math.max(100.0, availableHeight)
         : 480.0;
-    final isCompactHeight = safeHeight < 210.0;
+    final safeBottomInset = bottomInset.isFinite
+        ? math.max(0.0, bottomInset)
+        : 0.0;
+    // Reserve the system bottom protected region (iOS home indicator / Android
+    // gesture bar) so nameplates, scroll cue, and A–Z rail stay clear while the
+    // celestial background still bleeds seamlessly edge-to-edge.
+    final usableHeight = math.max(100.0, safeHeight - safeBottomInset);
+    final isCompactHeight = usableHeight < 220.0;
     final clampedScale = textScale.clamp(1.0, 2.0).toDouble();
 
     final railPad = reserveAlphabetRail ? 26.0 : 0.0;
@@ -245,22 +257,24 @@ class SaintCrowdMetrics {
 
     // Reserve clean foreground floor space beneath the front rank's feet so
     // nameplates & feast subtitles NEVER overlap any saint's sprite or clip
-    // off the bottom on short landscape viewports.
+    // into the bottom safe-area inset.
     final nameplateHeight = isCompactHeight
         ? (48.0 + (clampedScale - 1.0) * 18.0).clamp(48.0, 68.0).toDouble()
         : (54.0 + (clampedScale - 1.0) * 32.0).clamp(54.0, 92.0).toDouble();
-    final bottomMargin = isCompactHeight ? 6.0 : 22.0;
+    final bottomMargin = isCompactHeight ? 6.0 : 24.0;
     final floorHeight = isCompactHeight
-        ? math.min(safeHeight * 0.48, nameplateHeight + bottomMargin + 6.0)
-        : math.min(safeHeight * 0.44, nameplateHeight + bottomMargin + 12.0);
+        ? math.min(usableHeight * 0.46, nameplateHeight + bottomMargin + 4.0)
+        : math.min(usableHeight * 0.42, nameplateHeight + bottomMargin + 4.0);
 
+    // Keep horizon close to the top edge so the receding crowd fills the
+    // vertical stage instead of leaving a large empty sky band.
     final horizonY = isCompactHeight
-        ? (safeHeight * 0.08).clamp(8.0, 24.0).toDouble()
-        : (safeHeight * 0.14).clamp(24.0, 88.0).toDouble();
+        ? (usableHeight * 0.025).clamp(4.0, 10.0).toDouble()
+        : (usableHeight * 0.03).clamp(10.0, 20.0).toDouble();
     final minStageSpan = isCompactHeight ? 40.0 : 68.0;
     final frontFootY = math.max(
       horizonY + minStageSpan,
-      safeHeight - floorHeight,
+      usableHeight - floorHeight,
     );
     final stageSpan = math.max(minStageSpan, frontFootY - horizonY);
 
@@ -282,6 +296,7 @@ class SaintCrowdMetrics {
     return SaintCrowdMetrics(
       availableWidth: safeWidth,
       availableHeight: safeHeight,
+      bottomInset: safeBottomInset,
       crowdWidth: crowdWidth,
       horizontalOffset: horizontalOffset,
       perRank: perRank,
@@ -299,20 +314,31 @@ class SaintCrowdMetrics {
   /// Perspective scale factor at continuous rank depth [z] (`z = 0` is the
   /// front spotlight rank; `z > 0` recedes into the golden horizon).
   double perspectiveScale(double z) {
-    final zc = math.max(-0.9, z);
+    final zc = math.max(-1.8, z);
     if (zc >= 0) {
-      return 1.0 / (1.0 + zc * 0.22);
+      return 1.0 / (1.0 + zc * _kPerspectiveDecay);
     }
     return 1.0 + (-zc) * 0.34;
   }
 
   /// Vertical foot baseline at continuous rank depth [z].
+  ///
+  /// Normalized for `0 <= z <= maxDepthRanks` so the crowd spans smoothly from
+  /// [frontFootY] all the way up to [horizonY], and accelerates gently below
+  /// [frontFootY] for `z < 0` so outgoing saints walk cleanly off the bottom
+  /// edge instead of vanishing in place.
   double footYForDepth(double z) {
-    final zc = math.max(-0.9, z);
-    final persp = perspectiveScale(zc);
-    final depthT = zc >= 0
-        ? math.pow(persp, 1.32).toDouble()
-        : 1.0 + (-zc) * 0.38;
+    final zc = math.max(-1.8, z);
+    if (zc >= 0) {
+      final persp = perspectiveScale(zc);
+      final minPersp = 1.0 / (1.0 + maxDepthRanks * _kPerspectiveDecay);
+      final rawDepth = math.pow(persp, _kDepthExponent).toDouble();
+      final farRaw = math.pow(minPersp, _kDepthExponent).toDouble();
+      final depthT = ((rawDepth - farRaw) / (1.0 - farRaw)).clamp(0.0, 1.0);
+      return horizonY + (frontFootY - horizonY) * depthT;
+    }
+    final nz = -zc;
+    final depthT = 1.0 + nz * 0.34 + nz * nz * 0.22;
     return horizonY + (frontFootY - horizonY) * depthT;
   }
 
@@ -534,6 +560,7 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final today = widget.referenceDate ?? DateTime.now();
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final showAlphabetRail = _isAlphabeticalSort && widget.saints.length >= 18;
 
     return LayoutBuilder(
@@ -542,6 +569,7 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
           availableWidth: constraints.maxWidth,
           availableHeight: constraints.maxHeight,
           textScale: textScale,
+          bottomInset: bottomInset,
           reserveAlphabetRail: showAlphabetRail,
           isRtl: isRtl,
         );
@@ -575,12 +603,13 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
             skipTraversal: true,
             child: Stack(
               children: [
-                // Native Scrollable drives platform-adaptive fling physics,
-                // mouse wheel, and rank-snapping while keeping taps live.
+                // Native Scrollable with AxisDirection.up: pulling down glides
+                // distant saints 1:1 downward into the foreground spotlight,
+                // while pushing up recedes them back toward the horizon.
                 Scrollable(
                   key: const Key('saints_crowd_scroll_view'),
                   controller: _scrollController,
-                  axisDirection: AxisDirection.down,
+                  axisDirection: AxisDirection.up,
                   physics: const _CrowdRankSnapPhysics(
                     rankExtent: SaintCrowdMetrics.rankScrollExtent,
                     parent: AlwaysScrollableScrollPhysics(),
@@ -621,12 +650,18 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
                 if (showAlphabetRail && alphabetEntries.length >= 4)
                   PositionedDirectional(
                     end: 4,
-                    top: metrics.isCompactHeight ? 6 : 10,
+                    top: metrics.isCompactHeight ? 4 : 8,
                     bottom:
                         (metrics.availableHeight -
                                 metrics.frontFootY +
-                                (metrics.isCompactHeight ? 4 : 12))
-                            .clamp(16.0, metrics.availableHeight * 0.48),
+                                (metrics.isCompactHeight ? 4 : 10))
+                            .clamp(
+                              metrics.bottomInset + 16.0,
+                              math.max(
+                                metrics.bottomInset + 16.0,
+                                metrics.availableHeight * 0.58,
+                              ),
+                            ),
                     child: _AlphabetScrubRail(
                       entries: alphabetEntries,
                       isDark: isDark,
@@ -719,13 +754,17 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
     final bgBot = isDark ? const Color(0xFF120E09) : theme.colorScheme.surface;
 
     final maxDepth = SaintCrowdMetrics.maxDepthRanks;
-    final firstRank = math.max(0, scrollRank.floor() - 1);
+    final firstRank = math.max(0, scrollRank.floor() - 2);
     final lastRank = math.min(totalRanks - 1, scrollRank.ceil() + maxDepth);
 
     // Only fill shoulder-to-shoulder flanking perspective companions when we
     // have a substantial crowd (>= 12 saints) so narrow filter results never
     // hallucinate duplicate saints.
     final showFlankCrowd = widget.saints.length >= 12;
+    final hasWideMargins = W > metrics.crowdWidth + 48.0;
+    final corridorLeft = metrics.horizontalOffset;
+    final corridorRight = metrics.horizontalOffset + metrics.crowdWidth;
+    const maxFlankSlots = 8;
 
     final spriteWidgets = <Widget>[];
     final nameplateWidgets = <Widget>[];
@@ -733,21 +772,24 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
     // Paint ranks strictly back-to-front (largest z -> smallest z).
     for (int r = lastRank; r >= firstRank; r--) {
       final z = r - scrollRank;
-      if (z > maxDepth || z < -0.88) continue;
+      if (z > maxDepth || z < -1.8) continue;
 
       final persp = metrics.perspectiveScale(z);
       final baseFootY = metrics.footYForDepth(z);
       final baseSpriteSize = metrics.frontSpriteSize * persp;
 
-      // Smooth fade into celestial horizon mist (far) & off bottom camera (near)
+      // Only cull outgoing foreground ranks once even the tallest saint in
+      // that rank has completely exited past the bottom edge of the viewport.
+      if (z < 0 && baseFootY - baseSpriteSize * 1.15 > H) continue;
+
+      // Keep foreground & outgoing saints crisp as they glide off the bottom
+      // edge; dissolve distant saints softly into the golden celestial mist.
       double rankAlpha = 1.0;
-      if (z < 0) {
-        rankAlpha = (1.0 + z * 1.35).clamp(0.0, 1.0);
-      } else if (z > maxDepth - 3.5) {
-        rankAlpha = ((maxDepth - z) / 3.5).clamp(0.0, 1.0);
+      if (z > maxDepth - 5.0) {
+        rankAlpha = ((maxDepth - z) / 5.0).clamp(0.0, 1.0);
       } else if (z > 4.0) {
-        rankAlpha = (1.0 - ((z - 4.0) / (maxDepth - 4.0)) * 0.34).clamp(
-          0.15,
+        rankAlpha = (1.0 - ((z - 4.0) / (maxDepth - 4.0)) * 0.36).clamp(
+          0.18,
           1.0,
         );
       }
@@ -765,28 +807,24 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
       final brickShift =
           (r.isOdd ? 0.36 : -0.06) * spreadAtDepth * staggerBlend;
 
-      // 1a. Optional shoulder-to-shoulder flanking companions behind the core
-      // rank so distant rows stretch edge-to-edge across the horizon without
-      // bleeding under the trailing A–Z scrub rail.
-      if (showFlankCrowd && z > 0.45) {
-        final flankAlpha =
-            ((z - 0.45) / 0.60).clamp(0.0, 1.0) * rankAlpha * 0.92;
-        final extraPerSide = (z * 0.85 + 0.5).floor().clamp(1, 6);
-        final minFlankX = metrics.horizontalOffset + baseSpriteSize * 0.25;
-        final maxFlankX =
-            metrics.horizontalOffset +
-            metrics.crowdWidth -
-            baseSpriteSize * 0.25;
-        if (flankAlpha > 0.03) {
+      // 1a. Shoulder-to-shoulder flanking companions on full ranks. Use a fixed
+      // slot count (never stepping discontinuously with z) and smoothly part
+      // flank spacing as z -> 0 so companions glide naturally past the left
+      // and right screen edges instead of popping out while still visible.
+      if (showFlankCrowd && count == metrics.perRank) {
+        final flankSpacingFactor =
+            0.88 + 0.28 * (1.0 - (z / 1.5).clamp(0.0, 1.0));
+        final baseFlankAlpha = rankAlpha * 0.94;
+        if (baseFlankAlpha > 0.02) {
           for (final side in const [-1, 1]) {
-            for (int f = 1; f <= extraPerSide; f++) {
+            for (int f = 1; f <= maxFlankSlots; f++) {
               final slot = side < 0
                   ? -((count - 1) / 2.0 + f)
                   : ((count - 1) / 2.0 + f);
-              final cx = centerX + slot * spreadAtDepth * 0.86 + brickShift;
-              if (cx < minFlankX || cx > maxFlankX) {
-                continue;
-              }
+              final cx =
+                  centerX +
+                  slot * spreadAtDepth * flankSpacingFactor +
+                  brickShift;
               final pseudoIdx =
                   (startIdx + f * 13 + (side > 0 ? 7 : 31) + r * 5) %
                   widget.saints.length;
@@ -796,6 +834,31 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
               final scaleVar = 0.94 + (((h >> 6) % 10) / 100.0);
               final sz = baseSpriteSize * scaleVar;
               final footY = baseFootY + yJit;
+
+              // Cull only once the entire sprite box is completely off-screen.
+              if (cx + sz / 2.0 <= 0.0 ||
+                  cx - sz / 2.0 >= W ||
+                  footY - sz >= H ||
+                  footY <= 0.0) {
+                continue;
+              }
+
+              // On ultrawide tablets/desktops, smoothly feather flank saints
+              // across a 64px corridor edge so they dissolve cleanly rather
+              // than clipping against an invisible inner boundary.
+              double edgeFade = 1.0;
+              if (hasWideMargins) {
+                if (cx < corridorLeft) {
+                  edgeFade = (1.0 - (corridorLeft - cx) / 64.0).clamp(0.0, 1.0);
+                } else if (cx > corridorRight) {
+                  edgeFade = (1.0 - (cx - corridorRight) / 64.0).clamp(
+                    0.0,
+                    1.0,
+                  );
+                }
+              }
+              final flankAlpha = baseFlankAlpha * edgeFade;
+              if (flankAlpha <= 0.02) continue;
 
               spriteWidgets.add(
                 Positioned(
@@ -839,6 +902,9 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
         final cx = centerX + offsetFromMid * spreadAtDepth + brickShift + xJit;
         final sz = baseSpriteSize * scaleVar * heroBoost;
         final footY = baseFootY + yJit + heroStepDown;
+
+        // Cull outgoing core saints only once completely off the bottom edge.
+        if (z < 0 && footY - sz >= H) continue;
 
         final isFeastToday = saint.hasFeastOnDate(today.month, today.day);
         final isMary = saint.id == 'mary-mother-of-god';
@@ -1129,10 +1195,9 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
                 ),
               ),
 
-            // 2. Perspective Crowd Sprites (Back-to-Front)
-            ...spriteWidgets,
-
-            // 3. Luminous Foreground Floor & Step Line beneath the Front Trio
+            // 2. Luminous Foreground Floor & Step Line beneath the Front Trio
+            // Painted behind sprites so outgoing saints walk cleanly past the
+            // bottom edge rather than getting faded out mid-body behind the floor.
             Positioned(
               left: 0,
               right: 0,
@@ -1175,18 +1240,22 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
               ),
             ),
 
+            // 3. Perspective Crowd Sprites (Back-to-Front)
+            ...spriteWidgets,
+
             // 4. Clean Foreground Nameplates (ONLY Front Spotlight Rank!)
             ...nameplateWidgets,
 
-            // 5. Subtle Front-Rank Indicator & Scroll Cue at very bottom
+            // 5. Subtle Front-Rank Indicator & Scroll Cue cleanly above system
+            // bottom protected region (home indicator / gesture bar)
             if (totalRanks > 1 && !metrics.isCompactHeight)
               Positioned(
                 left: metrics.horizontalOffset,
                 width: metrics.crowdWidth,
-                bottom: 4,
+                bottom: metrics.bottomInset + 6.0,
                 child: IgnorePointer(
                   child: Text(
-                    '$rangeStart–$rangeEnd of ${widget.saints.length} • Scroll to bring saints forward',
+                    '$rangeStart–$rangeEnd of ${widget.saints.length} • Pull down to bring saints forward',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
@@ -1457,10 +1526,10 @@ class _AlphabetScrubRail extends StatelessWidget {
             width: 20,
             padding: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0x9917130C) : const Color(0xB8FBF7EE),
+              color: isDark ? const Color(0xDC1A140B) : const Color(0xE8FBF7EE),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: gold.withValues(alpha: isDark ? 0.22 : 0.24),
+                color: gold.withValues(alpha: isDark ? 0.28 : 0.30),
                 width: 0.7,
               ),
             ),

@@ -263,10 +263,11 @@ void main() {
         expect(find.byKey(Key('saint_pill_${saints[0].id}')), findsOneWidget);
         expect(find.byKey(Key('saint_pill_${saints[3].id}')), findsNothing);
 
-        // Drag upward by one rank extent to bring rank 1 smoothly to the front.
+        // Pull downward by one rank extent to bring rank 1 smoothly to the front
+        // (1:1 direct manipulation with the downward-moving crowd).
         await tester.drag(
           find.byKey(const Key('saints_crowd_scroll_view')),
-          const Offset(0, -SaintCrowdMetrics.rankScrollExtent),
+          const Offset(0, SaintCrowdMetrics.rankScrollExtent),
         );
         await tester.pumpAndSettle();
 
@@ -280,6 +281,15 @@ void main() {
         await tester.tap(find.byKey(Key('saint_pill_${saints[4].id}')));
         await tester.pumpAndSettle();
         expect(tapped?.id, equals(saints[4].id));
+
+        // Push upward by one rank extent to return cleanly to rank 0.
+        await tester.drag(
+          find.byKey(const Key('saints_crowd_scroll_view')),
+          const Offset(0, -SaintCrowdMetrics.rankScrollExtent),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(Key('saint_pill_${saints[0].id}')), findsOneWidget);
+        expect(find.byKey(Key('saint_pill_${saints[3].id}')), findsNothing);
       },
     );
 
@@ -483,8 +493,8 @@ void main() {
         await tester.pumpAndSettle();
 
         final scrollFinder = find.byKey(const Key('saints_crowd_scroll_view'));
-        // Mid-list fling down
-        await tester.fling(scrollFinder, const Offset(0, -320), 1400);
+        // Mid-list fling downward (pulls deeper ranks forward)
+        await tester.fling(scrollFinder, const Offset(0, 320), 1400);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(
@@ -492,8 +502,8 @@ void main() {
           findsNothing,
         );
 
-        // Overscroll fling back past the top boundary
-        await tester.fling(scrollFinder, const Offset(0, 600), 1800);
+        // Overscroll fling back upward past rank 0 boundary
+        await tester.fling(scrollFinder, const Offset(0, -600), 1800);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(
@@ -675,6 +685,179 @@ void main() {
           matching: find.byType(SaintSpriteImage),
         );
         expect(spritesInsideOpacity, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'respects bottom system protected region (safe-area inset) for nameplates, scroll cue, and A-Z rail',
+      (tester) async {
+        const bottomInset = 34.0;
+        const viewportSize = Size(390, 680);
+        tester.view.physicalSize = viewportSize;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SaintDatabase.mockSaints = null;
+        final rawSaints = await tester.runAsync(
+          () => SaintDatabase.loadSaints(),
+        );
+        final saints = SaintDatabase.searchSaints(
+          rawSaints!,
+          sortBy: SaintSortOption.nameAsc,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: viewportSize,
+                padding: EdgeInsets.only(bottom: bottomInset),
+              ),
+              child: Scaffold(
+                body: SaintCrowdView(
+                  saints: saints,
+                  referenceDate: DateTime(2026, 7, 1),
+                  sortOption: SaintSortOption.nameAsc,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final safeBottomLimit = viewportSize.height - bottomInset;
+
+        final cueFinder = find.textContaining(
+          'Pull down to bring saints forward',
+        );
+        expect(cueFinder, findsOneWidget);
+        expect(
+          tester.getRect(cueFinder).bottom,
+          lessThanOrEqualTo(safeBottomLimit),
+        );
+
+        for (final saint in saints.take(3)) {
+          final pillRect = tester.getRect(
+            find.byKey(Key('saint_pill_${saint.id}')),
+          );
+          expect(pillRect.bottom, lessThanOrEqualTo(safeBottomLimit));
+        }
+
+        final railRect = tester.getRect(
+          find.byKey(const Key('saints_alphabet_rail')),
+        );
+        expect(railRect.bottom, lessThanOrEqualTo(safeBottomLimit));
+      },
+    );
+
+    testWidgets(
+      'crowd fills upper vertical sky with minimal wasted space and keeps A at top -> Z at bottom on rail',
+      (tester) async {
+        const viewportSize = Size(390, 680);
+        tester.view.physicalSize = viewportSize;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SaintDatabase.mockSaints = null;
+        final rawSaints = await tester.runAsync(
+          () => SaintDatabase.loadSaints(),
+        );
+        final saints = SaintDatabase.searchSaints(
+          rawSaints!,
+          sortBy: SaintSortOption.nameAsc,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SaintCrowdView(
+                saints: saints,
+                referenceDate: DateTime(2026, 7, 1),
+                sortOption: SaintSortOption.nameAsc,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Farthest visible ranks should rise well into the top 10% of the stage
+        // rather than leaving a large empty sky band.
+        final stageRect = tester.getRect(find.byType(SaintCrowdView));
+        double minSpriteTop = double.infinity;
+        for (final element in find.byType(SaintSpriteImage).evaluate()) {
+          final box = element.renderObject as RenderBox;
+          final top = box.localToGlobal(Offset.zero).dy;
+          if (top < minSpriteTop) minSpriteTop = top;
+        }
+        expect(minSpriteTop, lessThan(stageRect.top + stageRect.height * 0.10));
+
+        // A–Z rail remains strictly A at top -> Z at bottom.
+        final aRect = tester.getRect(
+          find.byKey(const Key('saints_rail_letter_A')),
+        );
+        final zRect = tester.getRect(
+          find.byKey(const Key('saints_rail_letter_Z')),
+        );
+        expect(aRect.top, lessThan(zRect.top));
+      },
+    );
+
+    testWidgets(
+      'outgoing foreground saints remain visible while exiting bottom edge rather than popping out prematurely',
+      (tester) async {
+        const viewportSize = Size(390, 680);
+        tester.view.physicalSize = viewportSize;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SaintDatabase.mockSaints = null;
+        final rawSaints = await tester.runAsync(
+          () => SaintDatabase.loadSaints(),
+        );
+        final saints = SaintDatabase.searchSaints(
+          rawSaints!,
+          sortBy: SaintSortOption.nameAsc,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SaintCrowdView(
+                saints: saints,
+                referenceDate: DateTime(2026, 7, 1),
+                sortOption: SaintSortOption.nameAsc,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Pull down partway (0.75 of a rank — where the old code had already
+        // faded rank 0 to 0% opacity!) and hold before settling.
+        final gesture = await tester.startGesture(const Offset(195, 300));
+        await gesture.moveBy(
+          const Offset(0, SaintCrowdMetrics.rankScrollExtent * 0.75),
+        );
+        await tester.pump();
+
+        // Rank 0 lead saint should still be mounted and visibly sliding off
+        // the bottom edge (top < viewport height, feet moved below frontFootY).
+        final leadTile = find.byKey(Key('saint_tile_${saints[0].id}'));
+        expect(leadTile, findsOneWidget);
+        final leadRect = tester.getRect(leadTile);
+        expect(leadRect.top, lessThan(viewportSize.height));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
       },
     );
   });

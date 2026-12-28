@@ -1285,6 +1285,73 @@ void main() {
       },
     );
 
+    testGoldens(
+      'SaintsScreen renders full 223-saint crowd in light and dark mode respecting bottom safe area',
+      (tester) async {
+        SaintDatabase.mockSaints = null;
+        PrayerDatabase.mockPrayers = null;
+        final realSaints = await tester.runAsync(
+          () => SaintDatabase.loadSaints(),
+        );
+        expect(realSaints, isNotNull);
+        expect(realSaints!.length, greaterThan(200));
+        SaintDatabase.mockSaints = realSaints;
+        final fixedDate = DateTime(2026, 7, 1);
+
+        // 1. Light mode full 223-saint crowd with realistic 34px bottom inset
+        await tester.pumpWidgetBuilder(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(bottom: 34.0),
+            ),
+            child: SaintsScreen(referenceDate: fixedDate),
+          ),
+          wrapper: materialAppWrapper(),
+          surfaceSize: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          for (final element in find.byType(Image).evaluate()) {
+            final img = element.widget as Image;
+            await precacheImage(img.image, element);
+          }
+        });
+        await tester.pumpAndSettle();
+        await screenMatchesGolden(
+          tester,
+          'saints_screen_full_crowd_light_golden',
+        );
+
+        // 2. Dark mode full 223-saint crowd with realistic 34px bottom inset
+        await tester.pumpWidgetBuilder(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(bottom: 34.0),
+            ),
+            child: SaintsScreen(referenceDate: fixedDate),
+          ),
+          wrapper: materialAppWrapper(
+            theme: ThemeData.dark(useMaterial3: true),
+          ),
+          surfaceSize: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          for (final element in find.byType(Image).evaluate()) {
+            final img = element.widget as Image;
+            await precacheImage(img.image, element);
+          }
+        });
+        await tester.pumpAndSettle();
+        await screenMatchesGolden(
+          tester,
+          'saints_screen_full_crowd_dark_golden',
+        );
+      },
+    );
+
     testWidgets(
       'SaintsScreen at 640x360 landscape keeps front-rank nameplates fully unclipped inside crowd bounds',
       (tester) async {
@@ -1300,7 +1367,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         final crowdRect = tester.getRect(find.byType(SaintCrowdView));
-        expect(crowdRect.height, lessThan(200.0));
+        expect(crowdRect.height, lessThan(220.0));
 
         for (final id in [
           'francis-of-assisi',
