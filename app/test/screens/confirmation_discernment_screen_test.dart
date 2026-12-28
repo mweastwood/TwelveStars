@@ -361,21 +361,92 @@ void main() {
         expect(openedLibraryLink?.sectionId, equals('q_2'));
         expect(openedLibraryLink?.itemIndex, equals(32));
 
-        // Switch thinker to G. K. Chesterton (Ch. III & Ch. IV)
-        final chestertonChip = find.byKey(
-          const Key('confirmation_god_thinker_chesterton'),
+        // Switch thinker to St. Bonaventure (Stage I & Stage V)
+        final bonaventureChip = find.byKey(
+          const Key('confirmation_god_thinker_bonaventure'),
         );
         await tester.scrollUntilVisible(
-          chestertonChip,
+          bonaventureChip,
           -200,
           scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(bonaventureChip);
+        await tester.tap(bonaventureChip);
+        await tester.pumpAndSettle();
+        expect(find.text('TWO STEPS UP THE LADDER'), findsOneWidget);
+        expect(find.text('Footprints of God in Creation'), findsOneWidget);
+
+        final pureBeingChip = find.byKey(
+          const Key('confirmation_god_way_bonaventure_being'),
+        );
+        await tester.ensureVisible(pureBeingChip);
+        await tester.tap(pureBeingChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Light of Pure Being (“I AM WHO AM”)'),
+          findsOneWidget,
+        );
+        final readBonaventureBtn = find.byKey(
+          const Key('confirmation_god_read_bonaventure_being'),
+        );
+        await tester.scrollUntilVisible(
+          readBonaventureBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readBonaventureBtn);
+        await tester.tap(readBonaventureBtn);
+        await tester.pumpAndSettle();
+        expect(
+          openedLibraryLink?.bookId,
+          equals('bonaventure_minds_road_to_god'),
+        );
+        expect(
+          openedLibraryLink?.sectionId,
+          equals('sec_bonaventure_minds_road_6'),
+        );
+        expect(openedLibraryLink?.itemIndex, equals(2));
+
+        // Switch thinker to St. Gregory of Nazianzus
+        final gregoryChip = find.byKey(
+          const Key('confirmation_god_thinker_gregory_nazianzus'),
+        );
+        await tester.scrollUntilVisible(
+          gregoryChip,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(gregoryChip);
+        await tester.tap(gregoryChip);
+        await tester.pumpAndSettle();
+        expect(find.text('The Lute & the Lutemaker'), findsOneWidget);
+
+        // Switch thinker to Vatican I (Dei Filius)
+        final vaticanChip = find.byKey(
+          const Key('confirmation_god_thinker_vatican_i'),
+        );
+        await tester.ensureVisible(vaticanChip);
+        await tester.tap(vaticanChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Knowing God by the Natural Light of Reason'),
+          findsOneWidget,
+        );
+
+        // Switch thinker to G. K. Chesterton (Orthodoxy Ch. III-IV & Everlasting Man I.1)
+        final chestertonChip = find.byKey(
+          const Key('confirmation_god_thinker_chesterton'),
         );
         await tester.ensureVisible(chestertonChip);
         await tester.tap(chestertonChip);
         await tester.pumpAndSettle();
-        expect(find.text('TWO ARGUMENTS FROM ORTHODOXY'), findsOneWidget);
+        expect(find.text('THREE ARGUMENTS FROM CHESTERTON'), findsOneWidget);
         expect(
           find.text('The Argument from Reason (The Suicide of Thought)'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Orthodoxy (1908), Ch. III'),
           findsOneWidget,
         );
 
@@ -421,6 +492,40 @@ void main() {
         await tester.pumpAndSettle();
         expect(openedLibraryLink?.bookId, equals('chesterton_orthodoxy'));
         expect(openedLibraryLink?.sectionId, equals('ch_4'));
+
+        final humanityChip = find.byKey(
+          const Key('confirmation_god_way_chesterton_humanity'),
+        );
+        await tester.scrollUntilVisible(
+          humanityChip,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(humanityChip);
+        await tester.tap(humanityChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Man in the Cave (“Art Is the Signature of Man”)'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('The Everlasting Man (1925), Part I, Ch. I'),
+          findsOneWidget,
+        );
+        final readEverlastingBtn = find.byKey(
+          const Key('confirmation_god_read_chesterton_humanity'),
+        );
+        await tester.scrollUntilVisible(
+          readEverlastingBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readEverlastingBtn);
+        await tester.tap(readEverlastingBtn);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('chesterton_everlasting_man'));
+        expect(openedLibraryLink?.sectionId, equals('sec_3'));
+        expect(openedLibraryLink?.itemIndex, equals(13));
 
         // Creation's Witness Bible chip (Romans 1:20)
         final romansChip = find.byKey(

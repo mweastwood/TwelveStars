@@ -76,8 +76,9 @@ class _ConfirmationGodArgumentsCardState
             Text(
               'Having honest questions before Confirmation is healthy — the '
               'Catholic tradition teaches that faith and reason never '
-              'contradict. Explore classic arguments from five Catholic '
-              'thinkers and what each reveals about God:',
+              'contradict. Explore classic arguments from Church Fathers, '
+              'Doctors, Vatican I, and modern apologists — and what each '
+              'reveals about God:',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.45,
@@ -87,16 +88,20 @@ class _ConfirmationGodArgumentsCardState
 
             // Thinker selector pills (ChoiceChips — no segmented buttons)
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 for (final item in ConfirmationGuideData.godExistenceThinkers)
                   ChoiceChip(
                     key: Key('confirmation_god_thinker_${item.id}'),
                     showCheckmark: false,
+                    visualDensity: const VisualDensity(
+                      horizontal: -1,
+                      vertical: -2,
+                    ),
                     avatar: Icon(
                       item.icon,
-                      size: 16,
+                      size: 15,
                       color: item.id == thinker.id
                           ? widget.crimson
                           : theme.colorScheme.onSurfaceVariant,
@@ -188,7 +193,7 @@ class _ConfirmationGodArgumentsCardState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${thinker.author} · ${thinker.workTitle}',
+                    '${thinker.author} · ${argument.workTitle ?? thinker.workTitle}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.onSurfaceVariant,

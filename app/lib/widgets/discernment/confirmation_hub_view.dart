@@ -66,7 +66,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
   final GlobalKey _scrollViewportKey = GlobalKey();
   final List<GlobalKey> _sectionKeys = List.generate(5, (_) => GlobalKey());
   final List<GlobalKey> _jumpChipKeys = List.generate(5, (_) => GlobalKey());
-  bool _isProgrammaticScroll = false;
+  int _programmaticScrollGeneration = 0;
   int _activeJumpIndex = 0;
   _ConfirmationPrayerTab _selectedPrayer = _ConfirmationPrayerTab.discernment;
   String _selectedGiftId = ConfirmationGuideData.sevenGifts.first.id;
@@ -108,7 +108,9 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
   }
 
   void _syncActiveJumpOnScroll() {
-    if (!mounted || _isProgrammaticScroll || !_scrollController.hasClients) {
+    if (!mounted ||
+        _programmaticScrollGeneration > 0 ||
+        !_scrollController.hasClients) {
       return;
     }
     final position = _scrollController.position;
@@ -147,7 +149,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
     final ctx = _sectionKeys[index].currentContext;
     if (ctx == null) return;
 
-    _isProgrammaticScroll = true;
+    final generation = ++_programmaticScrollGeneration;
     try {
       await Scrollable.ensureVisible(
         ctx,
@@ -156,7 +158,9 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
         alignment: 0.02,
       );
     } finally {
-      _isProgrammaticScroll = false;
+      if (_programmaticScrollGeneration == generation) {
+        _programmaticScrollGeneration = 0;
+      }
     }
   }
 
