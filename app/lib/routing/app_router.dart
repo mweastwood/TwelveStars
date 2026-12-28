@@ -11,10 +11,13 @@ import 'package:twelve_stars/logic/thematic_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/novenas/novena_models.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
+import 'package:twelve_stars/screens/bible_passage_screen.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
 import 'package:twelve_stars/screens/examination_of_conscience_screen.dart';
+import 'package:twelve_stars/screens/focused_prayer_screen.dart';
 import 'package:twelve_stars/screens/home_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
+import 'package:twelve_stars/screens/missal_day_screen.dart';
 import 'package:twelve_stars/screens/novena_detail_screen.dart';
 import 'package:twelve_stars/screens/novenas_screen.dart';
 import 'package:twelve_stars/screens/rosary_screen.dart';
@@ -28,10 +31,13 @@ import 'package:twelve_stars/screens/website_viewer_screen.dart';
 class AppRoutes {
   static const String root = '/';
   static const String missal = '/missal';
+  static const String missalView = '/missal/view';
   static const String prayers = '/prayers';
+  static const String prayerView = '/prayers/view';
   static const String rosary = '/prayers/rosary';
   static const String novenas = '/prayers/novenas';
   static const String bible = '/bible';
+  static const String bibleRead = '/bible/read';
   static const String notes = '/notes';
   static const String bibleNotes = '/bible/notes';
   static const String library = '/library';
@@ -69,12 +75,41 @@ class AppRoutes {
     return 0;
   }
 
-  static String missalPath({DateTime? date}) {
-    if (date == null) return missal;
+  static String _formatDateSegment(DateTime date) {
     final y = date.year.toString().padLeft(4, '0');
     final m = date.month.toString().padLeft(2, '0');
     final d = date.day.toString().padLeft(2, '0');
-    return '$missal?date=$y-$m-$d';
+    return '$y-$m-$d';
+  }
+
+  static String missalPath({DateTime? date}) {
+    if (date == null) return missal;
+    return '$missal?date=${_formatDateSegment(date)}';
+  }
+
+  static String missalViewPath(DateTime date) {
+    return '$missalView/${_formatDateSegment(date)}';
+  }
+
+  static String prayerViewPath(String prayerId) {
+    return '$prayerView/${Uri.encodeComponent(prayerId)}';
+  }
+
+  static String _buildBibleLocation(
+    String prefix, {
+    required String bookSlug,
+    required int chapter,
+    int? verse,
+    int? endVerse,
+  }) {
+    final base = '$prefix/${Uri.encodeComponent(bookSlug)}/$chapter';
+    if (verse != null) {
+      if (endVerse != null && endVerse > verse) {
+        return '$base?v=$verse&end=$endVerse';
+      }
+      return '$base?v=$verse';
+    }
+    return base;
   }
 
   static String biblePath({
@@ -84,14 +119,28 @@ class AppRoutes {
     int? endVerse,
   }) {
     if (bookSlug == null || chapter == null) return bible;
-    final base = '$bible/${Uri.encodeComponent(bookSlug)}/$chapter';
-    if (verse != null) {
-      if (endVerse != null && endVerse > verse) {
-        return '$base?v=$verse&end=$endVerse';
-      }
-      return '$base?v=$verse';
-    }
-    return base;
+    return _buildBibleLocation(
+      bible,
+      bookSlug: bookSlug,
+      chapter: chapter,
+      verse: verse,
+      endVerse: endVerse,
+    );
+  }
+
+  static String bibleReadPath({
+    required String bookSlug,
+    required int chapter,
+    int? verse,
+    int? endVerse,
+  }) {
+    return _buildBibleLocation(
+      bibleRead,
+      bookSlug: bookSlug,
+      chapter: chapter,
+      verse: verse,
+      endVerse: endVerse,
+    );
   }
 
   static String libraryBookPath(
@@ -178,24 +227,51 @@ class AppRoutes {
     return null;
   }
 
-  /// Resolves a [BiblePassageLink] to its canonical `/bible/...` route path, or
-  /// `null` if the book name or chapter is invalid.
-  static String? biblePathForLink(BiblePassageLink link) {
+  static BibleDeepLinkTarget? bibleTargetForLink(BiblePassageLink link) {
     final book = findBibleBook(link.bookName);
     if (book == null || link.chapter < 1 || link.chapter > book.chaptersCount) {
       return null;
     }
-    return biblePath(
-      bookSlug: bookSlug(book),
+    final endVerse =
+        (link.endVerse != null && link.endVerse! >= link.startVerse)
+        ? link.endVerse
+        : null;
+    return BibleDeepLinkTarget(
+      book: book,
       chapter: link.chapter,
       verse: link.startVerse,
-      endVerse: link.endVerse,
+      endVerse: endVerse,
     );
   }
 
-  /// Navigates to [link] in the Bible tab (using [onOpenBibleLink] if provided,
-  /// otherwise `GoRouter.go`, or showing a helpful snackbar if `GoRouter` is
-  /// unavailable in an imperative fallback route).
+  /// Resolves a [BiblePassageLink] to its canonical `/bible/...` route path, or
+  /// `null` if the book name or chapter is invalid.
+  static String? biblePathForLink(BiblePassageLink link) {
+    final target = bibleTargetForLink(link);
+    if (target == null) return null;
+    return biblePath(
+      bookSlug: bookSlug(target.book),
+      chapter: target.chapter,
+      verse: target.verse,
+      endVerse: target.endVerse,
+    );
+  }
+
+  /// Resolves a [BiblePassageLink] to a pushable `/bible/read/...` path, or
+  /// `null` if the book name or chapter is invalid.
+  static String? bibleReadPathForLink(BiblePassageLink link) {
+    final target = bibleTargetForLink(link);
+    if (target == null) return null;
+    return bibleReadPath(
+      bookSlug: bookSlug(target.book),
+      chapter: target.chapter,
+      verse: target.verse,
+      endVerse: target.endVerse,
+    );
+  }
+
+  /// Opens [link] on a pushable [BiblePassageScreen] (using [onOpenBibleLink]
+  /// if provided) so pressing Back returns cleanly to the calling screen.
   static void openBiblePassageLink(
     BuildContext context,
     BiblePassageLink link, {
@@ -205,11 +281,27 @@ class AppRoutes {
       onOpenBibleLink(link);
       return;
     }
-    final path = biblePathForLink(link);
-    if (path == null) return;
+    final target = bibleTargetForLink(link);
+    if (target == null) return;
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      router.go(path);
+      router.push(
+        bibleReadPath(
+          bookSlug: bookSlug(target.book),
+          chapter: target.chapter,
+          verse: target.verse,
+          endVerse: target.endVerse,
+        ),
+      );
+      return;
+    }
+    final navigator = Navigator.maybeOf(context);
+    if (navigator != null) {
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => BiblePassageScreen(target: target),
+        ),
+      );
       return;
     }
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -235,6 +327,19 @@ class AppRoutes {
     );
   }
 
+  static String? bibleReadPathForFavorite(FavoritePassage fav) {
+    final book = catholicBooksByNumber[fav.bookNumber];
+    if (book == null || fav.chapter < 1 || fav.chapter > book.chaptersCount) {
+      return null;
+    }
+    return bibleReadPath(
+      bookSlug: bookSlug(book),
+      chapter: fav.chapter,
+      verse: fav.startVerse,
+      endVerse: fav.endVerse,
+    );
+  }
+
   static String biblePathForComment(UserComment comment) {
     final book =
         catholicBooksByAbbrev[comment.documentId.toUpperCase()] ??
@@ -246,6 +351,23 @@ class AppRoutes {
     }
     final verse = ReaderNodeId.parseBibleVerseNumber(comment.nodeId);
     return biblePath(
+      bookSlug: bookSlug(book),
+      chapter: comment.sectionIndex,
+      verse: verse,
+    );
+  }
+
+  static String? bibleReadPathForComment(UserComment comment) {
+    final book =
+        catholicBooksByAbbrev[comment.documentId.toUpperCase()] ??
+        findBibleBook(comment.documentId);
+    if (book == null ||
+        comment.sectionIndex < 1 ||
+        comment.sectionIndex > book.chaptersCount) {
+      return null;
+    }
+    final verse = ReaderNodeId.parseBibleVerseNumber(comment.nodeId);
+    return bibleReadPath(
       bookSlug: bookSlug(book),
       chapter: comment.sectionIndex,
       verse: verse,
@@ -321,8 +443,18 @@ class RosaryRouteExtra {
 
 class ThematicBrowserRouteExtra {
   final ThematicPassage? initialPassage;
+  final List<ThematicPassage>? curatedPassages;
+  final bool curatedPassagesOnly;
+  final String? customStreamTitle;
+  final void Function(BiblePassageLink link)? onOpenBibleLink;
 
-  const ThematicBrowserRouteExtra({this.initialPassage});
+  const ThematicBrowserRouteExtra({
+    this.initialPassage,
+    this.curatedPassages,
+    this.curatedPassagesOnly = false,
+    this.customStreamTitle,
+    this.onOpenBibleLink,
+  });
 }
 
 class LibraryReaderRouteExtra {
@@ -403,6 +535,32 @@ class BibleDeepLinkTarget {
   int get hashCode => Object.hash(book.bookNumber, chapter, verse, endVerse);
 }
 
+BibleDeepLinkTarget? _parseBibleDeepLinkTarget(GoRouterState state) {
+  final bookParam = state.pathParameters['book'];
+  final chapterParam = state.pathParameters['chapter'];
+  if (bookParam == null || chapterParam == null) return null;
+  final book = AppRoutes.findBibleBook(bookParam);
+  final chapter = int.tryParse(chapterParam);
+  if (book == null ||
+      chapter == null ||
+      chapter < 1 ||
+      chapter > book.chaptersCount) {
+    return null;
+  }
+  final verse = int.tryParse(state.uri.queryParameters['v'] ?? '');
+  final rawEndVerse = int.tryParse(state.uri.queryParameters['end'] ?? '');
+  final endVerse =
+      (verse != null && rawEndVerse != null && rawEndVerse >= verse)
+      ? rawEndVerse
+      : null;
+  return BibleDeepLinkTarget(
+    book: book,
+    chapter: chapter,
+    verse: verse,
+    endVerse: endVerse,
+  );
+}
+
 GoRouter createAppRouter({
   String? initialLocation,
   GlobalKey<NavigatorState>? navigatorKey,
@@ -424,50 +582,28 @@ GoRouter createAppRouter({
               ? AppRoutes.parseDateQuery(state.uri.queryParameters['date'])
               : null;
 
-          BibleDeepLinkTarget? bibleTarget;
-          if (path.startsWith(AppRoutes.bible)) {
-            final bookParam = state.pathParameters['book'];
-            final chapterParam = state.pathParameters['chapter'];
-            if (bookParam != null && chapterParam != null) {
-              final book = AppRoutes.findBibleBook(bookParam);
-              final chapter = int.tryParse(chapterParam);
-              if (book != null &&
-                  chapter != null &&
-                  chapter >= 1 &&
-                  chapter <= book.chaptersCount) {
-                final verse = int.tryParse(
-                  state.uri.queryParameters['v'] ?? '',
-                );
-                final rawEndVerse = int.tryParse(
-                  state.uri.queryParameters['end'] ?? '',
-                );
-                final endVerse =
-                    (verse != null &&
-                        rawEndVerse != null &&
-                        rawEndVerse >= verse)
-                    ? rawEndVerse
-                    : null;
-                bibleTarget = BibleDeepLinkTarget(
-                  book: book,
-                  chapter: chapter,
-                  verse: verse,
-                  endVerse: endVerse,
-                );
-              }
-            }
-          }
+          final bibleTarget = path.startsWith(AppRoutes.bible)
+              ? _parseBibleDeepLinkTarget(state)
+              : null;
 
           final prayerIdParam = tabIndex == 1
               ? state.uri.queryParameters['id']?.trim()
               : null;
 
-          return HomeScreen(
-            selectedTab: tabIndex,
-            initialDate: initialDate,
-            initialBibleTarget: bibleTarget,
-            initialPrayerId: (prayerIdParam != null && prayerIdParam.isNotEmpty)
-                ? prayerIdParam
-                : null,
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Offstage(child: ExcludeFocus(child: child)),
+              HomeScreen(
+                selectedTab: tabIndex,
+                initialDate: initialDate,
+                initialBibleTarget: bibleTarget,
+                initialPrayerId:
+                    (prayerIdParam != null && prayerIdParam.isNotEmpty)
+                    ? prayerIdParam
+                    : null,
+              ),
+            ],
           );
         },
         routes: [
@@ -485,13 +621,11 @@ GoRouter createAppRouter({
             path: AppRoutes.bible,
             pageBuilder: (context, state) =>
                 const NoTransitionPage(child: SizedBox.shrink()),
-            routes: [
-              GoRoute(
-                path: ':book/:chapter',
-                pageBuilder: (context, state) =>
-                    const NoTransitionPage(child: SizedBox.shrink()),
-              ),
-            ],
+          ),
+          GoRoute(
+            path: '${AppRoutes.bible}/:book/:chapter',
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: SizedBox.shrink()),
           ),
           GoRoute(
             path: AppRoutes.library,
@@ -499,6 +633,43 @@ GoRouter createAppRouter({
                 const NoTransitionPage(child: SizedBox.shrink()),
           ),
         ],
+      ),
+      GoRoute(
+        path: '${AppRoutes.bibleRead}/:book/:chapter',
+        redirect: (context, state) =>
+            _parseBibleDeepLinkTarget(state) == null ? AppRoutes.bible : null,
+        builder: (context, state) {
+          final target = _parseBibleDeepLinkTarget(state)!;
+          return BiblePassageScreen(target: target);
+        },
+      ),
+      GoRoute(
+        path: '${AppRoutes.prayerView}/:prayerId',
+        redirect: (context, state) {
+          final id = state.pathParameters['prayerId']?.trim() ?? '';
+          return id.isEmpty ? AppRoutes.prayers : null;
+        },
+        builder: (context, state) {
+          final prayerId = state.pathParameters['prayerId']!.trim();
+          return FocusedPrayerScreen(
+            key: ValueKey(prayerId),
+            prayerId: prayerId,
+          );
+        },
+      ),
+      GoRoute(
+        path: '${AppRoutes.missalView}/:date',
+        redirect: (context, state) {
+          final parsed = AppRoutes.parseDateQuery(state.pathParameters['date']);
+          return parsed == null ? AppRoutes.missal : null;
+        },
+        builder: (context, state) {
+          final date = AppRoutes.parseDateQuery(state.pathParameters['date'])!;
+          return MissalDayScreen(
+            key: ValueKey(state.pathParameters['date']),
+            date: date,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.rosary,
@@ -573,12 +744,19 @@ GoRouter createAppRouter({
         builder: (context, state) {
           final themeId = state.pathParameters['themeId'];
           final extra = state.extra;
+          final browserExtra = extra is ThematicBrowserRouteExtra
+              ? extra
+              : null;
           return ThematicQuoteBrowserScreen(
-            key: ValueKey(themeId),
+            key: ValueKey(
+              '$themeId|${browserExtra?.curatedPassagesOnly ?? false}|${browserExtra?.customStreamTitle ?? ''}',
+            ),
             initialThemeId: themeId,
-            initialPassage: extra is ThematicBrowserRouteExtra
-                ? extra.initialPassage
-                : null,
+            initialPassage: browserExtra?.initialPassage,
+            curatedPassages: browserExtra?.curatedPassages,
+            curatedPassagesOnly: browserExtra?.curatedPassagesOnly ?? false,
+            customStreamTitle: browserExtra?.customStreamTitle,
+            onOpenBibleLink: browserExtra?.onOpenBibleLink,
           );
         },
       ),
@@ -734,30 +912,14 @@ Widget _buildNotesScreenFromState(BuildContext context, GoRouterState state) {
       currentChapter: extra.currentChapter,
       libraryCatalog: extra.libraryCatalog,
       currentLibraryBookId: extra.currentLibraryBookId,
-      onSelectFavorite:
-          extra.onSelectFavorite ??
-          (fav) {
-            context.go(AppRoutes.biblePathForFavorite(fav));
-          },
-      onSelectComment:
-          extra.onSelectComment ??
-          (comment) {
-            context.go(AppRoutes.biblePathForComment(comment));
-          },
+      onSelectFavorite: extra.onSelectFavorite,
+      onSelectComment: extra.onSelectComment,
       onSelectLibraryAnnotation: extra.onSelectLibraryAnnotation,
       onFavoritesOrCommentsChanged: extra.onFavoritesOrCommentsChanged,
     );
   }
 
-  return BibleNotesScreen(
-    initialCorpus: queryCorpus,
-    onSelectFavorite: (fav) {
-      context.go(AppRoutes.biblePathForFavorite(fav));
-    },
-    onSelectComment: (comment) {
-      context.go(AppRoutes.biblePathForComment(comment));
-    },
-  );
+  return BibleNotesScreen(initialCorpus: queryCorpus);
 }
 
 class SearchRouteExtra {

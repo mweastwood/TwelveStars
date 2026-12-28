@@ -24,66 +24,71 @@ void main() {
   );
 
   group('ThematicQuoteCard Widget Tests (Illuminated Folio)', () {
-    testWidgets('renders folio metadata, illuminated quote, reflection, and rail', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ThematicQuoteCard(
-              passage: testPassage,
-              isBookmarked: false,
-              onToggleBookmark: () {},
-              onOpenReaderContext: () {},
-              onShowSaintDetails: (_) {},
-              onOpenBookSheet: () {},
-              onOpenNotes: () {},
-              onShare: () {},
-              onSelectTheme: (_) {},
+    testWidgets(
+      'renders folio metadata, illuminated quote, and rail without reflection restatement',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ThematicQuoteCard(
+                passage: testPassage,
+                isBookmarked: false,
+                onToggleBookmark: () {},
+                onOpenReaderContext: () {},
+                onShowSaintDetails: (_) {},
+                onOpenBookSheet: () {},
+                onOpenNotes: () {},
+                onShare: () {},
+                onSelectTheme: (_) {},
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      // Section header uppercase
-      expect(
-        find.text('CHAPTER 1: THE SACRAMENTS OF THE CHURCH'),
-        findsOneWidget,
-      );
-      // Quote text (Text.rich with illuminated initial concatenates to full excerpt)
-      expect(
-        find.text(
-          'A sacrament is a visible sign of invisible grace, instituted by Jesus Christ.',
-        ),
-        findsOneWidget,
-      );
-      // Reflection insight
-      expect(find.text('REFLECTION'), findsOneWidget);
-      expect(
-        find.text(
-          'St. Thomas defines a sacrament as an efficacious outward sign.',
-        ),
-        findsOneWidget,
-      );
-      // Book title and cleaned author (without parenthetical translator clutter)
-      expect(
-        find.text('The Catechetical Instructions: Part II'),
-        findsOneWidget,
-      );
-      expect(find.text('St. Thomas Aquinas'), findsOneWidget);
-      final authorText = tester.widget<Text>(find.text('St. Thomas Aquinas'));
-      expect(authorText.style?.decoration, TextDecoration.underline);
-      // Read in Context CTA
-      expect(find.text('Read in Context'), findsOneWidget);
-      // Unified Star icon (not legacy heart)
-      expect(find.byIcon(Icons.star_border_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.star_rounded), findsNothing);
-      expect(find.byTooltip('Save to favorites'), findsOneWidget);
-      // Right rail actions: mini cover, Note, Copy
-      expect(find.byKey(const Key('folio_rail_book_cover')), findsOneWidget);
-      expect(find.byKey(const Key('folio_rail_note_button')), findsOneWidget);
-      expect(find.byKey(const Key('folio_rail_share_button')), findsOneWidget);
-    });
+        // Section header uppercase
+        expect(
+          find.text('CHAPTER 1: THE SACRAMENTS OF THE CHURCH'),
+          findsOneWidget,
+        );
+        // Quote text (Text.rich with illuminated initial concatenates to full excerpt)
+        expect(
+          find.text(
+            'A sacrament is a visible sign of invisible grace, instituted by Jesus Christ.',
+          ),
+          findsOneWidget,
+        );
+        // Trivial one-sentence summary reflection block is omitted on the folio card
+        expect(find.text('REFLECTION'), findsNothing);
+        expect(find.byKey(const Key('folio_reflection_toggle')), findsNothing);
+        expect(
+          find.text(
+            'St. Thomas defines a sacrament as an efficacious outward sign.',
+          ),
+          findsNothing,
+        );
+        // Book title and cleaned author (without parenthetical translator clutter)
+        expect(
+          find.text('The Catechetical Instructions: Part II'),
+          findsOneWidget,
+        );
+        expect(find.text('St. Thomas Aquinas'), findsOneWidget);
+        final authorText = tester.widget<Text>(find.text('St. Thomas Aquinas'));
+        expect(authorText.style?.decoration, TextDecoration.underline);
+        // Read in Context CTA
+        expect(find.text('Read in Context'), findsOneWidget);
+        // Unified Star icon (not legacy heart)
+        expect(find.byIcon(Icons.star_border_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.star_rounded), findsNothing);
+        expect(find.byTooltip('Save to favorites'), findsOneWidget);
+        // Right rail actions: mini cover, Note, Copy
+        expect(find.byKey(const Key('folio_rail_book_cover')), findsOneWidget);
+        expect(find.byKey(const Key('folio_rail_note_button')), findsOneWidget);
+        expect(
+          find.byKey(const Key('folio_rail_share_button')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('falls back to fullText when keyExcerpt is empty', (
       tester,
@@ -173,50 +178,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(toggleCount, equals(1));
-    });
-
-    testWidgets('reflection section collapses and expands on tap', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ThematicQuoteCard(
-              passage: testPassage,
-              isBookmarked: false,
-              onToggleBookmark: () {},
-              onOpenReaderContext: () {},
-            ),
-          ),
-        ),
-      );
-
-      expect(
-        find.text(
-          'St. Thomas defines a sacrament as an efficacious outward sign.',
-        ),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(const Key('folio_reflection_toggle')));
-      await tester.pump();
-
-      expect(
-        find.text(
-          'St. Thomas defines a sacrament as an efficacious outward sign.',
-        ),
-        findsNothing,
-      );
-
-      await tester.tap(find.byKey(const Key('folio_reflection_toggle')));
-      await tester.pump();
-
-      expect(
-        find.text(
-          'St. Thomas defines a sacrament as an efficacious outward sign.',
-        ),
-        findsOneWidget,
-      );
     });
 
     testWidgets(
@@ -503,60 +464,6 @@ void main() {
         expect(children[2].text, equals('ove God who made you.”'));
       },
     );
-
-    testWidgets('resets collapsed reflection state when passage changes', (
-      tester,
-    ) async {
-      final secondPassage = ThematicPassage(
-        bookId: 'didache_lightfoot',
-        bookTitle: 'The Didache',
-        author: 'Apostolic Fathers',
-        sectionId: 'ch2',
-        sectionTitle: 'Chapter 2',
-        itemIndex: 0,
-        primaryTheme: 'virtues.humility_meekness',
-        keyExcerpt: 'Do not be double-minded.',
-        oneSentenceSummary: 'Second reflection summary.',
-        fullText: 'Do not be double-minded.',
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ThematicQuoteCard(
-              passage: testPassage,
-              isBookmarked: false,
-              onToggleBookmark: () {},
-              onOpenReaderContext: () {},
-            ),
-          ),
-        ),
-      );
-
-      await tester.tap(find.byKey(const Key('folio_reflection_toggle')));
-      await tester.pump();
-      expect(
-        find.text(
-          'St. Thomas defines a sacrament as an efficacious outward sign.',
-        ),
-        findsNothing,
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ThematicQuoteCard(
-              passage: secondPassage,
-              isBookmarked: false,
-              onToggleBookmark: () {},
-              onOpenReaderContext: () {},
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('Second reflection summary.'), findsOneWidget);
-    });
 
     testWidgets(
       'Scripture passage renders Read in Bible CTA, omits Library-only rail controls, ignores double-tap, and fits 320px/2.0x cleanly',

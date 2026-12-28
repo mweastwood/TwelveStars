@@ -63,6 +63,7 @@ class MissalTab extends StatefulWidget {
   final ScrollController? scrollController;
   final double fontSize;
   final ValueChanged<LectionaryReading>? onOpenReadingInBible;
+  final VoidCallback? onBackStateChanged;
 
   const MissalTab({
     super.key,
@@ -73,13 +74,14 @@ class MissalTab extends StatefulWidget {
     this.scrollController,
     this.fontSize = 16.0,
     this.onOpenReadingInBible,
+    this.onBackStateChanged,
   });
 
   @override
-  State<MissalTab> createState() => _MissalTabState();
+  MissalTabState createState() => MissalTabState();
 }
 
-class _MissalTabState extends State<MissalTab>
+class MissalTabState extends State<MissalTab>
     with UserSettingsStateMixin<MissalTab> {
   static const Map<String, int> _readingTypeOrder = {
     'first': 0,
@@ -101,6 +103,32 @@ class _MissalTabState extends State<MissalTab>
   late PrayerLanguage _primaryLanguage;
   PrayerLanguage? _compareLanguage;
   MassReadingSelection? _activeSelection;
+
+  bool get canHandleBackPress => _activeSelection != null;
+
+  /// Clears active verse selection in Mass readings if present.
+  bool handleBackPress() {
+    final selection = _activeSelection;
+    if (selection == null) return false;
+    selection.onClearSelection();
+    setState(() {
+      _activeSelection = null;
+    });
+    widget.onBackStateChanged?.call();
+    return true;
+  }
+
+  void _notifyBackStateChangedIfNeeded(bool hadSelection) {
+    if (hadSelection != (_activeSelection != null)) {
+      widget.onBackStateChanged?.call();
+    }
+  }
+
+  void _scheduleBackStateChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onBackStateChanged?.call();
+    });
+  }
 
   int _liturgicalCardTapCount = 0;
   DateTime? _lastLiturgicalCardTapAt;
@@ -139,7 +167,11 @@ class _MissalTabState extends State<MissalTab>
   Future<List<LectionaryReading>> _getReadingsForDay(String lectionaryKey) {
     if (_readingsFuture == null || _cachedLectionaryKey != lectionaryKey) {
       _cachedLectionaryKey = lectionaryKey;
+      final hadSelection = _activeSelection != null;
       _activeSelection = null;
+      if (hadSelection) {
+        _scheduleBackStateChanged();
+      }
       _readingsFuture = BibleDatabaseHelper.db
           .getReadings(lectionaryKey)
           .then(
@@ -196,6 +228,7 @@ class _MissalTabState extends State<MissalTab>
         widget.initialDate != oldWidget.initialDate &&
         widget.initialDate != null;
     if (languageChanged || dateChanged) {
+      final clearedSelection = dateChanged && _activeSelection != null;
       setState(() {
         if (languageChanged) {
           _primaryLanguage = widget.primaryLanguage;
@@ -207,6 +240,9 @@ class _MissalTabState extends State<MissalTab>
           _activeSelection = null;
         }
       });
+      if (clearedSelection) {
+        _scheduleBackStateChanged();
+      }
     }
   }
 
@@ -239,6 +275,7 @@ class _MissalTabState extends State<MissalTab>
   }
 
   void _changeDay(int offset) {
+    final hadSelection = _activeSelection != null;
     setState(() {
       _selectedDate = DateTime(
         _selectedDate.year,
@@ -247,9 +284,11 @@ class _MissalTabState extends State<MissalTab>
       );
       _activeSelection = null;
     });
+    _notifyBackStateChangedIfNeeded(hadSelection);
   }
 
   void _changeMonth(int offset) {
+    final hadSelection = _activeSelection != null;
     setState(() {
       final firstOfTargetMonth = DateTime(
         _selectedDate.year,
@@ -269,6 +308,7 @@ class _MissalTabState extends State<MissalTab>
       );
       _activeSelection = null;
     });
+    _notifyBackStateChangedIfNeeded(hadSelection);
   }
 
   Prayer? _findPrayer(String id) => _prayersById?[id];
@@ -447,11 +487,13 @@ class _MissalTabState extends State<MissalTab>
                     key: const Key('missal_today_fab'),
                     heroTag: 'missal_today_fab',
                     onPressed: () {
+                      final hadSelection = _activeSelection != null;
                       setState(() {
                         final now = TimeHelper.now();
                         _selectedDate = DateTime(now.year, now.month, now.day);
                         _activeSelection = null;
                       });
+                      _notifyBackStateChangedIfNeeded(hadSelection);
                     },
                     icon: const Icon(Icons.restore),
                     label: const Text('Today'),
@@ -462,10 +504,12 @@ class _MissalTabState extends State<MissalTab>
                   key: const Key('missal_next_sunday_fab'),
                   heroTag: 'missal_next_sunday_fab',
                   onPressed: () {
+                    final hadSelection = _activeSelection != null;
                     setState(() {
                       _selectedDate = _getNextSunday(_selectedDate);
                       _activeSelection = null;
                     });
+                    _notifyBackStateChangedIfNeeded(hadSelection);
                   },
                   icon: const Icon(Icons.navigate_next),
                   label: const Text('Next Sunday'),
@@ -515,11 +559,13 @@ class _MissalTabState extends State<MissalTab>
                                 ) ??
                                 false,
                             onDateSelected: (date) {
+                              final hadSelection = _activeSelection != null;
                               setState(() {
                                 _selectedDate = date;
                                 _calendarExpanded = false;
                                 _activeSelection = null;
                               });
+                              _notifyBackStateChangedIfNeeded(hadSelection);
                             },
                             onMonthChange: _changeMonth,
                             onDayChange: _changeDay,
@@ -588,6 +634,7 @@ class _MissalTabState extends State<MissalTab>
                                   setState(() {
                                     _activeSelection = null;
                                   });
+                                  widget.onBackStateChanged?.call();
                                 }
                               });
                             }
@@ -661,9 +708,14 @@ class _MissalTabState extends State<MissalTab>
                                         _activeSelection?.readingIdentifier ==
                                         readingIdentifier,
                                     onSelectionChanged: (selection) {
+                                      final hadSelection =
+                                          _activeSelection != null;
                                       setState(() {
                                         _activeSelection = selection;
                                       });
+                                      _notifyBackStateChangedIfNeeded(
+                                        hadSelection,
+                                      );
                                     },
                                     onOpenInBible: widget.onOpenReadingInBible,
                                   ),
@@ -752,12 +804,7 @@ class _MissalTabState extends State<MissalTab>
                       onSaveFavorite: _activeSelection!.onSaveFavorite,
                       onCopy: _activeSelection!.onCopy,
                       onAddComment: _activeSelection!.onAddComment,
-                      onClearSelection: () {
-                        _activeSelection!.onClearSelection();
-                        setState(() {
-                          _activeSelection = null;
-                        });
-                      },
+                      onClearSelection: handleBackPress,
                     ),
                   ),
                 ),

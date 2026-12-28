@@ -12,7 +12,6 @@ import 'package:twelve_stars/widgets/library/library_shelf_model.dart';
 /// - Subtle book-binding top wash and gilt hairline rule driven by
 ///   [LibraryBookStyles.forBook]
 /// - Illuminated `CinzelDecorative` initial + reader-synced body typography
-/// - Collapsible subtle reflection insight
 /// - Compact scrollable TikTok-style right action rail (mini [LibraryBookCover]
 ///   opening the Book Detail Sheet / Desk toggle, Star favorite with double-tap
 ///   burst, Note composer, and Copy/Share)
@@ -58,7 +57,6 @@ class ThematicQuoteCard extends StatefulWidget {
 
 class _ThematicQuoteCardState extends State<ThematicQuoteCard>
     with SingleTickerProviderStateMixin {
-  bool _showReflection = true;
   late final AnimationController _burstController;
   late final Animation<double> _burstScale;
   late final Animation<double> _burstOpacity;
@@ -122,7 +120,6 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
   void didUpdateWidget(covariant ThematicQuoteCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_isSamePassage(oldWidget.passage, widget.passage)) {
-      _showReflection = true;
       _burstController.reset();
     }
   }
@@ -462,113 +459,6 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                                             ),
                                           ),
                                         ),
-                                        if (widget
-                                            .passage
-                                            .oneSentenceSummary
-                                            .isNotEmpty) ...[
-                                          const SizedBox(height: 18),
-                                          Semantics(
-                                            button: true,
-                                            expanded: _showReflection,
-                                            child: InkWell(
-                                              key: const Key(
-                                                'folio_reflection_toggle',
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                              onTap: () {
-                                                setState(() {
-                                                  _showReflection =
-                                                      !_showReflection;
-                                                });
-                                              },
-                                              child: Container(
-                                                padding: const EdgeInsets.only(
-                                                  top: 10,
-                                                  bottom: 4,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  border: Border(
-                                                    top: BorderSide(
-                                                      color: hairlineBorder,
-                                                    ),
-                                                  ),
-                                                ),
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Row(
-                                                      children: [
-                                                        Icon(
-                                                          Icons
-                                                              .auto_awesome_rounded,
-                                                          size: 13,
-                                                          color: accentColor,
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 5,
-                                                        ),
-                                                        Expanded(
-                                                          child: Text(
-                                                            'REFLECTION',
-                                                            style: theme
-                                                                .textTheme
-                                                                .labelSmall
-                                                                ?.copyWith(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w700,
-                                                                  letterSpacing:
-                                                                      1.1,
-                                                                  color:
-                                                                      accentColor,
-                                                                ),
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                          ),
-                                                        ),
-                                                        Icon(
-                                                          _showReflection
-                                                              ? Icons
-                                                                    .keyboard_arrow_up_rounded
-                                                              : Icons
-                                                                    .keyboard_arrow_down_rounded,
-                                                          size: 16,
-                                                          color: theme
-                                                              .colorScheme
-                                                              .onSurfaceVariant,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    if (_showReflection) ...[
-                                                      const SizedBox(height: 6),
-                                                      Text(
-                                                        widget
-                                                            .passage
-                                                            .oneSentenceSummary,
-                                                        style: theme
-                                                            .textTheme
-                                                            .bodySmall
-                                                            ?.copyWith(
-                                                              fontStyle:
-                                                                  FontStyle
-                                                                      .italic,
-                                                              height: 1.45,
-                                                              color: theme
-                                                                  .colorScheme
-                                                                  .onSurfaceVariant,
-                                                            ),
-                                                      ),
-                                                    ],
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
                                       ],
                                     ),
                                   ),

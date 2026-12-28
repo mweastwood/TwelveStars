@@ -14,6 +14,7 @@ import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/logic/conscience/examination_draft_controller.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
+import 'package:twelve_stars/screens/bible_passage_screen.dart';
 import 'package:twelve_stars/screens/bible_tab.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
 import 'package:twelve_stars/screens/examination_of_conscience_screen.dart';
@@ -678,7 +679,7 @@ void main() {
     });
 
     testWidgets(
-      'Confirmation Hub and pushed Scripture swipe reader jump cleanly to Bible chapter & verse via GoRouter',
+      'Confirmation Hub and pushed Scripture swipe reader push BiblePassageScreen and pop cleanly back via GoRouter',
       (tester) async {
         final previousDb = BibleDatabaseHelper.db;
         final testDb = BibleDatabase(NativeDatabase.memory());
@@ -723,16 +724,18 @@ void main() {
 
         expect(
           router.routeInformationProvider.value.uri.toString(),
-          equals('/bible/isaiah/11?v=1&end=3'),
+          equals('/bible/read/isaiah/11?v=1&end=3'),
         );
+        expect(find.byType(BiblePassageScreen), findsOneWidget);
 
-        // 2. Navigate back to /discernment, push ThematicQuoteBrowserScreen via
-        // Featured Quote card, and tap "Read in Bible" on Isaiah 11:1–3!
-        router.go(AppRoutes.discernment);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        // System Back returns cleanly to Confirmation Hub!
+        await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
+        expect(find.byType(ConfirmationDiscernmentScreen), findsOneWidget);
+        expect(find.byType(BiblePassageScreen), findsNothing);
 
+        // 2. Push ThematicQuoteBrowserScreen via Featured Quote card, tap
+        // "Read in Bible" on Isaiah 11:1–3, and verify Back unwinds step-by-step!
         final quoteCard = find.byKey(
           const Key('confirmation_featured_quote_card'),
         );
@@ -757,9 +760,21 @@ void main() {
 
         expect(
           router.routeInformationProvider.value.uri.toString(),
-          equals('/bible/isaiah/11?v=1&end=3'),
+          equals('/bible/read/isaiah/11?v=1&end=3'),
         );
-        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(find.byType(BiblePassageScreen), findsOneWidget);
+
+        // First Back pops BiblePassageScreen -> ThematicQuoteBrowserScreen
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
+        expect(find.byType(BiblePassageScreen), findsNothing);
+
+        // Second Back pops ThematicQuoteBrowserScreen -> ConfirmationDiscernmentScreen
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(ConfirmationDiscernmentScreen), findsOneWidget);
+        expect(find.byType(ThematicQuoteBrowserScreen), findsNothing);
       },
     );
 

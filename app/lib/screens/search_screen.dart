@@ -16,6 +16,8 @@ import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/screens/bible_passage_screen.dart';
+import 'package:twelve_stars/screens/focused_prayer_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
@@ -346,16 +348,28 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     final router = GoRouter.maybeOf(context);
-    final path = AppRoutes.biblePath(
+    final path = AppRoutes.bibleReadPath(
       bookSlug: AppRoutes.bookSlug(book),
       chapter: chapter,
       verse: verse,
       endVerse: endVerse,
     );
     if (router != null) {
-      router.go(path);
-    } else if (Navigator.canPop(context)) {
-      Navigator.pop(context);
+      router.push(path);
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => BiblePassageScreen(
+            target: BibleDeepLinkTarget(
+              book: book,
+              chapter: chapter,
+              verse: verse,
+              endVerse: endVerse,
+            ),
+          ),
+        ),
+      );
     }
   }
 
@@ -499,14 +513,14 @@ class _SearchScreenState extends State<SearchScreen> {
 
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      router.go(
-        Uri(
-          path: AppRoutes.prayers,
-          queryParameters: {'id': prayerId},
-        ).toString(),
+      router.push(AppRoutes.prayerViewPath(prayerId));
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => FocusedPrayerScreen(prayerId: prayerId),
+        ),
       );
-    } else if (Navigator.canPop(context)) {
-      Navigator.pop(context);
     }
   }
 

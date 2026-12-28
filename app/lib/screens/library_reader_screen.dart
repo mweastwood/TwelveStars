@@ -997,7 +997,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
   }
 
   void _openBookScopedSearch(BuildContext context) {
-    _selectionController.clear(clearTemporaryHighlight: true);
+    _clearSelection();
     void handleSelect(
       LibraryBookItem book, {
       String? volumeKey,
@@ -1052,9 +1052,14 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     final book = _bookData;
 
     return PopScope(
-      canPop: !_isSearching,
+      canPop: !_isSearching && !_selectionController.hasSelection,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _isSearching) _closeSearch();
+        if (didPop) return;
+        if (_isSearching) {
+          _closeSearch();
+        } else if (_selectionController.hasSelection) {
+          _clearSelection();
+        }
       },
       child: Scaffold(
         appBar: buildLibraryReaderAppBar(
