@@ -302,6 +302,81 @@ def build_seven_ecumenical_councils(out_dir: str, cache_dir: str) -> List[str]:
 # 2. First Vatican Council (Dei Filius & Pastor Aeternus, 1870 / Manning 1871)
 # ---------------------------------------------------------------------------
 
+def _extract_vatican_i_sections(
+    vatican_el: ET.Element,
+) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
+    """Extract Dei Filius and Pastor Aeternus from Schaff's bilingual ThML tables.
+
+    In creeds2.xml, English prose sits directly inside the right-hand ``<td>``
+    while footnotes are nested inside ``<note><p class="footnote">...</p></note>``.
+    Extracting directly from ``en_td`` via ``_xml_text_without_notes`` preserves
+    all paragraphs containing footnotes without leaking bare footnote lines, and
+    merging non-indented, non-centered rows reassembles paragraphs split across
+    print page breaks.
+    """
+    dei_filius_items: List[Dict[str, str]] = []
+    pastor_aeternus_items: List[Dict[str, str]] = []
+    in_pastor = False
+    seen_pastor_ch2 = False
+
+    for tr in vatican_el.findall(".//tr"):
+        tds = tr.findall("td")
+        if len(tds) < 2:
+            continue
+        en_td = tds[-1]
+        txt = _xml_text_without_notes(en_td)
+        if not txt:
+            continue
+        # Repair known OCR typo in CCEL creeds2.xml (Dei Filius Canon II.3)
+        txt = txt.replace("true aud good", "true and good")
+
+        if "FIRST DOGMATIC CONSTITUTION ON THE CHURCH OF CHRIST" in txt.upper() or (
+            "PASTOR AETERNUS" in txt.upper()
+        ):
+            in_pastor = True
+        target = pastor_aeternus_items if in_pastor else dei_filius_items
+
+        style = (en_td.attrib.get("style") or "").lower()
+        direct_ps = [c for c in en_td if c.tag.split("}")[-1].lower() == "p"]
+        is_centered = "text-align:center" in style
+        is_indented = ("text-indent" in style) or any(
+            "text-indent" in (p.attrib.get("style") or "").lower()
+            for p in direct_ps
+        )
+
+        # Repair CCEL creeds2.xml typo labeling Pastor Aeternus Chapter I as Chapter IV
+        if in_pastor:
+            if txt == "Chapter II.":
+                seen_pastor_ch2 = True
+            elif txt == "Chapter IV." and not seen_pastor_ch2:
+                txt = "Chapter I."
+
+        # Non-centered, non-indented cells continue the previous paragraph across
+        # Schaff's print page breaks.
+        if (
+            not is_centered
+            and not is_indented
+            and target
+            and target[-1]["type"] == "text"
+        ):
+            prev = target[-1]["text"]
+            if prev.endswith("-"):
+                target[-1]["text"] = prev[:-1] + txt
+            else:
+                target[-1]["text"] = f"{prev} {txt}"
+            continue
+
+        is_heading = txt.isupper() or (
+            is_centered and not txt.startswith("Published in ")
+        )
+        if is_heading and not re.match(r"^\d+\.\s+If any one", txt, re.I):
+            target.append({"type": "heading", "text": txt})
+        else:
+            target.append({"type": "text", "text": txt})
+
+    return dei_filius_items, pastor_aeternus_items
+
+
 def build_vatican_i(out_dir: str, cache_dir: str) -> str:
     xml_path = os.path.join(cache_dir, "creeds2.xml")
     fetch_bytes("https://www.ccel.org/ccel/schaff/creeds2.xml", xml_path)
@@ -321,47 +396,9 @@ def build_vatican_i(out_dir: str, cache_dir: str) -> str:
     if vatican_el is None:
         raise RuntimeError("Could not locate Vatican I decrees in creeds2.xml")
 
-    # Extract English (right-hand) cells from all bilingual <tr> rows.
-    raw_blocks: List[str] = []
-    for tr in vatican_el.findall(".//tr"):
-        tds = tr.findall("td")
-        if len(tds) < 2:
-            continue
-        en_td = tds[-1]
-        for p in en_td.findall(".//p"):
-            txt = _xml_text_without_notes(p)
-            if txt:
-                raw_blocks.append(txt)
-        if not en_td.findall(".//p"):
-            txt = _xml_text_without_notes(en_td)
-            if txt:
-                raw_blocks.append(txt)
-
-    if not raw_blocks:
-        raise RuntimeError("No English text extracted for Vatican I")
-
-    # Split into Dei Filius (Session III) and Pastor Aeternus (Session IV)
-    dei_filius_items: List[Dict[str, str]] = []
-    pastor_aeternus_items: List[Dict[str, str]] = []
-    in_pastor = False
-
-    for blk in raw_blocks:
-        if "FIRST DOGMATIC CONSTITUTION ON THE CHURCH OF CHRIST" in blk.upper() or (
-            "PASTOR AETERNUS" in blk.upper()
-        ):
-            in_pastor = True
-        target = pastor_aeternus_items if in_pastor else dei_filius_items
-        is_heading = (
-            blk.isupper()
-            or re.match(r"^(CHAPTER|CANONS?|SESSION|FIRST|DOGMATIC|CONSTITUTION)\b", blk, re.I)
-            and len(blk) < 120
-        )
-        # Keep short standalone canon/chapter headers as headings, full canons as text
-        if is_heading and not re.match(r"^\d+\.\s+If any one", blk, re.I):
-            target.append({"type": "heading", "text": blk})
-        else:
-            target.append({"type": "text", "text": blk})
-
+    dei_filius_items, pastor_aeternus_items = _extract_vatican_i_sections(
+        vatican_el
+    )
     if not dei_filius_items or not pastor_aeternus_items:
         raise RuntimeError(
             f"Unexpected Vatican I split: dei_filius={len(dei_filius_items)}, pastor={len(pastor_aeternus_items)}"

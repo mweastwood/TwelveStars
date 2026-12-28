@@ -569,6 +569,111 @@ class TestLibraryBuilders(unittest.TestCase):
         )
         self.assertEqual(classics_bld.smart_title_case("J.M.J.T."), "J.M.J.T.")
 
+    def test_vatican_i_extraction_and_generated_integrity(self) -> None:
+        import xml.etree.ElementTree as ET
+        import build_pd_magisterium_books as mag_bld
+
+        # Synthetic ThML table reproducing CCEL creeds2.xml quirks:
+        # 1) <note><p class="footnote"> inside <td> must NOT replace <td> prose
+        # 2) non-indented continuation <td> across page break must merge
+        # 3) Pastor Aeternus "Chapter IV." before "Chapter II." normalizes to "Chapter I."
+        sample_xml = ET.fromstring(
+            """
+            <div3 id="v.ii.i">
+              <table>
+                <tr><td>Lat</td><td style="text-align:center">Dogmatic Constitution on the Catholic Faith.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center">Chapter II.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center"><i>Of Revelation.</i></td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">The same holy Mother Church holds and teaches.<note><p class="footnote">Rom. i. 20.</p></note></td></tr>
+                <tr><td>Lat</td><td style="vertical-align:top">And it continues cleanly without breaking.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center">First Dogmatic Constitution on the Church of Christ.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center">Chapter IV.</td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">We therefore teach true aud good doctrine.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center">Chapter II.</td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">Second chapter body.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center">Chapter IV.</td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">Fourth chapter body.</td></tr>
+              </table>
+            </div3>
+            """
+        )
+        dei, pastor = mag_bld._extract_vatican_i_sections(sample_xml)
+        self.assertEqual(
+            [it["text"] for it in dei],
+            [
+                "Dogmatic Constitution on the Catholic Faith.",
+                "Chapter II.",
+                "Of Revelation.",
+                "The same holy Mother Church holds and teaches. And it continues cleanly without breaking.",
+            ],
+        )
+        self.assertFalse(any("Rom. i. 20" in it["text"] for it in dei))
+        self.assertEqual(
+            [it["text"] for it in pastor if it["type"] == "heading"],
+            [
+                "First Dogmatic Constitution on the Church of Christ.",
+                "Chapter I.",
+                "Chapter II.",
+                "Chapter IV.",
+            ],
+        )
+        self.assertIn("true and good", pastor[2]["text"])
+
+        # Verify actual generated asset on disk
+        v1_path = os.path.join(
+            APP_DIR, "assets", "catechism", "json", "vatican_i_constitutions.json"
+        )
+        with open(v1_path, "r", encoding="utf-8") as f:
+            v1 = json.load(f)
+        self.assertEqual(len(v1["sections"]), 2)
+        dei_items = v1["sections"][0]["content"]
+        pastor_items = v1["sections"][1]["content"]
+
+        # Dei Filius Chapter II opening paragraph & full Wisdom 8:1 sentence restored
+        self.assertIn(
+            "may be certainly known by the natural light of human reason",
+            dei_items[17]["text"],
+        )
+        self.assertIn(
+            "reaching from end to end mightily, and ordering all things sweetly",
+            dei_items[14]["text"],
+        )
+        self.assertIn("true and good", " ".join(it["text"] for it in dei_items))
+        self.assertNotIn("true aud good", " ".join(it["text"] for it in dei_items))
+
+        # Pastor Aeternus has Chapters I..IV in order and restored Papal Infallibility text
+        pastor_chapters = [
+            it["text"]
+            for it in pastor_items
+            if it["type"] == "heading" and it["text"].startswith("Chapter ")
+        ]
+        self.assertEqual(
+            pastor_chapters,
+            ["Chapter I.", "Chapter II.", "Chapter III.", "Chapter IV."],
+        )
+        self.assertIn(
+            "ex cathedra",
+            " ".join(it["text"] for it in pastor_items).lower(),
+        )
+
+        # No leaked bare footnotes and every prose paragraph ends with terminal punctuation
+        for sec in v1["sections"]:
+            for it in sec["content"]:
+                txt = it["text"]
+                self.assertIsNone(
+                    re.match(r"^(Rom|Heb|Wisd|John|Matt|Luke|1 Cor)\.\s+[ivx]+\.", txt),
+                    f"Leaked bare footnote in {sec['id']}: {txt}",
+                )
+                self.assertFalse(
+                    txt.startswith("From Sermon ") or txt.startswith("From the Acts "),
+                    f"Leaked editorial footnote in {sec['id']}: {txt}",
+                )
+                if it["type"] == "text":
+                    self.assertTrue(
+                        txt.endswith((".", "!", "?", "'", '"', "”", ")")),
+                        f"Truncated paragraph in {sec['id']}: {txt[-60:]}",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

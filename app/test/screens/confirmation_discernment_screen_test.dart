@@ -533,7 +533,7 @@ void main() {
           openedLibraryLink?.sectionId,
           equals('sec_vatican_i_dei_filius'),
         );
-        expect(openedLibraryLink?.itemIndex, equals(68));
+        expect(openedLibraryLink?.itemIndex, equals(17));
 
         // Switch thinker to G. K. Chesterton (Orthodoxy Ch. III-IV & Everlasting Man I.1)
         await tester.scrollUntilVisible(
