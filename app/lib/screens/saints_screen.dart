@@ -167,13 +167,24 @@ class _SaintsScreenState extends State<SaintsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Communion of Saints'),
             Text(
-              countLabel,
+              'Communion of Saints',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               textScaler: MediaQuery.textScalerOf(
                 context,
-              ).clamp(maxScaleFactor: 1.25),
+              ).clamp(maxScaleFactor: 1.15),
+              style: theme.textTheme.titleLarge?.copyWith(height: 1.15),
+            ),
+            Text(
+              countLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.15),
               style: theme.textTheme.labelSmall?.copyWith(
+                height: 1.15,
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
               ),

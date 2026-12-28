@@ -1427,5 +1427,42 @@ void main() {
         expect(find.byKey(const Key('reset_filters_button')), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'SaintsScreen renders stacked AppBar title and crowd cleanly at 2.0x accessibility textScale with active filters',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(390, 844),
+                padding: EdgeInsets.only(bottom: 34.0),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: SaintsScreen(referenceDate: DateTime(2026, 1, 28)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Communion of Saints'), findsOneWidget);
+        expect(find.text('3 saints'), findsOneWidget);
+
+        // Activate a filter so the AppBar reset action icon mounts alongside
+        // the stacked title & count subtitle at 2.0x textScale.
+        final menChip = find.byKey(const Key('men_filter_chip'));
+        await tester.ensureVisible(menChip);
+        await tester.pumpAndSettle();
+        await tester.tap(menChip);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('2 saints'), findsOneWidget);
+      },
+    );
   });
 }
