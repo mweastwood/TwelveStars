@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/discernment/confirmation_guide_data.dart';
 import 'package:twelve_stars/logic/thematic_models.dart';
-import 'package:twelve_stars/widgets/discernment/confirmation_hub_view.dart';
 
 /// Section 1 of the Confirmation Discernment Hub: explains what the Sacrament
 /// of Confirmation is, walks through the 5 moments of the Confirmation Mass
@@ -36,12 +35,9 @@ class ConfirmationSacramentSection extends StatefulWidget {
 
 class _ConfirmationSacramentSectionState
     extends State<ConfirmationSacramentSection> {
-  // Default to Step 4 (Anointing with Sacred Chrism) or Step 1? Start at Step 1
-  // so candidates walk chronologically through Mass, with all 5 pills visible.
+  // Start at Step 1 so candidates walk chronologically through the Mass.
   int _selectedMassStepIndex = 0;
   bool _showMoreStreams = false;
-
-  static const Color _parchmentLight = Color(0xFFFBF8F1);
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +64,7 @@ class _ConfirmationSacramentSectionState
                 heroBg,
                 isDark
                     ? theme.colorScheme.surfaceContainerLow
-                    : _parchmentLight,
+                    : ConfirmationGuideColors.parchmentLight,
               ],
             ),
             borderRadius: BorderRadius.circular(20),
@@ -156,11 +152,15 @@ class _ConfirmationSacramentSectionState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.church_outlined,
-                          size: 16,
-                          color: widget.goldText,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.church_outlined,
+                            size: 16,
+                            color: widget.goldText,
+                          ),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -173,11 +173,16 @@ class _ConfirmationSacramentSectionState
                             ),
                           ),
                         ),
-                        Text(
-                          'Step ${step.stepNumber} of ${ConfirmationGuideData.massWalkthroughSteps.length}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          flex: 0,
+                          child: Text(
+                            'Step ${step.stepNumber} of ${ConfirmationGuideData.massWalkthroughSteps.length}',
+                            textAlign: TextAlign.end,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -266,8 +271,8 @@ class _ConfirmationSacramentSectionState
                         ),
                         decoration: BoxDecoration(
                           color: isDark
-                              ? const Color(0xFF252119)
-                              : const Color(0xFFFDF8EE),
+                              ? ConfirmationGuideColors.warmGoldCardDark
+                              : ConfirmationGuideColors.warmGoldCardLight,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: widget.goldBorder.withValues(
@@ -319,6 +324,7 @@ class _ConfirmationSacramentSectionState
                       in ConfirmationGuideData.sacramentLibraryLinks)
                     ActionChip(
                       key: Key('confirmation_sacrament_book_${book.id}'),
+                      tooltip: book.subtitle,
                       avatar: Icon(
                         Icons.auto_stories_outlined,
                         size: 15,
@@ -335,83 +341,83 @@ class _ConfirmationSacramentSectionState
         const SizedBox(height: 12),
 
         // 1B. Featured Scripture & Fathers Vertical Swipe Reader
-        InkWell(
-          key: const Key('confirmation_featured_quote_card'),
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => widget.onOpenQuoteReader(
-            ConfirmationQuoteStreamMode.scriptureAndFathers,
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? theme.colorScheme.surfaceContainerLow
-                  : _parchmentLight,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: widget.goldBorder.withValues(
-                  alpha: isDark ? 0.32 : 0.45,
-                ),
-                width: 1.1,
-              ),
+        Material(
+          color: isDark
+              ? theme.colorScheme.surfaceContainerLow
+              : ConfirmationGuideColors.parchmentLight,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: widget.goldBorder.withValues(alpha: isDark ? 0.32 : 0.45),
+              width: 1.1,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 14,
-                      color: widget.crimson,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'SCRIPTURE & CHURCH FATHERS · ${featuredQuote.sectionTitle.toUpperCase()}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.9,
-                          color: widget.crimson,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const Key('confirmation_featured_quote_card'),
+            onTap: () => widget.onOpenQuoteReader(
+              ConfirmationQuoteStreamMode.scriptureAndFathers,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 14,
+                        color: widget.crimson,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'SCRIPTURE & CHURCH FATHERS · ${featuredQuote.sectionTitle.toUpperCase()}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.9,
+                            color: widget.crimson,
+                          ),
                         ),
                       ),
-                    ),
-                    Icon(
-                      Icons.swipe_vertical_rounded,
-                      size: 16,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '“${featuredQuote.keyExcerpt}”',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontStyle: FontStyle.italic,
-                    height: 1.5,
-                    color: theme.colorScheme.onSurface,
+                      Icon(
+                        Icons.swipe_vertical_rounded,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '— ${featuredQuote.author} · Tap to swipe Scripture & Fathers',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(height: 8),
+                  Text(
+                    '“${featuredQuote.keyExcerpt}”',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontStyle: FontStyle.italic,
+                      height: 1.5,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '— ${featuredQuote.author} · Tap to swipe Scripture & Fathers',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 16,
-                      color: widget.crimson,
-                    ),
-                  ],
-                ),
-              ],
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 16,
+                        color: widget.crimson,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

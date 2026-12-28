@@ -9,7 +9,9 @@ import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
+import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
+import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/confirmation_bracket_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_hub_view.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
@@ -359,7 +361,7 @@ void main() {
         expect(openedLibraryLink?.sectionId, equals('q_2'));
         expect(openedLibraryLink?.itemIndex, equals(32));
 
-        // Switch thinker to G. K. Chesterton
+        // Switch thinker to G. K. Chesterton (Ch. III & Ch. IV)
         final chestertonChip = find.byKey(
           const Key('confirmation_god_thinker_chesterton'),
         );
@@ -371,8 +373,9 @@ void main() {
         await tester.ensureVisible(chestertonChip);
         await tester.tap(chestertonChip);
         await tester.pumpAndSettle();
+        expect(find.text('TWO ARGUMENTS FROM ORTHODOXY'), findsOneWidget);
         expect(
-          find.text('The Argument from Reason & Gratitude'),
+          find.text('The Argument from Reason (The Suicide of Thought)'),
           findsOneWidget,
         );
 
@@ -389,6 +392,35 @@ void main() {
         await tester.pumpAndSettle();
         expect(openedLibraryLink?.bookId, equals('chesterton_orthodoxy'));
         expect(openedLibraryLink?.sectionId, equals('ch_3'));
+
+        final wonderChip = find.byKey(
+          const Key('confirmation_god_way_chesterton_gratitude'),
+        );
+        await tester.scrollUntilVisible(
+          wonderChip,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(wonderChip);
+        await tester.tap(wonderChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Argument from Wonder & Gratitude'),
+          findsOneWidget,
+        );
+        final readCh4Btn = find.byKey(
+          const Key('confirmation_god_read_chesterton_gratitude'),
+        );
+        await tester.scrollUntilVisible(
+          readCh4Btn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(readCh4Btn);
+        await tester.tap(readCh4Btn);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('chesterton_orthodoxy'));
+        expect(openedLibraryLink?.sectionId, equals('ch_4'));
 
         // Creation's Witness Bible chip (Romans 1:20)
         final romansChip = find.byKey(
@@ -836,6 +868,10 @@ void main() {
 
         for (final entry in const [
           (
+            key: Key('confirmation_open_all_quotes'),
+            expectedTitle: 'Confirmation: Scripture & Fathers',
+          ),
+          (
             key: Key('confirmation_open_scripture_quotes'),
             expectedTitle: 'Confirmation Scripture',
           ),
@@ -910,6 +946,7 @@ void main() {
                   onViewChampion: () => viewedChampion = true,
                   onOpenQuoteReader: (_) {},
                   onOpenBibleLink: (_) {},
+                  onOpenLibraryLink: (_) {},
                 ),
               ),
             ),
@@ -970,7 +1007,72 @@ void main() {
     );
 
     testWidgets(
-      'sticky quick-jump bar smoothly scrolls to Parts 3 and 5 and back to Part 1',
+      'sticky quick-jump bar jumps cleanly, syncs active pill on manual scroll, and respects disableAnimations',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: const MediaQuery(
+              data: MediaQueryData(
+                size: Size(412, 915),
+                disableAnimations: true,
+              ),
+              child: ConfirmationDiscernmentScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scrollState = tester.state<ScrollableState>(hubScrollable());
+        expect(scrollState.position.pixels, equals(0.0));
+        expect(
+          tester
+              .widget<ChoiceChip>(
+                find.byKey(const Key('confirmation_jump_sacrament')),
+              )
+              .selected,
+          isTrue,
+        );
+
+        // Jump to Part 3: God Exists?
+        final jumpGod = find.byKey(const Key('confirmation_jump_god'));
+        expect(jumpGod, findsOneWidget);
+        await tester.tap(jumpGod);
+        await tester.pumpAndSettle();
+        expect(scrollState.position.pixels, greaterThan(0.0));
+        expect(tester.widget<ChoiceChip>(jumpGod).selected, isTrue);
+
+        // Manual scroll all the way to the bottom -> Part 5 pill activates automatically
+        scrollState.position.jumpTo(scrollState.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<ChoiceChip>(
+                find.byKey(const Key('confirmation_jump_patron')),
+              )
+              .selected,
+          isTrue,
+        );
+
+        // Manual scroll back to top -> Part 1 pill activates automatically
+        scrollState.position.jumpTo(0.0);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<ChoiceChip>(
+                find.byKey(const Key('confirmation_jump_sacrament')),
+              )
+              .selected,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'Hub Library links push offline LibraryReaderScreen and Vatican.va CCC WebsiteViewerScreen via Navigator fallback',
       (tester) async {
         await tester.runAsync(() async {
           await SaintDatabase.loadSaints();
@@ -981,44 +1083,49 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final scrollState = tester.state<ScrollableState>(hubScrollable());
-        expect(scrollState.position.pixels, equals(0.0));
-
-        // Jump to Part 3: God Exists?
-        final jumpGod = find.byKey(const Key('confirmation_jump_god'));
-        expect(jumpGod, findsOneWidget);
-        await tester.tap(jumpGod);
-        await tester.pumpAndSettle();
-        expect(scrollState.position.pixels, greaterThan(0.0));
-
-        // Jump to Part 5: Patron Saint (may need horizontal scroll in jump bar)
-        final jumpBarScrollable = find.descendant(
-          of: find.byKey(const Key('confirmation_jump_bar')),
-          matching: find.byType(Scrollable),
-        );
-        final jumpPatron = find.byKey(const Key('confirmation_jump_patron'));
-        await tester.scrollUntilVisible(
-          jumpPatron,
-          150,
-          scrollable: jumpBarScrollable,
-        );
-        final offsetAfterGod = scrollState.position.pixels;
-        await tester.tap(jumpPatron);
-        await tester.pumpAndSettle();
-        expect(scrollState.position.pixels, greaterThan(offsetAfterGod));
-
-        // Jump back to Part 1: Sacrament
-        final jumpSacrament = find.byKey(
-          const Key('confirmation_jump_sacrament'),
+        // 1. Offline book (St. Cyril · On Holy Chrism) -> LibraryReaderScreen
+        final cyrilChip = find.byKey(
+          const Key('confirmation_sacrament_book_cyril_chrism'),
         );
         await tester.scrollUntilVisible(
-          jumpSacrament,
-          -150,
-          scrollable: jumpBarScrollable,
+          cyrilChip,
+          250,
+          scrollable: hubScrollable(),
         );
-        await tester.tap(jumpSacrament);
+        await tester.ensureVisible(cyrilChip);
+        await tester.tap(cyrilChip);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(LibraryReaderScreen), findsOneWidget);
+        final reader = tester.widget<LibraryReaderScreen>(
+          find.byType(LibraryReaderScreen),
+        );
+        expect(reader.bookItem.id, equals('cyril_catechetical_lectures'));
+        expect(reader.initialVolumeKey, equals('vol4'));
+        expect(reader.initialSectionId, equals('sec_cyril_lectures_vol4_3'));
+
+        await tester.pageBack();
         await tester.pumpAndSettle();
-        expect(scrollState.position.pixels, lessThan(offsetAfterGod));
+
+        // 2. Web book (Catechism · §1286–1292) -> WebsiteViewerScreen at Vatican.va §1286
+        final cccChip = find.byKey(
+          const Key('confirmation_sacrament_book_ccc_confirmation'),
+        );
+        await tester.ensureVisible(cccChip);
+        await tester.tap(cccChip);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(WebsiteViewerScreen), findsOneWidget);
+        final viewer = tester.widget<WebsiteViewerScreen>(
+          find.byType(WebsiteViewerScreen),
+        );
+        expect(
+          viewer.url,
+          equals('https://www.vatican.va/archive/ENG0015/__P3Q.HTM'),
+        );
+        expect(viewer.scrollToParagraph, equals('1286'));
       },
     );
   });

@@ -1,6 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 
+/// Modes for launching the vertical swipeable quote reader from the
+/// Confirmation Discernment Hub.
+enum ConfirmationQuoteStreamMode {
+  scriptureAndFathers,
+  scriptureOnly,
+  patristicConfirmation,
+  holySpiritAndGrace,
+}
+
+/// Shared Pentecost crimson, antique gold, and warm parchment palette tokens
+/// harmonized across all Confirmation Discernment Hub widgets.
+class ConfirmationGuideColors {
+  const ConfirmationGuideColors._();
+
+  static const Color pentecostCrimsonLight = Color(0xFF8B1E24);
+  static const Color pentecostCrimsonDark = Color(0xFFD96B6F);
+  static const Color goldTextLight = Color(0xFF855900);
+  static const Color goldTextDark = Color(0xFFE8C87A);
+  static const Color parchmentLight = Color(0xFFFBF8F1);
+  static const Color warmGoldCardLight = Color(0xFFFDF8EE);
+  static const Color warmGoldCardDark = Color(0xFF252119);
+}
+
 /// Represents one of the Seven Gifts of the Holy Spirit (Isaiah 11:2–3).
 class ConfirmationSpiritGift {
   final String id;
@@ -28,6 +51,8 @@ class ConfirmationLibraryLink {
   final String? volumeKey;
   final String? sectionId;
   final int? itemIndex;
+  final String? webUrl;
+  final String? webParagraph;
   final String label;
   final String subtitle;
 
@@ -37,6 +62,8 @@ class ConfirmationLibraryLink {
     this.volumeKey,
     this.sectionId,
     this.itemIndex,
+    this.webUrl,
+    this.webParagraph,
     required this.label,
     required this.subtitle,
   });
@@ -91,6 +118,7 @@ class GodThinkerGroup {
   final String author;
   final String workTitle;
   final IconData icon;
+  final String? subArgumentsHeading;
   final List<GodArgumentEntry> arguments;
 
   const GodThinkerGroup({
@@ -99,6 +127,7 @@ class GodThinkerGroup {
     required this.author,
     required this.workTitle,
     required this.icon,
+    this.subArgumentsHeading,
     required this.arguments,
   });
 }
@@ -124,30 +153,6 @@ class ConfirmationGuideData {
       'their baptismal name or the name of a canonized saint whose life, '
       'virtues, and witness inspire their own walk with Christ. Your patron '
       'becomes a lifelong heavenly friend, model, and intercessor before God.';
-
-  static const List<({String title, String body})> riteAndMeaningPoints = [
-    (
-      title: 'Anointing with Sacred Chrism',
-      body:
-          'Consecrated by the bishop at the Chrism Mass, olive oil mixed with '
-          'fragrant balsam signifies healing, strength, and the sweet aroma of '
-          'Christ conferred upon the confirmed soul.',
-    ),
-    (
-      title: 'The Indelible Spiritual Seal',
-      body:
-          'Like Baptism, Confirmation imprints an eternal character on the soul '
-          '— the mark of belonging totally to Christ and being commissioned for '
-          'His mission in the world (2 Cor 1:21–22).',
-    ),
-    (
-      title: 'The Words of the Rite',
-      body:
-          'Tracing the Sign of the Cross on your forehead with Chrism, the '
-          'minister speaks your chosen name and says: "Be sealed with the Gift '
-          'of the Holy Spirit." You reply: "Amen."',
-    ),
-  ];
 
   static const BiblePassageLink sevenGiftsScriptureLink = BiblePassageLink(
     bookName: 'Isaiah',
@@ -319,7 +324,8 @@ class ConfirmationGuideData {
       dialogue:
           'Bishop: “[Name], be sealed with the Gift of the Holy Spirit.”\n'
           'You: “Amen.”\n'
-          'Bishop: “Peace be with you.”  →  You: “And with your spirit.”',
+          'Bishop: “Peace be with you.”\n'
+          'You: “And with your spirit.”',
       icon: Icons.local_fire_department_rounded,
     ),
     ConfirmationMassStep(
@@ -373,8 +379,10 @@ class ConfirmationGuideData {
     ConfirmationLibraryLink(
       id: 'ccc_confirmation',
       bookId: 'ccc_usccb',
-      label: 'Catechism (CCC)',
-      subtitle: 'CCC 1285–1321 · The Sacrament of Confirmation',
+      webUrl: 'https://www.vatican.va/archive/ENG0015/__P3Q.HTM',
+      webParagraph: '1286',
+      label: 'Catechism · §1286–1292',
+      subtitle: 'CCC §1286–1292 · Confirmation in the Economy of Salvation',
     ),
     ConfirmationLibraryLink(
       id: 'cyril_chrism',
@@ -428,6 +436,7 @@ class ConfirmationGuideData {
       author: 'St. Thomas Aquinas (1225–1274)',
       workTitle: 'Summa Theologiae I, q. 2, a. 3',
       icon: Icons.account_balance_outlined,
+      subArgumentsHeading: 'THE FIVE WAYS',
       arguments: [
         GodArgumentEntry(
           id: 'aquinas_motion',
@@ -447,9 +456,9 @@ class ConfirmationGuideData {
             bookId: 'summa_theologiae',
             volumeKey: 'prima_pars',
             sectionId: 'q_2',
-            itemIndex: 25,
+            itemIndex: 30,
             label: 'Read Summa I, q. 2, a. 3',
-            subtitle: 'Whether God exists? (The Five Ways)',
+            subtitle: 'The First Way — Argument from Motion',
           ),
         ),
         GodArgumentEntry(
@@ -576,22 +585,22 @@ class ConfirmationGuideData {
       id: 'augustine',
       tabLabel: 'St. Augustine',
       author: 'St. Augustine of Hippo (354–430)',
-      workTitle: 'The Confessions, Book I',
+      workTitle: 'The Confessions, Book I, Ch. 1',
       icon: Icons.favorite_border_rounded,
       arguments: [
         GodArgumentEntry(
           id: 'augustine_restless_heart',
           shortLabel: 'Restless Heart',
-          title: 'Eternal Truth & the Restless Heart',
+          title: 'The Argument from Infinite Desire (The Restless Heart)',
           summary:
-              'Augustine spent years as a skeptic before noticing two stubborn '
-              'clues: unchanging truths of math and morality stand above our '
-              'shifting minds, and no finite pleasure, status, or achievement '
-              'ever fully satisfies human longing.',
+              'After years searching for truth through pleasure, ambition, and '
+              'rival philosophies, Augustine realized no finite good ever '
+              'satisfies the human soul. Even our desire to seek and praise '
+              'God is stirred up by God Himself.',
           whatWeLearn:
               'Your hunger for infinite love, justice, and meaning is not a '
-              'flaw — it is a compass pointing home: “Our hearts are restless '
-              'until they rest in You.”',
+              'flaw — it is a compass pointing home: “You have made us for '
+              'Yourself, and our heart is restless until it rests in You.”',
           libraryLink: ConfirmationLibraryLink(
             id: 'augustine_confessions_b1',
             bookId: 'augustine_confessions',
@@ -613,14 +622,16 @@ class ConfirmationGuideData {
         GodArgumentEntry(
           id: 'damascene_harmony',
           shortLabel: 'Cosmic Harmony',
-          title: 'Cosmic Harmony & Universal Conscience',
+          title: 'Mutability & Cosmic Harmony',
           summary:
-              'Opposing elements — fire, water, earth, and air — hold together '
-              'in one habitable cosmos rather than tearing it apart, and '
-              'across every age humanity carries an inner sense of moral law.',
+              'Everything in the cosmos is changeable and therefore created — '
+              'pointing to an Uncreated, Unchanging Creator. Even opposing '
+              'elements like fire, water, earth, and air hold together in one '
+              'habitable world instead of tearing apart by chance.',
           whatWeLearn:
-              'Creation is sustained by one wise, unified Creator — not blind '
-              'chaos — who also wrote goodness onto the human conscience.',
+              'Creation is not an accident of blind chaos — it is actively '
+              'held together by one wise, eternal Creator who also implanted '
+              'an innate awareness of Himself in every human soul.',
           libraryLink: ConfirmationLibraryLink(
             id: 'damascene_orthodox_b1_ch3',
             bookId: 'john_damascene_orthodox_faith',
@@ -636,27 +647,50 @@ class ConfirmationGuideData {
       id: 'chesterton',
       tabLabel: 'G. K. Chesterton',
       author: 'G. K. Chesterton (1874–1936)',
-      workTitle: 'Orthodoxy, Ch. 3',
+      workTitle: 'Orthodoxy, Ch. III–IV',
       icon: Icons.auto_stories_outlined,
+      subArgumentsHeading: 'TWO ARGUMENTS FROM ORTHODOXY',
       arguments: [
         GodArgumentEntry(
           id: 'chesterton_reason',
-          shortLabel: 'Reason & Wonder',
-          title: 'The Argument from Reason & Gratitude',
+          shortLabel: '1. Reason',
+          title: 'The Argument from Reason (The Suicide of Thought)',
           summary:
               'If human thoughts were purely blind collisions of atoms shaped '
-              'only for survival, why trust our reasoning at all — even when '
-              'arguing against God? And why do we feel an irrepressible urge '
-              'to thank someone for a sunrise?',
+              'only for survival, materialism would undermine the validity of '
+              'thinking itself — leaving no reason to trust our own reasoning, '
+              'even when arguing against God.',
           whatWeLearn:
               'Faith is not turning off your brain; believing in a rational '
-              'Creator is what makes logic, science, and wonder trustworthy.',
+              'Creator is what makes logic, science, and honest inquiry '
+              'trustworthy.',
           libraryLink: ConfirmationLibraryLink(
             id: 'chesterton_orthodoxy_ch3',
             bookId: 'chesterton_orthodoxy',
             sectionId: 'ch_3',
-            label: 'Read Orthodoxy Ch. 3',
-            subtitle: 'The Suicide of Thought',
+            label: 'Read Orthodoxy Ch. III',
+            subtitle: 'Chapter III — The Suicide of Thought',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'chesterton_gratitude',
+          shortLabel: '2. Wonder',
+          title: 'The Argument from Wonder & Gratitude',
+          summary:
+              'Why is the sky blue, why does the sun rise every morning, and '
+              'why do we feel a deep urge to thank someone when life is '
+              'beautiful? Chesterton argued that existence looks less like a '
+              'dead machine and more like a gift from a joyful Maker.',
+          whatWeLearn:
+              'God does not sustain the universe out of boredom or bare duty — '
+              'creation is an intentional gift, and gratitude is the truest '
+              'response to reality.',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'chesterton_orthodoxy_ch4',
+            bookId: 'chesterton_orthodoxy',
+            sectionId: 'ch_4',
+            label: 'Read Orthodoxy Ch. IV',
+            subtitle: 'Chapter IV — The Ethics of Elfland',
           ),
         ),
       ],

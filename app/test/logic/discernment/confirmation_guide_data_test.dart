@@ -41,22 +41,36 @@ void main() {
           steps[3].dialogue,
           contains('be sealed with the Gift of the Holy Spirit'),
         );
+        expect(steps[3].dialogue, isNot(contains('→')));
       },
     );
 
     test(
-      'provides 5 thinkers (including Aquinas Five Ways) with summaries, takeaways, and valid Library targets on disk',
+      'provides 5 thinkers (including Aquinas Five Ways and Chesterton Ch. III-IV) with summaries, takeaways, and valid Library targets on disk',
       () {
         final thinkers = ConfirmationGuideData.godExistenceThinkers;
         expect(thinkers.length, equals(5));
         expect(thinkers.first.id, equals('aquinas'));
         expect(thinkers.first.arguments.length, equals(5));
+        expect(thinkers.first.subArgumentsHeading, equals('THE FIVE WAYS'));
+        expect(thinkers.last.id, equals('chesterton'));
+        expect(thinkers.last.arguments.length, equals(2));
+
+        // Verify CCC Confirmation web deep link points directly to Vatican.va §1286
+        final cccLink = ConfirmationGuideData.sacramentLibraryLinks.firstWhere(
+          (l) => l.id == 'ccc_confirmation',
+        );
+        expect(
+          cccLink.webUrl,
+          equals('https://www.vatican.va/archive/ENG0015/__P3Q.HTM'),
+        );
+        expect(cccLink.webParagraph, equals('1286'));
 
         final catalogById = {
           for (final book in LibraryHelper.getCatalog()) book.id: book,
         };
 
-        void verifyLibraryLink(ConfirmationLibraryLink link) {
+        String? verifyLibraryLink(ConfirmationLibraryLink link) {
           expect(link.label.trim(), isNotEmpty);
           expect(link.subtitle.trim(), isNotEmpty);
           final book = catalogById[link.bookId];
@@ -108,25 +122,45 @@ void main() {
                 reason:
                     'itemIndex ${link.itemIndex} out of bounds in ${link.sectionId}',
               );
+              final item = content[link.itemIndex!] as Map<String, dynamic>;
+              return (item['text'] as String?) ?? '';
             }
           }
+          return null;
         }
 
         for (final link in ConfirmationGuideData.sacramentLibraryLinks) {
           verifyLibraryLink(link);
         }
 
+        final aquinasWayKeywords = [
+          'first',
+          'second',
+          'third',
+          'fourth',
+          'fifth',
+        ];
         for (final thinker in thinkers) {
           expect(thinker.tabLabel.trim(), isNotEmpty);
           expect(thinker.author.trim(), isNotEmpty);
           expect(thinker.workTitle.trim(), isNotEmpty);
           expect(thinker.arguments, isNotEmpty);
-          for (final arg in thinker.arguments) {
+          for (var i = 0; i < thinker.arguments.length; i++) {
+            final arg = thinker.arguments[i];
             expect(arg.shortLabel.trim(), isNotEmpty);
             expect(arg.title.trim(), isNotEmpty);
             expect(arg.summary.trim(), isNotEmpty);
             expect(arg.whatWeLearn.trim(), isNotEmpty);
-            verifyLibraryLink(arg.libraryLink);
+            final anchoredText = verifyLibraryLink(arg.libraryLink);
+            if (thinker.id == 'aquinas') {
+              expect(
+                anchoredText?.toLowerCase(),
+                contains(aquinasWayKeywords[i]),
+                reason:
+                    'Aquinas way ${i + 1} itemIndex ${arg.libraryLink.itemIndex} '
+                    'should land directly on the ${aquinasWayKeywords[i]} way text',
+              );
+            }
           }
         }
       },

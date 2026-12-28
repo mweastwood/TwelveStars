@@ -179,13 +179,7 @@ class _ConfirmationDiscernmentScreenState
       return;
     }
 
-    LibraryBookItem? book;
-    for (final candidate in LibraryHelper.getCatalog()) {
-      if (candidate.id == link.bookId) {
-        book = candidate;
-        break;
-      }
-    }
+    final book = LibraryHelper.findBookById(link.bookId);
     if (book == null) return;
 
     final resolvedVol = book.resolveVolume(volumeKey: link.volumeKey);
@@ -197,21 +191,34 @@ class _ConfirmationDiscernmentScreenState
     );
     final router = GoRouter.maybeOf(context);
 
-    if (webTarget != null) {
+    final directWebUrl = (link.webUrl != null && link.webUrl!.isNotEmpty)
+        ? link.webUrl
+        : webTarget?.url;
+    if (directWebUrl != null) {
+      final webTitle = webTarget?.title ?? book.title;
       if (router != null) {
         router.push(
-          AppRoutes.libraryWebPath(webTarget.url, title: webTarget.title),
+          AppRoutes.libraryWebPath(
+            directWebUrl,
+            title: webTitle,
+            paragraph: link.webParagraph,
+          ),
         );
       } else {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) =>
-                WebsiteViewerScreen(title: webTarget.title, url: webTarget.url),
+            builder: (_) => WebsiteViewerScreen(
+              title: webTitle,
+              url: directWebUrl,
+              scrollToParagraph: link.webParagraph,
+            ),
           ),
         );
       }
       return;
     }
+
+    if (effectiveAssetPath == null) return;
 
     if (router != null) {
       router.push(
@@ -233,7 +240,7 @@ class _ConfirmationDiscernmentScreenState
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => LibraryReaderScreen(
-            bookItem: book!,
+            bookItem: book,
             initialVolumeKey: effectiveVolumeKey,
             initialAssetPath: effectiveAssetPath,
             initialSectionId: link.sectionId,

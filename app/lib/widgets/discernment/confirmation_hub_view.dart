@@ -9,14 +9,8 @@ import 'package:twelve_stars/widgets/discernment/confirmation_sacrament_section.
 import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 
-/// Modes for launching the vertical swipeable quote reader from the
-/// Confirmation Discernment Hub.
-enum ConfirmationQuoteStreamMode {
-  scriptureAndFathers,
-  scriptureOnly,
-  patristicConfirmation,
-  holySpiritAndGrace,
-}
+export 'package:twelve_stars/logic/discernment/confirmation_guide_data.dart'
+    show ConfirmationQuoteStreamMode;
 
 enum _ConfirmationPrayerTab { discernment, comeHolySpirit, veniCreator }
 
@@ -37,7 +31,7 @@ class ConfirmationHubView extends StatefulWidget {
   final VoidCallback? onViewChampion;
   final ValueChanged<ConfirmationQuoteStreamMode> onOpenQuoteReader;
   final ValueChanged<BiblePassageLink> onOpenBibleLink;
-  final ValueChanged<ConfirmationLibraryLink>? onOpenLibraryLink;
+  final ValueChanged<ConfirmationLibraryLink> onOpenLibraryLink;
   final VoidCallback? onBrowseSaints;
 
   const ConfirmationHubView({
@@ -51,7 +45,7 @@ class ConfirmationHubView extends StatefulWidget {
     this.onViewChampion,
     required this.onOpenQuoteReader,
     required this.onOpenBibleLink,
-    this.onOpenLibraryLink,
+    required this.onOpenLibraryLink,
     this.onBrowseSaints,
   });
 
@@ -60,12 +54,6 @@ class ConfirmationHubView extends StatefulWidget {
 }
 
 class _ConfirmationHubViewState extends State<ConfirmationHubView> {
-  static const Color _pentecostCrimsonLight = Color(0xFF8B1E24);
-  static const Color _pentecostCrimsonDark = Color(0xFFD96B6F);
-  static const Color _goldTextLight = Color(0xFF855900);
-  static const Color _goldTextDark = Color(0xFFE8C87A);
-  static const Color _parchmentLight = Color(0xFFFBF8F1);
-
   static const List<({String id, String label})> _jumpSections = [
     (id: 'sacrament', label: '1. Sacrament'),
     (id: 'prayer', label: '2. Prayer'),
@@ -74,10 +62,27 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
     (id: 'patron', label: '5. Patron Saint'),
   ];
 
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _scrollViewportKey = GlobalKey();
   final List<GlobalKey> _sectionKeys = List.generate(5, (_) => GlobalKey());
+  final List<GlobalKey> _jumpChipKeys = List.generate(5, (_) => GlobalKey());
+  bool _isProgrammaticScroll = false;
   int _activeJumpIndex = 0;
   _ConfirmationPrayerTab _selectedPrayer = _ConfirmationPrayerTab.discernment;
   String _selectedGiftId = ConfirmationGuideData.sevenGifts.first.id;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_syncActiveJumpOnScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_syncActiveJumpOnScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   ConfirmationSpiritGift get _selectedGift =>
       ConfirmationGuideData.sevenGifts.firstWhere(
@@ -85,16 +90,73 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
         orElse: () => ConfirmationGuideData.sevenGifts.first,
       );
 
-  void _scrollToSection(int index) {
+  Duration _motionDuration(BuildContext context) {
+    return MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 320);
+  }
+
+  void _ensureJumpChipVisible(int index) {
+    final chipCtx = _jumpChipKeys[index].currentContext;
+    if (chipCtx == null) return;
+    Scrollable.ensureVisible(
+      chipCtx,
+      duration: _motionDuration(context),
+      curve: Curves.easeOutCubic,
+      alignment: 0.5,
+    );
+  }
+
+  void _syncActiveJumpOnScroll() {
+    if (!mounted || _isProgrammaticScroll || !_scrollController.hasClients) {
+      return;
+    }
+    final position = _scrollController.position;
+    int nextIndex = 0;
+
+    if (position.maxScrollExtent > 0 &&
+        position.pixels >= position.maxScrollExtent - 16) {
+      nextIndex = _sectionKeys.length - 1;
+    } else {
+      final viewportBox =
+          _scrollViewportKey.currentContext?.findRenderObject() as RenderBox?;
+      if (viewportBox == null || !viewportBox.attached) return;
+      final viewportTop = viewportBox.localToGlobal(Offset.zero).dy;
+      const double thresholdOffset = 72;
+
+      for (var i = 0; i < _sectionKeys.length; i++) {
+        final box =
+            _sectionKeys[i].currentContext?.findRenderObject() as RenderBox?;
+        if (box == null || !box.attached) continue;
+        final sectionTop = box.localToGlobal(Offset.zero).dy - viewportTop;
+        if (sectionTop <= thresholdOffset) {
+          nextIndex = i;
+        }
+      }
+    }
+
+    if (nextIndex != _activeJumpIndex) {
+      setState(() => _activeJumpIndex = nextIndex);
+      _ensureJumpChipVisible(nextIndex);
+    }
+  }
+
+  Future<void> _scrollToSection(int index) async {
     setState(() => _activeJumpIndex = index);
+    _ensureJumpChipVisible(index);
     final ctx = _sectionKeys[index].currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
+    if (ctx == null) return;
+
+    _isProgrammaticScroll = true;
+    try {
+      await Scrollable.ensureVisible(
         ctx,
-        duration: const Duration(milliseconds: 320),
+        duration: _motionDuration(context),
         curve: Curves.easeOutCubic,
         alignment: 0.02,
       );
+    } finally {
+      _isProgrammaticScroll = false;
     }
   }
 
@@ -140,8 +202,12 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final crimson = isDark ? _pentecostCrimsonDark : _pentecostCrimsonLight;
-    final goldText = isDark ? _goldTextDark : _goldTextLight;
+    final crimson = isDark
+        ? ConfirmationGuideColors.pentecostCrimsonDark
+        : ConfirmationGuideColors.pentecostCrimsonLight;
+    final goldText = isDark
+        ? ConfirmationGuideColors.goldTextDark
+        : ConfirmationGuideColors.goldTextLight;
     final goldBorder = AppThemeTokens.liturgicalGold;
 
     return Scaffold(
@@ -176,28 +242,30 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                       children: [
                         for (var i = 0; i < _jumpSections.length; i++) ...[
                           if (i > 0) const SizedBox(width: 8),
-                          ChoiceChip(
-                            key: Key(
-                              'confirmation_jump_${_jumpSections[i].id}',
+                          KeyedSubtree(
+                            key: _jumpChipKeys[i],
+                            child: ChoiceChip(
+                              key: Key(
+                                'confirmation_jump_${_jumpSections[i].id}',
+                              ),
+                              showCheckmark: false,
+                              visualDensity: const VisualDensity(
+                                horizontal: -1,
+                                vertical: -2,
+                              ),
+                              label: Text(_jumpSections[i].label),
+                              selected: _activeJumpIndex == i,
+                              selectedColor: crimson.withValues(
+                                alpha: isDark ? 0.25 : 0.14,
+                              ),
+                              side: BorderSide(
+                                color: _activeJumpIndex == i
+                                    ? crimson.withValues(alpha: 0.55)
+                                    : theme.colorScheme.outlineVariant
+                                          .withValues(alpha: 0.45),
+                              ),
+                              onSelected: (_) => _scrollToSection(i),
                             ),
-                            showCheckmark: false,
-                            visualDensity: const VisualDensity(
-                              horizontal: -1,
-                              vertical: -2,
-                            ),
-                            label: Text(_jumpSections[i].label),
-                            selected: _activeJumpIndex == i,
-                            selectedColor: crimson.withValues(
-                              alpha: isDark ? 0.25 : 0.14,
-                            ),
-                            side: BorderSide(
-                              color: _activeJumpIndex == i
-                                  ? crimson.withValues(alpha: 0.55)
-                                  : theme.colorScheme.outlineVariant.withValues(
-                                      alpha: 0.45,
-                                    ),
-                            ),
-                            onSelected: (_) => _scrollToSection(i),
                           ),
                         ],
                       ],
@@ -209,11 +277,13 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
 
             // Five-part numbered pilgrimage scroll
             Expanded(
+              key: _scrollViewportKey,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
                   child: SingleChildScrollView(
                     key: const Key('confirmation_hub_scroll'),
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -239,7 +309,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                           holySpiritPassageCount: widget.holySpiritPassageCount,
                           onOpenQuoteReader: widget.onOpenQuoteReader,
                           onOpenBibleLink: widget.onOpenBibleLink,
-                          onOpenLibraryLink: widget.onOpenLibraryLink ?? (_) {},
+                          onOpenLibraryLink: widget.onOpenLibraryLink,
                         ),
                         const SizedBox(height: 24),
 
@@ -255,13 +325,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        _buildPrayerSection(
-                          theme,
-                          isDark,
-                          crimson,
-                          goldText,
-                          goldBorder,
-                        ),
+                        _buildPrayerSection(theme, isDark, crimson, goldBorder),
                         const SizedBox(height: 24),
 
                         // PART 3: Arguments for the Existence of God
@@ -280,7 +344,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                           crimson: crimson,
                           goldText: goldText,
                           goldBorder: goldBorder,
-                          onOpenLibraryLink: widget.onOpenLibraryLink ?? (_) {},
+                          onOpenLibraryLink: widget.onOpenLibraryLink,
                           onOpenBibleLink: widget.onOpenBibleLink,
                         ),
                         const SizedBox(height: 24),
@@ -344,46 +408,49 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
     required Color crimson,
   }) {
     final isDark = theme.brightness == Brightness.dark;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: crimson, shape: BoxShape.circle),
-          child: Text(
-            number,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.black : Colors.white,
+    return Semantics(
+      header: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: crimson, shape: BoxShape.circle),
+            child: Text(
+              number,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.black : Colors.white,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                eyebrow,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
-                  color: crimson,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  eyebrow,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                    color: crimson,
+                  ),
                 ),
-              ),
-              Text(
-                title,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  height: 1.2,
+                Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -391,7 +458,6 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
     ThemeData theme,
     bool isDark,
     Color crimson,
-    Color goldText,
     Color goldBorder,
   ) {
     final String prayerText;
@@ -408,7 +474,9 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
       key: const Key('confirmation_prayer_card'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surfaceContainerLow : _parchmentLight,
+        color: isDark
+            ? theme.colorScheme.surfaceContainerLow
+            : ConfirmationGuideColors.parchmentLight,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: goldBorder.withValues(alpha: isDark ? 0.28 : 0.42),

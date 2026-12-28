@@ -52,8 +52,10 @@ class _ConfirmationGodArgumentsCardState
 
     final parchmentBg = isDark
         ? theme.colorScheme.surface
-        : const Color(0xFFFBF8F1);
-    final lessonBg = isDark ? const Color(0xFF252119) : const Color(0xFFFDF8EE);
+        : ConfirmationGuideColors.parchmentLight;
+    final lessonBg = isDark
+        ? ConfirmationGuideColors.warmGoldCardDark
+        : ConfirmationGuideColors.warmGoldCardLight;
 
     return Card(
       key: const Key('confirmation_god_arguments_card'),
@@ -74,8 +76,8 @@ class _ConfirmationGodArgumentsCardState
             Text(
               'Having honest questions before Confirmation is healthy — the '
               'Catholic tradition teaches that faith and reason never '
-              'contradict. Explore five classic arguments and what each '
-              'reveals about God:',
+              'contradict. Explore classic arguments from five Catholic '
+              'thinkers and what each reveals about God:',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.45,
@@ -121,11 +123,11 @@ class _ConfirmationGodArgumentsCardState
               ],
             ),
 
-            // Sub-argument pills (e.g., Aquinas's Five Ways)
+            // Sub-argument pills (e.g., Aquinas's Five Ways or Chesterton's chapters)
             if (thinker.arguments.length > 1) ...[
               const SizedBox(height: 12),
               Text(
-                'THE FIVE WAYS',
+                thinker.subArgumentsHeading ?? 'ARGUMENTS',
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.0,
@@ -260,12 +262,15 @@ class _ConfirmationGodArgumentsCardState
                   const SizedBox(height: 10),
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      key: Key('confirmation_god_read_${argument.id}'),
-                      onPressed: () =>
-                          widget.onOpenLibraryLink(argument.libraryLink),
-                      icon: const Icon(Icons.auto_stories_outlined, size: 17),
-                      label: Text(argument.libraryLink.label),
+                    child: Tooltip(
+                      message: argument.libraryLink.subtitle,
+                      child: TextButton.icon(
+                        key: Key('confirmation_god_read_${argument.id}'),
+                        onPressed: () =>
+                            widget.onOpenLibraryLink(argument.libraryLink),
+                        icon: const Icon(Icons.auto_stories_outlined, size: 17),
+                        label: Text(argument.libraryLink.label),
+                      ),
                     ),
                   ),
                 ],

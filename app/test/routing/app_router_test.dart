@@ -760,5 +760,95 @@ void main() {
         expect(find.byType(HomeScreen), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Confirmation Hub Library deep links open offline LibraryReaderScreen and Vatican.va CCC WebsiteViewerScreen via GoRouter',
+      (tester) async {
+        final previousDb = BibleDatabaseHelper.db;
+        final testDb = BibleDatabase(NativeDatabase.memory());
+        BibleDatabaseHelper.db = testDb;
+        ThematicHelper.mockPassages = const [];
+        addTearDown(() async {
+          ThematicHelper.mockPassages = null;
+          BibleDatabaseHelper.db = previousDb;
+          await testDb.close();
+        });
+
+        final router = createAppRouter(initialLocation: AppRoutes.discernment);
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+
+        final hubScrollable = find.descendant(
+          of: find.byKey(const Key('confirmation_hub_scroll')),
+          matching: find.byType(Scrollable),
+        );
+
+        // 1. Tap CCC Confirmation chip -> WebsiteViewerScreen at Vatican.va §1286
+        final cccChip = find.byKey(
+          const Key('confirmation_sacrament_book_ccc_confirmation'),
+        );
+        await tester.scrollUntilVisible(
+          cccChip,
+          250,
+          scrollable: hubScrollable,
+        );
+        await tester.ensureVisible(cccChip);
+        await tester.tap(cccChip);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(WebsiteViewerScreen), findsOneWidget);
+        final viewer = tester.widget<WebsiteViewerScreen>(
+          find.byType(WebsiteViewerScreen),
+        );
+        expect(
+          viewer.url,
+          equals('https://www.vatican.va/archive/ENG0015/__P3Q.HTM'),
+        );
+        expect(viewer.scrollToParagraph, equals('1286'));
+
+        // Pop back to Hub and open Aquinas Way 3 offline LibraryReaderScreen
+        router.pop();
+        await tester.pumpAndSettle();
+
+        final way3Chip = find.byKey(
+          const Key('confirmation_god_way_aquinas_contingency'),
+        );
+        await tester.scrollUntilVisible(
+          way3Chip,
+          250,
+          scrollable: hubScrollable,
+        );
+        await tester.ensureVisible(way3Chip);
+        await tester.tap(way3Chip);
+        await tester.pumpAndSettle();
+
+        final readSummaBtn = find.byKey(
+          const Key('confirmation_god_read_aquinas_contingency'),
+        );
+        await tester.scrollUntilVisible(
+          readSummaBtn,
+          200,
+          scrollable: hubScrollable,
+        );
+        await tester.ensureVisible(readSummaBtn);
+        await tester.tap(readSummaBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(LibraryReaderScreen), findsOneWidget);
+        final reader = tester.widget<LibraryReaderScreen>(
+          find.byType(LibraryReaderScreen),
+        );
+        expect(reader.bookItem.id, equals('summa_theologiae'));
+        expect(reader.initialVolumeKey, equals('prima_pars'));
+        expect(reader.initialSectionId, equals('q_2'));
+        expect(reader.initialItemIndex, equals(32));
+      },
+    );
   });
 }
