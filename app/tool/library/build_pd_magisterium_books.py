@@ -542,6 +542,31 @@ class _TrentHtmlParser(HTMLParser):
         return self.blocks
 
 
+def _trim_trent_hanover_preamble(
+    content: List[Dict[str, str]],
+) -> List[Dict[str, str]]:
+    """Strip leaked Hanover HTML page-header banners before ``SESSION ...``.
+
+    Most Hanover Trent HTML pages contain a duplicate ``<body>`` tag that skips
+    the bibliographic header block, but Sessions XIV and XXV omit it, leaking
+    four wrapper lines (``The Fourteenth Session`` / wrapped Waterworth title /
+    imprint) before the actual ``SESSION THE ...`` heading.
+    """
+    for idx, item in enumerate(content[:8]):
+        if (
+            idx > 0
+            and item.get("type") == "heading"
+            and item.get("text", "").upper().startswith("SESSION ")
+        ):
+            preamble = " ".join(
+                it.get("text", "").lower() for it in content[:idx]
+            )
+            if "waterworth" in preamble or "canons and decrees" in preamble:
+                return content[idx:]
+            break
+    return content
+
+
 def build_council_of_trent_canons(out_dir: str, cache_dir: str) -> str:
     trent_dir = os.path.join(cache_dir, "trent")
     toc: List[Dict[str, str]] = []
@@ -575,6 +600,7 @@ def build_council_of_trent_canons(out_dir: str, cache_dir: str) -> str:
                 content.append({"type": "heading", "text": cleaned})
             else:
                 content.append({"type": "text", "text": cleaned})
+        content = _trim_trent_hanover_preamble(content)
         while content and content[-1]["type"] == "heading":
             content.pop()
         if not content:
