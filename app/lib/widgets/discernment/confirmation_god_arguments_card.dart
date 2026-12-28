@@ -52,14 +52,19 @@ class _ConfirmationGodArgumentsCardState
     });
     final chipCtx = _thinkerChipKeys[thinkerId]?.currentContext;
     if (chipCtx == null) return;
+    final scrollable = Scrollable.maybeOf(chipCtx);
+    final renderObject = chipCtx.findRenderObject();
+    if (scrollable == null || renderObject == null || !renderObject.attached) {
+      return;
+    }
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 260);
-    Scrollable.ensureVisible(
-      chipCtx,
+    scrollable.position.ensureVisible(
+      renderObject,
+      alignment: 0.5,
       duration: duration,
       curve: Curves.easeOutCubic,
-      alignment: 0.5,
     );
   }
 

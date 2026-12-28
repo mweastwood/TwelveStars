@@ -1358,6 +1358,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<ChoiceChip>(jumpGod).selected, isTrue);
         expect(scrollState.position.pixels, greaterThan(0.0));
+
+        // Tapping a thinker chip inside Part 3's horizontal carousel must NOT
+        // yank the outer vertical Hub scroll or flip the active jump pill.
+        final pixelsBeforeThinkerTap = scrollState.position.pixels;
+        await tester.tap(
+          find.byKey(const Key('confirmation_god_thinker_anselm')),
+        );
+        await tester.pumpAndSettle();
+        expect(scrollState.position.pixels, equals(pixelsBeforeThinkerTap));
+        expect(tester.widget<ChoiceChip>(jumpGod).selected, isTrue);
       },
     );
 
