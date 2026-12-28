@@ -55,7 +55,6 @@ class _HomeScreenState extends State<HomeScreen>
   final GlobalKey<DevotionsSpeedDialFabState> _devotionsFabKey =
       GlobalKey<DevotionsSpeedDialFabState>();
   final List<int> _tabHistory = <int>[];
-  static const int _kMaxTabHistoryLength = 20;
   bool _isDrawerOpen = false;
   late int _currentTab;
   PrayerLanguage _primaryLanguage = PrayerLanguage.english;
@@ -73,12 +72,9 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _recordTabTransition(int previousTab, int nextTab) {
     if (previousTab == nextTab) return;
-    if (_tabHistory.isEmpty || _tabHistory.last != previousTab) {
-      _tabHistory.add(previousTab);
-      if (_tabHistory.length > _kMaxTabHistoryLength) {
-        _tabHistory.removeAt(0);
-      }
-    }
+    _tabHistory.remove(previousTab);
+    _tabHistory.add(previousTab);
+    _tabHistory.remove(nextTab);
   }
 
   bool get _canHandleHomeBack {

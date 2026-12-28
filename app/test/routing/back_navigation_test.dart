@@ -163,6 +163,50 @@ void main() {
     );
 
     testWidgets(
+      'bottom-tab history deduplicates revisited tabs so each tab appears at most once',
+      (tester) async {
+        final router = createAppRouter(initialLocation: AppRoutes.missal);
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await pumpFrames(tester);
+
+        // Bounce across tabs repeatedly:
+        // Missal -> Library -> Prayers -> Library -> Bible -> Library -> Bible
+        // Expected deduplicated history when on Bible: [Missal, Prayers, Library]
+        await tester.tap(find.text('Library'));
+        await pumpFrames(tester);
+        await tester.tap(find.text('Prayers'));
+        await pumpFrames(tester);
+        await tester.tap(find.text('Library'));
+        await pumpFrames(tester);
+        await tester.tap(find.text('Bible'));
+        await pumpFrames(tester);
+        await tester.tap(find.text('Library'));
+        await pumpFrames(tester);
+        await tester.tap(find.text('Bible'));
+        await pumpFrames(tester);
+        expect(router.routeInformationProvider.value.uri.path, '/bible');
+
+        // Unwind: Bible -> Library -> Prayers -> Missal (canPop: true), never repeating a tab
+        await tester.binding.handlePopRoute();
+        await pumpFrames(tester);
+        expect(router.routeInformationProvider.value.uri.path, '/library');
+        expect(findHomePopScope(tester).canPop, isFalse);
+
+        await tester.binding.handlePopRoute();
+        await pumpFrames(tester);
+        expect(router.routeInformationProvider.value.uri.path, '/prayers');
+        expect(findHomePopScope(tester).canPop, isFalse);
+
+        await tester.binding.handlePopRoute();
+        await pumpFrames(tester);
+        expect(router.routeInformationProvider.value.uri.path, '/missal');
+        expect(findHomePopScope(tester).canPop, isTrue);
+      },
+    );
+
+    testWidgets(
       'deep-linked non-Missal tab returns to Missal on Back before exiting',
       (tester) async {
         final router = createAppRouter(initialLocation: AppRoutes.library);
