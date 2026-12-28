@@ -163,25 +163,24 @@ class _SaintsScreenState extends State<SaintsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Communion of Saints'),
-        actions: [
-          Padding(
-            padding: EdgeInsetsDirectional.only(
-              end: hasActiveFilters ? 2.0 : 16.0,
-            ),
-            child: Center(
-              child: Text(
-                countLabel,
-                textScaler: MediaQuery.textScalerOf(
-                  context,
-                ).clamp(maxScaleFactor: 1.35),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Communion of Saints'),
+            Text(
+              countLabel,
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.25),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ),
+          ],
+        ),
+        actions: [
           if (hasActiveFilters)
             IconButton(
               icon: const Icon(Icons.filter_alt_off_outlined),
@@ -253,9 +252,10 @@ class _SaintsScreenState extends State<SaintsScreen> {
                 ? SafeArea(
                     top: false,
                     child: Center(
-                      child: Padding(
+                      child: SingleChildScrollView(
                         padding: const EdgeInsets.all(24.0),
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(

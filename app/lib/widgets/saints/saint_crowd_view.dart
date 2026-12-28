@@ -184,7 +184,7 @@ List<({String letter, int rankIndex})> buildCrowdAlphabetIndex(
 class SaintCrowdMetrics {
   static const double maxCrowdWidth = 760.0;
   static const double rankScrollExtent = 128.0;
-  static const int maxDepthRanks = 24;
+  static const int maxDepthRanks = 20;
   static const double _kPerspectiveDecay = 0.20;
   static const double _kDepthExponent = 1.15;
 
@@ -324,9 +324,9 @@ class SaintCrowdMetrics {
   /// Vertical foot baseline at continuous rank depth [z].
   ///
   /// Normalized for `0 <= z <= maxDepthRanks` so the crowd spans smoothly from
-  /// [frontFootY] all the way up to [horizonY], and accelerates gently below
-  /// [frontFootY] for `z < 0` so outgoing saints walk cleanly off the bottom
-  /// edge instead of vanishing in place.
+  /// [frontFootY] all the way up to [horizonY], and guaranteed to clear
+  /// [availableHeight] cleanly by `z = -1.0` so outgoing saints glide fully
+  /// off the bottom edge on every screen height, safe-area inset, and text scale.
   double footYForDepth(double z) {
     final zc = math.max(-1.8, z);
     if (zc >= 0) {
@@ -338,8 +338,11 @@ class SaintCrowdMetrics {
       return horizonY + (frontFootY - horizonY) * depthT;
     }
     final nz = -zc;
-    final depthT = 1.0 + nz * 0.34 + nz * nz * 0.22;
-    return horizonY + (frontFootY - horizonY) * depthT;
+    final exitSpan = math.max(
+      (frontFootY - horizonY) * 0.56,
+      (availableHeight - frontFootY) + frontSpriteSize * 1.48,
+    );
+    return frontFootY + exitSpan * (0.45 * nz + 0.55 * nz * nz);
   }
 
   /// Splits [saints] into sequential Spotlight ranks of size [perRank].
@@ -783,15 +786,17 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
       if (z < 0 && baseFootY - baseSpriteSize * 1.15 > H) continue;
 
       // Keep foreground & outgoing saints crisp as they glide off the bottom
-      // edge; dissolve distant saints softly into the golden celestial mist.
+      // edge; attenuate distance and celestial horizon mist multiplicatively so
+      // rankAlpha stays strictly continuous and monotonic across 0..maxDepth.
       double rankAlpha = 1.0;
-      if (z > maxDepth - 5.0) {
-        rankAlpha = ((maxDepth - z) / 5.0).clamp(0.0, 1.0);
-      } else if (z > 4.0) {
-        rankAlpha = (1.0 - ((z - 4.0) / (maxDepth - 4.0)) * 0.36).clamp(
+      if (z > 4.0) {
+        rankAlpha *= (1.0 - ((z - 4.0) / (maxDepth - 4.0)) * 0.36).clamp(
           0.18,
           1.0,
         );
+      }
+      if (z > maxDepth - 5.0) {
+        rankAlpha *= ((maxDepth - z) / 5.0).clamp(0.0, 1.0);
       }
       if (rankAlpha <= 0.02) continue;
 
@@ -835,11 +840,13 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
               final sz = baseSpriteSize * scaleVar;
               final footY = baseFootY + yJit;
 
-              // Cull only once the entire sprite box is completely off-screen.
-              if (cx + sz / 2.0 <= 0.0 ||
-                  cx - sz / 2.0 >= W ||
-                  footY - sz >= H ||
-                  footY <= 0.0) {
+              // Once horizontally outside the viewport on this side, all larger
+              // f slots are strictly further out — break immediately.
+              if ((side < 0 && cx + sz / 2.0 <= 0.0) ||
+                  (side > 0 && cx - sz / 2.0 >= W)) {
+                break;
+              }
+              if (footY - sz >= H || footY <= 0.0) {
                 continue;
               }
 
@@ -858,7 +865,10 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
                 }
               }
               final flankAlpha = baseFlankAlpha * edgeFade;
-              if (flankAlpha <= 0.02) continue;
+              if (flankAlpha <= 0.02) {
+                if (hasWideMargins && edgeFade <= 0.02) break;
+                continue;
+              }
 
               spriteWidgets.add(
                 Positioned(
@@ -951,24 +961,27 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
           );
         }
 
-        // Soft elliptical ground shadow beneath the saint's feet
-        final shadowW = sz * 0.64;
-        final shadowH = (9.5 * persp).clamp(3.0, 10.0);
-        spriteWidgets.add(
-          Positioned(
-            left: cx - shadowW / 2.0,
-            top: footY - shadowH * 0.65,
-            width: shadowW,
-            height: shadowH,
-            child: IgnorePointer(
-              child: CustomPaint(
-                painter: _EllipticalShadowPainter(
-                  shadowColor.withValues(alpha: shadowColor.a * rankAlpha),
+        // Soft elliptical ground shadow beneath the saint's feet (skip blur
+        // passes for distant ranks where 3px shadows are occluded by closer rows)
+        if (z < 8.0) {
+          final shadowW = sz * 0.64;
+          final shadowH = (9.5 * persp).clamp(3.0, 10.0);
+          spriteWidgets.add(
+            Positioned(
+              left: cx - shadowW / 2.0,
+              top: footY - shadowH * 0.65,
+              width: shadowW,
+              height: shadowH,
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _EllipticalShadowPainter(
+                    shadowColor.withValues(alpha: shadowColor.a * rankAlpha),
+                  ),
                 ),
               ),
             ),
-          ),
-        );
+          );
+        }
 
         final semanticLabel = StringBuffer(saint.name);
         if (saint.isDoctor) {
@@ -1009,17 +1022,21 @@ class _SaintCrowdViewState extends State<SaintCrowdView> {
           ),
         );
 
-        final interactiveSprite = MouseRegion(
-          opaque: false,
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            key: Key('saint_tile_${saint.id}'),
-            behavior: HitTestBehavior.deferToChild,
-            onTapDown: (_) => _setPressed(saint.id, true),
-            onTapUp: (_) => _setPressed(saint.id, false),
-            onTapCancel: () => _setPressed(saint.id, false),
-            onTap: onTapSaint,
-            child: spriteWidget,
+        final isOutgoing = z <= -0.48;
+        final interactiveSprite = IgnorePointer(
+          ignoring: isOutgoing,
+          child: MouseRegion(
+            opaque: false,
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: Key('saint_tile_${saint.id}'),
+              behavior: HitTestBehavior.deferToChild,
+              onTapDown: (_) => _setPressed(saint.id, true),
+              onTapUp: (_) => _setPressed(saint.id, false),
+              onTapCancel: () => _setPressed(saint.id, false),
+              onTap: onTapSaint,
+              child: spriteWidget,
+            ),
           ),
         );
 

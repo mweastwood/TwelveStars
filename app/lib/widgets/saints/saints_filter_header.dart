@@ -69,10 +69,23 @@ class SaintsFilterHeader extends StatelessWidget {
               suffixIcon: searchQuery.isNotEmpty
                   ? IconButton(
                       key: const Key('clear_saints_search_button'),
+                      tooltip: 'Clear search',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       icon: const Icon(Icons.clear, size: 18),
                       onPressed: onClearSearch,
                     )
                   : null,
+              suffixIconConstraints: const BoxConstraints(
+                minWidth: 40,
+                minHeight: 36,
+              ),
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 12,
@@ -92,7 +105,7 @@ class SaintsFilterHeader extends StatelessWidget {
 
         // 2. Horizontal Filter Ribbon
         Padding(
-          padding: const EdgeInsets.fromLTRB(16.0, 2.0, 16.0, 6.0),
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -101,7 +114,6 @@ class SaintsFilterHeader extends StatelessWidget {
                   key: const Key('saints_sort_button'),
                   tooltip: 'Sort: ${sortOption.label}',
                   visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   avatar: Icon(
                     sortOption.icon,
                     color: theme.colorScheme.primary,
@@ -127,7 +139,6 @@ class SaintsFilterHeader extends StatelessWidget {
                   label: const Text('Feast Day Today'),
                   showCheckmark: false,
                   visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   avatar: Icon(
                     Icons.auto_awesome,
                     color: feastTodayOnly
@@ -144,7 +155,6 @@ class SaintsFilterHeader extends StatelessWidget {
                   label: const Text('Men'),
                   showCheckmark: false,
                   visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   avatar: Icon(
                     Icons.male,
                     color: selectedGender == 'male'
@@ -162,7 +172,6 @@ class SaintsFilterHeader extends StatelessWidget {
                   label: const Text('Women'),
                   showCheckmark: false,
                   visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   avatar: Icon(
                     Icons.female,
                     color: selectedGender == 'female'
@@ -188,8 +197,6 @@ class SaintsFilterHeader extends StatelessWidget {
                             label: const Text('Doctors of the Church'),
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
                             avatar: Icon(
                               Icons.star,
                               color: doctorsOnly
@@ -210,8 +217,6 @@ class SaintsFilterHeader extends StatelessWidget {
                           label: Text(cat.filterLabel),
                           showCheckmark: false,
                           visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
                           avatar: Icon(
                             cat.icon,
                             color: isSelected
@@ -234,7 +239,6 @@ class SaintsFilterHeader extends StatelessWidget {
                   }).toList(),
                   child: Chip(
                     visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     avatar: Icon(
                       Icons.history_toggle_off,
                       size: 16,
@@ -265,7 +269,6 @@ class SaintsFilterHeader extends StatelessWidget {
                   ],
                   child: Chip(
                     visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     avatar: Icon(
                       Icons.calendar_month,
                       size: 16,

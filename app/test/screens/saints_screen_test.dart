@@ -1388,5 +1388,44 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'search field height stays stable when typing and empty state renders without overflow in 640x360 landscape with bottom inset',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(640, 360));
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(640, 360),
+                padding: EdgeInsets.only(bottom: 24.0),
+              ),
+              child: SaintsScreen(referenceDate: DateTime(2026, 1, 28)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final searchFinder = find.byKey(const Key('saints_search_field'));
+        final emptySearchHeight = tester.getRect(searchFinder).height;
+
+        // Typing a non-matching query mounts the suffix clear button and shows
+        // the empty state — neither may jump height nor overflow.
+        await tester.enterText(searchFinder, 'NoSuchSaintXYZ');
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getRect(searchFinder).height,
+          closeTo(emptySearchHeight, 0.5),
+        );
+        expect(find.text('No saints found'), findsOneWidget);
+        expect(find.byKey(const Key('reset_filters_button')), findsOneWidget);
+      },
+    );
   });
 }

@@ -809,7 +809,7 @@ void main() {
     );
 
     testWidgets(
-      'outgoing foreground saints remain visible while exiting bottom edge rather than popping out prematurely',
+      'outgoing foreground saints remain visible while exiting bottom edge and are fully culled once settled',
       (tester) async {
         const viewportSize = Size(390, 680);
         tester.view.physicalSize = viewportSize;
@@ -841,23 +841,104 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Pull down partway (0.75 of a rank — where the old code had already
-        // faded rank 0 to 0% opacity!) and hold before settling.
+        final leadTile = find.byKey(Key('saint_tile_${saints[0].id}'));
+        final initialRect = tester.getRect(leadTile);
+
+        // Pull down past kTouchSlop (18px) plus 0.65 of a rank and hold before
+        // settling so Rank 0 is visibly gliding off the bottom edge.
         final gesture = await tester.startGesture(const Offset(195, 300));
+        await gesture.moveBy(const Offset(0, 24.0));
+        await tester.pump();
         await gesture.moveBy(
-          const Offset(0, SaintCrowdMetrics.rankScrollExtent * 0.75),
+          const Offset(0, SaintCrowdMetrics.rankScrollExtent * 0.65),
         );
         await tester.pump();
 
-        // Rank 0 lead saint should still be mounted and visibly sliding off
-        // the bottom edge (top < viewport height, feet moved below frontFootY).
-        final leadTile = find.byKey(Key('saint_tile_${saints[0].id}'));
         expect(leadTile, findsOneWidget);
-        final leadRect = tester.getRect(leadTile);
-        expect(leadRect.top, lessThan(viewportSize.height));
+        final midRect = tester.getRect(leadTile);
+        expect(midRect.bottom, greaterThan(initialRect.bottom + 20.0));
+        expect(midRect.top, lessThan(viewportSize.height));
 
+        // Release and settle onto Rank 1 -> Rank 0 must now be completely culled.
         await gesture.up();
         await tester.pumpAndSettle();
+        expect(find.byKey(Key('saint_pill_${saints[3].id}')), findsOneWidget);
+        expect(leadTile, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Rank 0 clears viewport cleanly at rest on Rank 1 across landscape, compact portrait, and 2.0x textScale without stealing taps',
+      (tester) async {
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SaintDatabase.mockSaints = null;
+        final rawSaints = await tester.runAsync(
+          () => SaintDatabase.loadSaints(),
+        );
+        final saints = SaintDatabase.searchSaints(
+          rawSaints!,
+          sortBy: SaintSortOption.nameAsc,
+        );
+
+        for (final cfg in const [
+          (size: Size(640, 218), inset: 0.0, scale: 1.0),
+          (size: Size(360, 473), inset: 24.0, scale: 1.0),
+          (size: Size(390, 634), inset: 34.0, scale: 2.0),
+        ]) {
+          tester.view.physicalSize = cfg.size;
+          tester.view.devicePixelRatio = 1.0;
+
+          Saint? tapped;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: cfg.size,
+                  padding: EdgeInsets.only(bottom: cfg.inset),
+                  textScaler: TextScaler.linear(cfg.scale),
+                ),
+                child: Scaffold(
+                  body: SaintCrowdView(
+                    key: ValueKey('crowd_${cfg.size}_${cfg.scale}'),
+                    saints: saints,
+                    referenceDate: DateTime(2026, 7, 1),
+                    sortOption: SaintSortOption.nameAsc,
+                    onSaintTap: (s) => tapped = s,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Pull down by one rank extent to advance to Rank 1 and settle.
+          await tester.drag(
+            find.byKey(const Key('saints_crowd_scroll_view')),
+            const Offset(0, SaintCrowdMetrics.rankScrollExtent),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byKey(Key('saint_pill_${saints[4].id}')), findsOneWidget);
+
+          // All Rank 0 saints must be completely off-screen & culled at rest.
+          for (int i = 0; i < 3; i++) {
+            expect(
+              find.byKey(Key('saint_tile_${saints[i].id}')),
+              findsNothing,
+              reason:
+                  'Rank 0 saint ${saints[i].id} lingered at rest on ${cfg.size} @ ${cfg.scale}x',
+            );
+          }
+
+          // Tapping Rank 1's center sprite must open Rank 1's details (never
+          // intercepted by a lingering Rank 0 sprite).
+          await tester.tap(find.byKey(Key('saint_tile_${saints[4].id}')));
+          await tester.pumpAndSettle();
+          expect(tapped?.id, equals(saints[4].id));
+        }
       },
     );
   });
