@@ -55,23 +55,41 @@ class SaintsFilterHeader extends StatelessWidget {
       children: [
         // 1. Search Box
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: TextField(
             key: const Key('saints_search_field'),
             controller: searchController,
             decoration: InputDecoration(
               hintText: 'Search saints by name, patronage, nationality...',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search, size: 20),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 40,
+                minHeight: 36,
+              ),
               suffixIcon: searchQuery.isNotEmpty
                   ? IconButton(
                       key: const Key('clear_saints_search_button'),
-                      icon: const Icon(Icons.clear),
+                      tooltip: 'Clear search',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.clear, size: 18),
                       onPressed: onClearSearch,
                     )
                   : null,
+              suffixIconConstraints: const BoxConstraints(
+                minWidth: 40,
+                minHeight: 36,
+              ),
+              isDense: true,
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
+                horizontal: 12,
+                vertical: 9,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -87,7 +105,7 @@ class SaintsFilterHeader extends StatelessWidget {
 
         // 2. Horizontal Filter Ribbon
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -95,6 +113,7 @@ class SaintsFilterHeader extends StatelessWidget {
                 ActionChip(
                   key: const Key('saints_sort_button'),
                   tooltip: 'Sort: ${sortOption.label}',
+                  visualDensity: VisualDensity.compact,
                   avatar: Icon(
                     sortOption.icon,
                     color: theme.colorScheme.primary,
@@ -119,6 +138,7 @@ class SaintsFilterHeader extends StatelessWidget {
                   key: const Key('feast_today_filter_chip'),
                   label: const Text('Feast Day Today'),
                   showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
                   avatar: Icon(
                     Icons.auto_awesome,
                     color: feastTodayOnly
@@ -134,6 +154,7 @@ class SaintsFilterHeader extends StatelessWidget {
                   key: const Key('men_filter_chip'),
                   label: const Text('Men'),
                   showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
                   avatar: Icon(
                     Icons.male,
                     color: selectedGender == 'male'
@@ -150,6 +171,7 @@ class SaintsFilterHeader extends StatelessWidget {
                   key: const Key('women_filter_chip'),
                   label: const Text('Women'),
                   showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
                   avatar: Icon(
                     Icons.female,
                     color: selectedGender == 'female'
@@ -174,6 +196,7 @@ class SaintsFilterHeader extends StatelessWidget {
                             key: const Key('doctor_filter_chip'),
                             label: const Text('Doctors of the Church'),
                             showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
                             avatar: Icon(
                               Icons.star,
                               color: doctorsOnly
@@ -193,6 +216,7 @@ class SaintsFilterHeader extends StatelessWidget {
                           key: Key(cat.filterChipKey),
                           label: Text(cat.filterLabel),
                           showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
                           avatar: Icon(
                             cat.icon,
                             color: isSelected
@@ -214,6 +238,7 @@ class SaintsFilterHeader extends StatelessWidget {
                     return PopupMenuItem(value: era, child: Text(era.label));
                   }).toList(),
                   child: Chip(
+                    visualDensity: VisualDensity.compact,
                     avatar: Icon(
                       Icons.history_toggle_off,
                       size: 16,
@@ -243,6 +268,7 @@ class SaintsFilterHeader extends StatelessWidget {
                     }),
                   ],
                   child: Chip(
+                    visualDensity: VisualDensity.compact,
                     avatar: Icon(
                       Icons.calendar_month,
                       size: 16,

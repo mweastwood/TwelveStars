@@ -1285,6 +1285,73 @@ void main() {
       },
     );
 
+    testGoldens(
+      'SaintsScreen renders full 223-saint crowd in light and dark mode respecting bottom safe area',
+      (tester) async {
+        SaintDatabase.mockSaints = null;
+        PrayerDatabase.mockPrayers = null;
+        final realSaints = await tester.runAsync(
+          () => SaintDatabase.loadSaints(),
+        );
+        expect(realSaints, isNotNull);
+        expect(realSaints!.length, greaterThan(200));
+        SaintDatabase.mockSaints = realSaints;
+        final fixedDate = DateTime(2026, 7, 1);
+
+        // 1. Light mode full 223-saint crowd with realistic 34px bottom inset
+        await tester.pumpWidgetBuilder(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(bottom: 34.0),
+            ),
+            child: SaintsScreen(referenceDate: fixedDate),
+          ),
+          wrapper: materialAppWrapper(),
+          surfaceSize: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          for (final element in find.byType(Image).evaluate()) {
+            final img = element.widget as Image;
+            await precacheImage(img.image, element);
+          }
+        });
+        await tester.pumpAndSettle();
+        await screenMatchesGolden(
+          tester,
+          'saints_screen_full_crowd_light_golden',
+        );
+
+        // 2. Dark mode full 223-saint crowd with realistic 34px bottom inset
+        await tester.pumpWidgetBuilder(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(bottom: 34.0),
+            ),
+            child: SaintsScreen(referenceDate: fixedDate),
+          ),
+          wrapper: materialAppWrapper(
+            theme: ThemeData.dark(useMaterial3: true),
+          ),
+          surfaceSize: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          for (final element in find.byType(Image).evaluate()) {
+            final img = element.widget as Image;
+            await precacheImage(img.image, element);
+          }
+        });
+        await tester.pumpAndSettle();
+        await screenMatchesGolden(
+          tester,
+          'saints_screen_full_crowd_dark_golden',
+        );
+      },
+    );
+
     testWidgets(
       'SaintsScreen at 640x360 landscape keeps front-rank nameplates fully unclipped inside crowd bounds',
       (tester) async {
@@ -1300,7 +1367,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         final crowdRect = tester.getRect(find.byType(SaintCrowdView));
-        expect(crowdRect.height, lessThan(200.0));
+        expect(crowdRect.height, lessThan(220.0));
 
         for (final id in [
           'francis-of-assisi',
@@ -1319,6 +1386,82 @@ void main() {
             reason: 'Nameplate for $id clipped past top of crowd viewport',
           );
         }
+      },
+    );
+
+    testWidgets(
+      'search field height stays stable when typing and empty state renders without overflow in 640x360 landscape with bottom inset',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(640, 360));
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(640, 360),
+                padding: EdgeInsets.only(bottom: 24.0),
+              ),
+              child: SaintsScreen(referenceDate: DateTime(2026, 1, 28)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final searchFinder = find.byKey(const Key('saints_search_field'));
+        final emptySearchHeight = tester.getRect(searchFinder).height;
+
+        // Typing a non-matching query mounts the suffix clear button and shows
+        // the empty state — neither may jump height nor overflow.
+        await tester.enterText(searchFinder, 'NoSuchSaintXYZ');
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getRect(searchFinder).height,
+          closeTo(emptySearchHeight, 0.5),
+        );
+        expect(find.text('No saints found'), findsOneWidget);
+        expect(find.byKey(const Key('reset_filters_button')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'SaintsScreen renders stacked AppBar title and crowd cleanly at 2.0x accessibility textScale with active filters',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(390, 844),
+                padding: EdgeInsets.only(bottom: 34.0),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: SaintsScreen(referenceDate: DateTime(2026, 1, 28)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Communion of Saints'), findsOneWidget);
+        expect(find.text('3 saints'), findsOneWidget);
+
+        // Activate a filter so the AppBar reset action icon mounts alongside
+        // the stacked title & count subtitle at 2.0x textScale.
+        final menChip = find.byKey(const Key('men_filter_chip'));
+        await tester.ensureVisible(menChip);
+        await tester.pumpAndSettle();
+        await tester.tap(menChip);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('2 saints'), findsOneWidget);
       },
     );
   });

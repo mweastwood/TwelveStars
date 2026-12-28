@@ -158,9 +158,39 @@ class _SaintsScreenState extends State<SaintsScreen> {
         _selectedEra != SaintEra.all ||
         _selectedFeastMonth != null;
 
+    final countLabel =
+        '${filteredSaints.length} ${filteredSaints.length == 1 ? "saint" : "saints"}';
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Communion of Saints'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Communion of Saints',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.15),
+              style: theme.textTheme.titleLarge?.copyWith(height: 1.15),
+            ),
+            Text(
+              countLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.15),
+              style: theme.textTheme.labelSmall?.copyWith(
+                height: 1.15,
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
         actions: [
           if (hasActiveFilters)
             IconButton(
@@ -225,70 +255,59 @@ class _SaintsScreenState extends State<SaintsScreen> {
               });
             },
           ),
-
-          // 3. Compact Count Row
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16.0, 2.0, 16.0, 6.0),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                '${filteredSaints.length} ${filteredSaints.length == 1 ? "saint" : "saints"}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
           const Divider(height: 1),
 
-          // 4. Whimsical Overlapping Crowd of Saints
+          // Whimsical Overlapping Crowd of Saints
           Expanded(
             child: filteredSaints.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.person_search_outlined,
-                            size: 48,
-                            color: theme.colorScheme.onSurfaceVariant
-                                .withValues(alpha: 0.5),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No saints found',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _feastTodayOnly
-                                ? 'No matching saints have a feast day today.'
-                                : _doctorsOnly && _selectedGender != null
-                                ? 'No ${_selectedGender == "male" ? "male" : "female"} Doctors of the Church match your query.'
-                                : _doctorsOnly
-                                ? 'No Doctors of the Church match your query.'
-                                : _selectedGender != null
-                                ? 'No ${_selectedGender == "male" ? "male" : "female"} saints match your query.'
-                                : hasActiveFilters && _searchQuery.isEmpty
-                                ? 'Try adjusting or clearing your active filters.'
-                                : 'Try searching for a different keyword or name.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                ? SafeArea(
+                    top: false,
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(24.0),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.person_search_outlined,
+                              size: 48,
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.5),
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                          if (hasActiveFilters) ...[
-                            const SizedBox(height: 16),
-                            OutlinedButton(
-                              key: const Key('reset_filters_button'),
-                              onPressed: _resetAllFilters,
-                              child: const Text('Reset filters'),
+                            const SizedBox(height: 12),
+                            Text(
+                              'No saints found',
+                              style: theme.textTheme.titleMedium,
                             ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _feastTodayOnly
+                                  ? 'No matching saints have a feast day today.'
+                                  : _doctorsOnly && _selectedGender != null
+                                  ? 'No ${_selectedGender == "male" ? "male" : "female"} Doctors of the Church match your query.'
+                                  : _doctorsOnly
+                                  ? 'No Doctors of the Church match your query.'
+                                  : _selectedGender != null
+                                  ? 'No ${_selectedGender == "male" ? "male" : "female"} saints match your query.'
+                                  : hasActiveFilters && _searchQuery.isEmpty
+                                  ? 'Try adjusting or clearing your active filters.'
+                                  : 'Try searching for a different keyword or name.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            if (hasActiveFilters) ...[
+                              const SizedBox(height: 16),
+                              OutlinedButton(
+                                key: const Key('reset_filters_button'),
+                                onPressed: _resetAllFilters,
+                                child: const Text('Reset filters'),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   )
