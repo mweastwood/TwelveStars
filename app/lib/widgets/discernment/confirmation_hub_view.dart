@@ -66,7 +66,8 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
   final GlobalKey _scrollViewportKey = GlobalKey();
   final List<GlobalKey> _sectionKeys = List.generate(5, (_) => GlobalKey());
   final List<GlobalKey> _jumpChipKeys = List.generate(5, (_) => GlobalKey());
-  int _programmaticScrollGeneration = 0;
+  int _scrollGenerationCounter = 0;
+  int? _activeProgrammaticScrollGeneration;
   int _activeJumpIndex = 0;
   _ConfirmationPrayerTab _selectedPrayer = _ConfirmationPrayerTab.discernment;
   String _selectedGiftId = ConfirmationGuideData.sevenGifts.first.id;
@@ -109,7 +110,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
 
   void _syncActiveJumpOnScroll() {
     if (!mounted ||
-        _programmaticScrollGeneration > 0 ||
+        _activeProgrammaticScrollGeneration != null ||
         !_scrollController.hasClients) {
       return;
     }
@@ -144,22 +145,44 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
   }
 
   Future<void> _scrollToSection(int index) async {
-    setState(() => _activeJumpIndex = index);
-    _ensureJumpChipVisible(index);
     final ctx = _sectionKeys[index].currentContext;
     if (ctx == null) return;
 
-    final generation = ++_programmaticScrollGeneration;
+    final generation = ++_scrollGenerationCounter;
+    final hadInFlightScroll = _activeProgrammaticScrollGeneration != null;
+    _activeProgrammaticScrollGeneration = generation;
+
+    setState(() => _activeJumpIndex = index);
+    _ensureJumpChipVisible(index);
+
     try {
-      await Scrollable.ensureVisible(
-        ctx,
-        duration: _motionDuration(context),
-        curve: Curves.easeOutCubic,
-        alignment: 0.02,
-      );
+      // Cancel any prior in-flight animation before calling ensureVisible so an
+      // early target == pixels return cannot leave an older animation running.
+      if (hadInFlightScroll && _scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.pixels);
+      }
+      final duration = _motionDuration(context);
+      if (index == 0 && _scrollController.hasClients) {
+        if (duration == Duration.zero) {
+          _scrollController.jumpTo(0.0);
+        } else {
+          await _scrollController.animateTo(
+            0.0,
+            duration: duration,
+            curve: Curves.easeOutCubic,
+          );
+        }
+      } else {
+        await Scrollable.ensureVisible(
+          ctx,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          alignment: 0.02,
+        );
+      }
     } finally {
-      if (_programmaticScrollGeneration == generation) {
-        _programmaticScrollGeneration = 0;
+      if (_activeProgrammaticScrollGeneration == generation) {
+        _activeProgrammaticScrollGeneration = null;
       }
     }
   }

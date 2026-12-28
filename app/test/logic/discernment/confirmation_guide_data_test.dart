@@ -146,13 +146,31 @@ void main() {
           'chesterton_humanity': 'signature of man',
         };
         var totalArguments = 0;
+        final thinkerIds = <String>{};
+        final argumentIds = <String>{};
+        final libraryLinkIds = <String>{};
         for (final thinker in thinkers) {
+          expect(
+            thinkerIds.add(thinker.id),
+            isTrue,
+            reason: 'Duplicate thinker.id: ${thinker.id}',
+          );
           expect(thinker.tabLabel.trim(), isNotEmpty);
           expect(thinker.author.trim(), isNotEmpty);
           expect(thinker.workTitle.trim(), isNotEmpty);
           expect(thinker.arguments, isNotEmpty);
           for (final arg in thinker.arguments) {
             totalArguments++;
+            expect(
+              argumentIds.add(arg.id),
+              isTrue,
+              reason: 'Duplicate arg.id: ${arg.id}',
+            );
+            expect(
+              libraryLinkIds.add(arg.libraryLink.id),
+              isTrue,
+              reason: 'Duplicate libraryLink.id: ${arg.libraryLink.id}',
+            );
             expect(arg.shortLabel.trim(), isNotEmpty);
             expect(arg.title.trim(), isNotEmpty);
             expect(arg.summary.trim(), isNotEmpty);

@@ -3,9 +3,11 @@ import 'package:twelve_stars/logic/discernment/confirmation_guide_data.dart';
 import 'package:twelve_stars/logic/thematic_models.dart';
 
 /// Section 3 of the Confirmation Discernment Hub: classic Catholic arguments
-/// for the existence of God (Aquinas's Five Ways, St. Anselm, St. Augustine,
-/// St. John of Damascus, and G. K. Chesterton), each with a simple plain-English
-/// summary, what it reveals about God, and a direct Library deep-link.
+/// for the existence of God across 8 voices (St. Thomas Aquinas's Five Ways,
+/// St. Anselm, St. Augustine, St. Bonaventure, St. Gregory of Nazianzus,
+/// St. John Damascene, First Vatican Council's Dei Filius, and G. K.
+/// Chesterton), each with a plain-English summary, what it reveals about God,
+/// and a direct Library deep-link.
 class ConfirmationGodArgumentsCard extends StatefulWidget {
   final Color crimson;
   final Color goldText;
@@ -29,6 +31,10 @@ class ConfirmationGodArgumentsCard extends StatefulWidget {
 
 class _ConfirmationGodArgumentsCardState
     extends State<ConfirmationGodArgumentsCard> {
+  final Map<String, GlobalKey> _thinkerChipKeys = {
+    for (final t in ConfirmationGuideData.godExistenceThinkers)
+      t.id: GlobalKey(),
+  };
   String _selectedThinkerId =
       ConfirmationGuideData.godExistenceThinkers.first.id;
   int _selectedArgumentIndex = 0;
@@ -38,6 +44,24 @@ class _ConfirmationGodArgumentsCardState
         (t) => t.id == _selectedThinkerId,
         orElse: () => ConfirmationGuideData.godExistenceThinkers.first,
       );
+
+  void _selectThinker(String thinkerId) {
+    setState(() {
+      _selectedThinkerId = thinkerId;
+      _selectedArgumentIndex = 0;
+    });
+    final chipCtx = _thinkerChipKeys[thinkerId]?.currentContext;
+    if (chipCtx == null) return;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 260);
+    Scrollable.ensureVisible(
+      chipCtx,
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      alignment: 0.5,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,53 +108,77 @@ class _ConfirmationGodArgumentsCardState
                 height: 1.45,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
-            // Thinker selector pills (ChoiceChips — no segmented buttons)
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final item in ConfirmationGuideData.godExistenceThinkers)
-                  ChoiceChip(
-                    key: Key('confirmation_god_thinker_${item.id}'),
-                    showCheckmark: false,
-                    visualDensity: const VisualDensity(
-                      horizontal: -1,
-                      vertical: -2,
+            // Single-row horizontal carousel of 8 Catholic voices (48dp touch targets)
+            SingleChildScrollView(
+              key: const Key('confirmation_god_thinker_bar'),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (
+                    var i = 0;
+                    i < ConfirmationGuideData.godExistenceThinkers.length;
+                    i++
+                  ) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    KeyedSubtree(
+                      key:
+                          _thinkerChipKeys[ConfirmationGuideData
+                              .godExistenceThinkers[i]
+                              .id],
+                      child: ChoiceChip(
+                        key: Key(
+                          'confirmation_god_thinker_${ConfirmationGuideData.godExistenceThinkers[i].id}',
+                        ),
+                        showCheckmark: false,
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        avatar: Icon(
+                          ConfirmationGuideData.godExistenceThinkers[i].icon,
+                          size: 16,
+                          color:
+                              ConfirmationGuideData
+                                      .godExistenceThinkers[i]
+                                      .id ==
+                                  thinker.id
+                              ? widget.crimson
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                        label: Text(
+                          ConfirmationGuideData
+                              .godExistenceThinkers[i]
+                              .tabLabel,
+                        ),
+                        selected:
+                            ConfirmationGuideData.godExistenceThinkers[i].id ==
+                            thinker.id,
+                        selectedColor: widget.crimson.withValues(
+                          alpha: isDark ? 0.25 : 0.14,
+                        ),
+                        side: BorderSide(
+                          color:
+                              ConfirmationGuideData
+                                      .godExistenceThinkers[i]
+                                      .id ==
+                                  thinker.id
+                              ? widget.crimson.withValues(alpha: 0.55)
+                              : theme.colorScheme.outlineVariant.withValues(
+                                  alpha: 0.5,
+                                ),
+                        ),
+                        onSelected: (_) => _selectThinker(
+                          ConfirmationGuideData.godExistenceThinkers[i].id,
+                        ),
+                      ),
                     ),
-                    avatar: Icon(
-                      item.icon,
-                      size: 15,
-                      color: item.id == thinker.id
-                          ? widget.crimson
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                    label: Text(item.tabLabel),
-                    selected: item.id == thinker.id,
-                    selectedColor: widget.crimson.withValues(
-                      alpha: isDark ? 0.25 : 0.14,
-                    ),
-                    side: BorderSide(
-                      color: item.id == thinker.id
-                          ? widget.crimson.withValues(alpha: 0.55)
-                          : theme.colorScheme.outlineVariant.withValues(
-                              alpha: 0.5,
-                            ),
-                    ),
-                    onSelected: (_) {
-                      setState(() {
-                        _selectedThinkerId = item.id;
-                        _selectedArgumentIndex = 0;
-                      });
-                    },
-                  ),
-              ],
+                  ],
+                ],
+              ),
             ),
 
             // Sub-argument pills (e.g., Aquinas's Five Ways or Chesterton's chapters)
             if (thinker.arguments.length > 1) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 thinker.subArgumentsHeading ?? 'ARGUMENTS',
                 style: theme.textTheme.labelSmall?.copyWith(
@@ -139,10 +187,10 @@ class _ConfirmationGodArgumentsCardState
                   color: widget.goldText,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Wrap(
                 spacing: 6,
-                runSpacing: 6,
+                runSpacing: 4,
                 children: [
                   for (var i = 0; i < thinker.arguments.length; i++)
                     ChoiceChip(
@@ -150,9 +198,10 @@ class _ConfirmationGodArgumentsCardState
                         'confirmation_god_way_${thinker.arguments[i].id}',
                       ),
                       showCheckmark: false,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
                       visualDensity: const VisualDensity(
                         horizontal: -1,
-                        vertical: -2,
+                        vertical: -1,
                       ),
                       label: Text(thinker.arguments[i].shortLabel),
                       selected: i == safeIdx,

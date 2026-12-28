@@ -626,7 +626,7 @@ class ConfirmationGuideData {
           id: 'bonaventure_vestiges',
           shortLabel: '1. Footprints',
           title: 'Footprints of God in Creation',
-          workTitle: 'The Mind’s Road to God, Ch. 1 (Stage I)',
+          workTitle: 'The Mind’s Road to God — Stage I',
           summary:
               'Every created thing bears weight, number, and measure — leaving '
               'the Creator’s “vestiges” (footprints) across the universe. '
@@ -648,7 +648,7 @@ class ConfirmationGuideData {
           id: 'bonaventure_being',
           shortLabel: '2. Pure Being',
           title: 'The Light of Pure Being (“I AM WHO AM”)',
-          workTitle: 'The Mind’s Road to God, Ch. 5 (Stage V)',
+          workTitle: 'The Mind’s Road to God — Stage V',
           summary:
               'Non-being can only be understood as the absence of being — just '
               'as darkness only makes sense as the absence of light. Pure, '
@@ -736,7 +736,7 @@ class ConfirmationGuideData {
       id: 'vatican_i',
       tabLabel: 'Vatican I',
       author: 'First Vatican Council (1870)',
-      workTitle: 'Dei Filius, Ch. 2 & Canon 1',
+      workTitle: 'Dei Filius, Ch. 2 & Canon II.1 (On Revelation)',
       icon: Icons.church_outlined,
       arguments: [
         GodArgumentEntry(
