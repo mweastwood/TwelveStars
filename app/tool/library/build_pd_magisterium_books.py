@@ -327,8 +327,11 @@ def _extract_vatican_i_sections(
         txt = _xml_text_without_notes(en_td)
         if not txt:
             continue
-        # Repair known OCR typo in CCEL creeds2.xml (Dei Filius Canon II.3)
+        # Repair known OCR/transcription typos in CCEL creeds2.xml
         txt = txt.replace("true aud good", "true and good")
+        txt = re.sub(r"is not withheld\.(?!')", "is not withheld.'", txt)
+        if txt == "Of Revelations.":
+            txt = "Of Revelation."
 
         if "FIRST DOGMATIC CONSTITUTION ON THE CHURCH OF CHRIST" in txt.upper() or (
             "PASTOR AETERNUS" in txt.upper()
@@ -338,11 +341,13 @@ def _extract_vatican_i_sections(
 
         style = (en_td.attrib.get("style") or "").lower()
         direct_ps = [c for c in en_td if c.tag.split("}")[-1].lower() == "p"]
-        is_centered = "text-align:center" in style
-        is_indented = ("text-indent" in style) or any(
-            "text-indent" in (p.attrib.get("style") or "").lower()
-            for p in direct_ps
+        all_styles = [style] + [
+            (p.attrib.get("style") or "").lower() for p in direct_ps
+        ]
+        is_centered = any(
+            re.search(r"text-align\s*:\s*center", s) for s in all_styles
         )
+        is_indented = any("text-indent" in s for s in all_styles)
 
         # Repair CCEL creeds2.xml typo labeling Pastor Aeternus Chapter I as Chapter IV
         if in_pastor:
@@ -351,28 +356,24 @@ def _extract_vatican_i_sections(
             elif txt == "Chapter IV." and not seen_pastor_ch2:
                 txt = "Chapter I."
 
-        # Non-centered, non-indented cells continue the previous paragraph across
-        # Schaff's print page breaks.
+        is_heading = (
+            txt.isupper()
+            or (is_centered and not txt.startswith("Published in "))
+        ) and not re.match(r"^\d+\.\s+If any one", txt, re.I)
+
+        # Non-heading, non-centered, non-indented cells continue the previous
+        # paragraph across Schaff's print page breaks.
         if (
-            not is_centered
+            not is_heading
+            and not is_centered
             and not is_indented
             and target
             and target[-1]["type"] == "text"
         ):
-            prev = target[-1]["text"]
-            if prev.endswith("-"):
-                target[-1]["text"] = prev[:-1] + txt
-            else:
-                target[-1]["text"] = f"{prev} {txt}"
+            target[-1]["text"] = f"{target[-1]['text']} {txt}"
             continue
 
-        is_heading = txt.isupper() or (
-            is_centered and not txt.startswith("Published in ")
-        )
-        if is_heading and not re.match(r"^\d+\.\s+If any one", txt, re.I):
-            target.append({"type": "heading", "text": txt})
-        else:
-            target.append({"type": "text", "text": txt})
+        target.append({"type": "heading" if is_heading else "text", "text": txt})
 
     return dei_filius_items, pastor_aeternus_items
 

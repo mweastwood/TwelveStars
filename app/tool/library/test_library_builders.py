@@ -574,21 +574,25 @@ class TestLibraryBuilders(unittest.TestCase):
         import build_pd_magisterium_books as mag_bld
 
         # Synthetic ThML table reproducing CCEL creeds2.xml quirks:
-        # 1) <note><p class="footnote"> inside <td> must NOT replace <td> prose
+        # 1) <note><p class="footnote"> inside <td> (including mid-sentence with tail) must NOT replace <td> prose
         # 2) non-indented continuation <td> across page break must merge
-        # 3) Pastor Aeternus "Chapter IV." before "Chapter II." normalizes to "Chapter I."
+        # 3) CSS whitespace ("text-align: center") and non-indented ALL-CAPS headings after text must NOT merge
+        # 4) Pastor Aeternus "Chapter IV." before "Chapter II." normalizes to "Chapter I."
+        # 5) Known CCEL typos ("Of Revelations.", "true aud good", unclosed Gregory quote) are repaired
         sample_xml = ET.fromstring(
             """
             <div3 id="v.ii.i">
               <table>
                 <tr><td>Lat</td><td style="text-align:center">Dogmatic Constitution on the Catholic Faith.</td></tr>
-                <tr><td>Lat</td><td style="text-align:center">Chapter II.</td></tr>
-                <tr><td>Lat</td><td style="text-align:center"><i>Of Revelation.</i></td></tr>
-                <tr><td>Lat</td><td style="text-indent:1em">The same holy Mother Church holds and teaches.<note><p class="footnote">Rom. i. 20.</p></note></td></tr>
+                <tr><td>Lat</td><td style="text-align: center">Published in the Third Session held April 24, 1870.</td></tr>
+                <tr><td>Lat</td><td style="vertical-align:top">PIUS, BISHOP, SERVANT OF THE SERVANTS OF GOD.</td></tr>
+                <tr><td>Lat</td><td style="text-align: center">Chapter II.</td></tr>
+                <tr><td>Lat</td><td style="text-align:center"><i>Of Revelations.</i></td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">The same holy Mother Church<note><p class="footnote">Rom. i. 20.</p></note> holds and teaches.</td></tr>
                 <tr><td>Lat</td><td style="vertical-align:top">And it continues cleanly without breaking.</td></tr>
-                <tr><td>Lat</td><td style="text-align:center">First Dogmatic Constitution on the Church of Christ.</td></tr>
+                <tr><td>Lat</td><td style="text-align: center">First Dogmatic Constitution on the Church of Christ.</td></tr>
                 <tr><td>Lat</td><td style="text-align:center">Chapter IV.</td></tr>
-                <tr><td>Lat</td><td style="text-indent:1em">We therefore teach true aud good doctrine.</td></tr>
+                <tr><td>Lat</td><td style="text-indent:1em">We teach true aud good doctrine: 'Honor due to each and all is not withheld.<note><p class="footnote">Gregory.</p></note></td></tr>
                 <tr><td>Lat</td><td style="text-align:center">Chapter II.</td></tr>
                 <tr><td>Lat</td><td style="text-indent:1em">Second chapter body.</td></tr>
                 <tr><td>Lat</td><td style="text-align:center">Chapter IV.</td></tr>
@@ -599,12 +603,17 @@ class TestLibraryBuilders(unittest.TestCase):
         )
         dei, pastor = mag_bld._extract_vatican_i_sections(sample_xml)
         self.assertEqual(
-            [it["text"] for it in dei],
+            [(it["type"], it["text"]) for it in dei],
             [
-                "Dogmatic Constitution on the Catholic Faith.",
-                "Chapter II.",
-                "Of Revelation.",
-                "The same holy Mother Church holds and teaches. And it continues cleanly without breaking.",
+                ("heading", "Dogmatic Constitution on the Catholic Faith."),
+                ("text", "Published in the Third Session held April 24, 1870."),
+                ("heading", "PIUS, BISHOP, SERVANT OF THE SERVANTS OF GOD."),
+                ("heading", "Chapter II."),
+                ("heading", "Of Revelation."),
+                (
+                    "text",
+                    "The same holy Mother Church holds and teaches. And it continues cleanly without breaking.",
+                ),
             ],
         )
         self.assertFalse(any("Rom. i. 20" in it["text"] for it in dei))
@@ -618,6 +627,7 @@ class TestLibraryBuilders(unittest.TestCase):
             ],
         )
         self.assertIn("true and good", pastor[2]["text"])
+        self.assertIn("is not withheld.'", pastor[2]["text"])
 
         # Verify actual generated asset on disk
         v1_path = os.path.join(
@@ -638,10 +648,15 @@ class TestLibraryBuilders(unittest.TestCase):
             "reaching from end to end mightily, and ordering all things sweetly",
             dei_items[14]["text"],
         )
+        self.assertEqual(dei_items[44]["text"], "Of Revelation.")
+        self.assertFalse(
+            any(it["text"] == "Of Revelations." for it in dei_items),
+            "Plural typo 'Of Revelations.' should be normalized to 'Of Revelation.'",
+        )
         self.assertIn("true and good", " ".join(it["text"] for it in dei_items))
         self.assertNotIn("true aud good", " ".join(it["text"] for it in dei_items))
 
-        # Pastor Aeternus has Chapters I..IV in order and restored Papal Infallibility text
+        # Pastor Aeternus has Chapters I..IV in order, closed Gregory quote, and ex cathedra text
         pastor_chapters = [
             it["text"]
             for it in pastor_items
@@ -651,27 +666,38 @@ class TestLibraryBuilders(unittest.TestCase):
             pastor_chapters,
             ["Chapter I.", "Chapter II.", "Chapter III.", "Chapter IV."],
         )
+        self.assertIn("is not withheld.'", pastor_items[16]["text"])
         self.assertIn(
             "ex cathedra",
             " ".join(it["text"] for it in pastor_items).lower(),
         )
 
-        # No leaked bare footnotes and every prose paragraph ends with terminal punctuation
+        # No leaked bare footnotes, balanced single quotes, and every prose paragraph ends cleanly
+        footnote_re = re.compile(
+            r"^(?:Rom|Heb|Wisd|John|Matt|Luke|Mark|Isaiah|2 Peter|1 Cor|2 Cor|Coloss)\.\s+[ivx]+\."
+        )
         for sec in v1["sections"]:
-            for it in sec["content"]:
+            for idx, it in enumerate(sec["content"]):
                 txt = it["text"]
                 self.assertIsNone(
-                    re.match(r"^(Rom|Heb|Wisd|John|Matt|Luke|1 Cor)\.\s+[ivx]+\.", txt),
-                    f"Leaked bare footnote in {sec['id']}: {txt}",
+                    footnote_re.match(txt),
+                    f"Leaked bare footnote in {sec['id']}[{idx}]: {txt}",
                 )
                 self.assertFalse(
                     txt.startswith("From Sermon ") or txt.startswith("From the Acts "),
-                    f"Leaked editorial footnote in {sec['id']}: {txt}",
+                    f"Leaked editorial footnote in {sec['id']}[{idx}]: {txt}",
+                )
+                # Strip intra-word apostrophes (e.g. Lord's) before checking balanced quotes
+                quote_only = re.sub(r"(?<=\w)'(?=\w)", "", txt)
+                self.assertEqual(
+                    quote_only.count("'") % 2,
+                    0,
+                    f"Unbalanced single quotes in {sec['id']}[{idx}]: {txt}",
                 )
                 if it["type"] == "text":
                     self.assertTrue(
                         txt.endswith((".", "!", "?", "'", '"', "”", ")")),
-                        f"Truncated paragraph in {sec['id']}: {txt[-60:]}",
+                        f"Truncated paragraph in {sec['id']}[{idx}]: {txt[-60:]}",
                     )
 
 
