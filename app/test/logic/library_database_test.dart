@@ -784,5 +784,63 @@ void main() {
         );
       },
     );
+
+    test(
+      'loads all 20 gzipped Josephus Antiquities books and resolves official Dead Sea Scrolls web archive volumes',
+      () async {
+        final josephus = LibraryCatalog.findBookById('josephus_antiquities');
+        expect(josephus, isNotNull);
+        expect(josephus!.isWeb, isFalse);
+        expect(josephus.category, equals('Historical Sources'));
+        expect(josephus.volumes, hasLength(20));
+
+        for (final vol in josephus.volumes!) {
+          final parsed = await LibraryHelper.loadBookData(vol.assetPath);
+          expect(parsed.sections, isNotEmpty, reason: 'Empty ${vol.volumeKey}');
+          expect(parsed.author, contains('Flavius Josephus'));
+        }
+
+        // Verify Book XVIII Ch. 3 (Testimonium Flavianum) & Book XX Ch. 9 (James)
+        final b18 = await LibraryHelper.loadBookData(
+          'assets/catechism/json/josephus_antiquities_book18.json.gz',
+        );
+        final ch3 = b18.sections.firstWhere(
+          (s) => s.id == 'sec_josephus_antiquities_b18_3',
+        );
+        expect(
+          ch3.content[2].text,
+          contains('Now there was about this time Jesus'),
+        );
+        // Ensure Gutenberg footnote superscripts were cleanly stripped
+        expect(ch3.content[2].text, isNot(contains('cross, 9')));
+
+        final b20 = await LibraryHelper.loadBookData(
+          'assets/catechism/json/josephus_antiquities_book20.json.gz',
+        );
+        final ch9 = b20.sections.firstWhere(
+          (s) => s.id == 'sec_josephus_antiquities_b20_9',
+        );
+        expect(
+          ch9.content.first.text,
+          contains('brother of Jesus, who was called Christ'),
+        );
+
+        // Verify Dead Sea Scrolls official HTTPS web archive entry
+        final dss = LibraryCatalog.findBookById('dead_sea_scrolls');
+        expect(dss, isNotNull);
+        expect(dss!.isWeb, isTrue);
+        expect(dss.category, equals('Historical Sources'));
+        expect(dss.webUrl, startsWith('https://www.deadseascrolls.org.il/'));
+        expect(dss.volumes, hasLength(6));
+        for (final vol in dss.volumes!) {
+          final webTarget = dss.resolveWebTarget(volumeKey: vol.volumeKey);
+          expect(webTarget, isNotNull);
+          expect(
+            webTarget!.url,
+            startsWith('https://www.deadseascrolls.org.il/'),
+          );
+        }
+      },
+    );
   });
 }

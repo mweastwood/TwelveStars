@@ -50,6 +50,10 @@ class LibraryCatalog {
       kVaticanIIDocumentsVolumes;
   static const List<BaltimoreVolume> modernEncyclicalsVolumes =
       kModernEncyclicalsVolumes;
+  static const List<BaltimoreVolume> josephusAntiquitiesVolumes =
+      kJosephusAntiquitiesVolumes;
+  static const List<BaltimoreVolume> deadSeaScrollsVolumes =
+      kDeadSeaScrollsVolumes;
 
   static const List<LibraryBookItem> _catalog = kLibraryCatalog;
 

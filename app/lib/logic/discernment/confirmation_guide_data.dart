@@ -90,15 +90,27 @@ class ConfirmationMassStep {
   });
 }
 
-/// A single plain-English argument for the existence of God paired with what it
-/// reveals about God's nature and a direct link into Twelve Stars' Library.
+/// The three sequential stages of the classic Catholic apologetic progression
+/// inside Section 3 ("Faith & Reason") of the Confirmation Discernment Hub.
+enum ConfirmationApologeticStage { godExists, whyChristianity, whyCatholicism }
+
+/// A single apologetic entry anchored by a verbatim primary-source quote,
+/// minimal factual context, a secondary witness/takeaway, an optional direct
+/// Scripture link, optional Saint profile link, and a direct Library deep-link.
 class GodArgumentEntry {
   final String id;
   final String shortLabel;
   final String title;
   final String? workTitle;
+  final String? question;
+  final String? primaryQuote;
+  final String? primaryQuoteAttribution;
   final String summary;
   final String whatWeLearn;
+  final BiblePassageLink? bibleLink;
+  final String? bibleLabel;
+  final String? saintId;
+  final String? saintActionLabel;
   final ConfirmationLibraryLink libraryLink;
 
   const GodArgumentEntry({
@@ -106,8 +118,15 @@ class GodArgumentEntry {
     required this.shortLabel,
     required this.title,
     this.workTitle,
+    this.question,
+    this.primaryQuote,
+    this.primaryQuoteAttribution,
     required this.summary,
     required this.whatWeLearn,
+    this.bibleLink,
+    this.bibleLabel,
+    this.saintId,
+    this.saintActionLabel,
     required this.libraryLink,
   });
 }
@@ -444,15 +463,19 @@ class ConfirmationGuideData {
           id: 'aquinas_motion',
           shortLabel: '1. Motion',
           title: 'The First Way: Change (The Unmoved Mover)',
+          primaryQuote:
+              '“It is certain, and evident to our senses, that in the world some '
+              'things are in motion... Therefore it is necessary to arrive at a '
+              'first mover, put in motion by no other; and this everyone '
+              'understands to be God.”',
+          primaryQuoteAttribution:
+              'St. Thomas Aquinas, Summa Theologiae I, q. 2, a. 3',
           summary:
-              'Things around us are constantly changing from potential to '
-              'actual — a cold mug only warms up because something already hot '
-              'heats it. A chain of purely borrowed movers cannot start '
-              'itself; there must be an Unchanged Source of all change.',
+              'Nothing shifts from potentiality to actuality by itself; a chain '
+              'of dependent movers requires an Unmoved First Mover.',
           whatWeLearn:
-              'God is not one more domino inside the universe — He is Pure '
-              'Actuality, actively sustaining every moment of existence right '
-              'now.',
+              'God is Pure Actuality — not one more moving part inside the '
+              'universe, but the sustaining source of all change.',
           libraryLink: ConfirmationLibraryLink(
             id: 'summa_i_q2_a3_motion',
             bookId: 'summa_theologiae',
@@ -467,14 +490,20 @@ class ConfirmationGuideData {
           id: 'aquinas_cause',
           shortLabel: '2. Cause',
           title: 'The Second Way: First Efficient Cause',
+          primaryQuote:
+              '“There is no case known (neither is it, indeed, possible) in '
+              'which a thing is found to be the efficient cause of itself; for '
+              'so it would be prior to itself, which is impossible... Therefore '
+              'it is necessary to admit a first efficient cause, to which '
+              'everyone gives the name of God.”',
+          primaryQuoteAttribution:
+              'St. Thomas Aquinas, Summa Theologiae I, q. 2, a. 3',
           summary:
-              'Every dependent cause relies on something else to operate right '
-              'now — like a lamp depending on wiring, depending on a power '
-              'plant. Remove a First Uncaused Cause and nothing downstream '
-              'could act or exist at all.',
+              'Ordered series of simultaneous causes cannot stretch back '
+              'infinitely without an uncaused First Cause.',
           whatWeLearn:
-              'God is the independent foundation behind every law of physics, '
-              'every star, and every breath we take.',
+              'God is the uncaused foundation sustaining every secondary cause '
+              'in nature right now.',
           libraryLink: ConfirmationLibraryLink(
             id: 'summa_i_q2_a3_cause',
             bookId: 'summa_theologiae',
@@ -489,14 +518,18 @@ class ConfirmationGuideData {
           id: 'aquinas_contingency',
           shortLabel: '3. Necessity',
           title: 'The Third Way: Contingency & Necessity',
+          primaryQuote:
+              '“We find in nature things that are possible to be and not to be... '
+              'Therefore, if everything is possible not to be, then at one time '
+              'there could have been nothing in existence. Now if this were '
+              'true, even now there would be nothing in existence.”',
+          primaryQuoteAttribution:
+              'St. Thomas Aquinas, Summa Theologiae I, q. 2, a. 3',
           summary:
-              'Everything we see — trees, planets, you and me — comes into '
-              'being and can pass away; none of us had to exist. If every '
-              'single thing in reality were optional (“contingent”), nothing '
-              'would explain why anything exists instead of pure nothingness.',
+              'Contingent beings that come into existence and perish point to a '
+              'Necessary Being that exists of itself.',
           whatWeLearn:
-              'God is the one Necessary Being whose very essence is to exist '
-              '(“I AM WHO AM”, Exodus 3:14).',
+              'God is Necessary Being itself — “I AM WHO AM” (Exodus 3:14).',
           libraryLink: ConfirmationLibraryLink(
             id: 'summa_i_q2_a3_contingency',
             bookId: 'summa_theologiae',
@@ -511,14 +544,19 @@ class ConfirmationGuideData {
           id: 'aquinas_perfection',
           shortLabel: '4. Perfection',
           title: 'The Fourth Way: Degrees of Goodness & Truth',
+          primaryQuote:
+              '“Among beings there are some more and some less good, true, '
+              'noble and the like. But ‘more’ and ‘less’ are predicated of '
+              'different things, according as they resemble in their different '
+              'ways something which is the maximum.”',
+          primaryQuoteAttribution:
+              'St. Thomas Aquinas, Summa Theologiae I, q. 2, a. 3',
           summary:
-              'We instinctively recognize that some actions are genuinely '
-              'more just, truthful, or noble than others. Measuring “more” and '
-              '“less” points toward a real, ultimate standard of Goodness and '
-              'Truth itself.',
+              'Objective degrees of goodness, truth, and nobility imply a '
+              'supreme standard from which all lesser goods derive.',
           whatWeLearn:
-              'God is not merely “a good person” — He is Goodness, Truth, and '
-              'Beauty itself, the source of every virtue we admire.',
+              'God is not merely one good being among others — He is Goodness, '
+              'Truth, and Being itself.',
           libraryLink: ConfirmationLibraryLink(
             id: 'summa_i_q2_a3_perfection',
             bookId: 'summa_theologiae',
@@ -533,14 +571,18 @@ class ConfirmationGuideData {
           id: 'aquinas_design',
           shortLabel: '5. Design',
           title: 'The Fifth Way: Governance & Purpose',
+          primaryQuote:
+              '“Now whatever lacks intelligence cannot move towards an end, '
+              'unless it be directed by some being endowed with knowledge and '
+              'intelligence; as the arrow is shot to its mark by the archer.”',
+          primaryQuoteAttribution:
+              'St. Thomas Aquinas, Summa Theologiae I, q. 2, a. 3',
           summary:
-              'Even non-conscious things — electrons, DNA, gravity — act with '
-              'remarkable regularity toward ordered ends. Just as an arrow '
-              'only hits a target because an archer directs it, cosmic order '
-              'points to a guiding Intelligence.',
+              'Unconscious natural bodies consistently act toward ordered ends, '
+              'pointing to a directing Intelligence.',
           whatWeLearn:
-              'The universe is not random noise; it reflects a Supreme Mind '
-              'who knows, orders, and wills your existence.',
+              'Cosmic order reflects a Supreme Mind who knows and governs all '
+              'creation.',
           libraryLink: ConfirmationLibraryLink(
             id: 'summa_i_q2_a3_design',
             bookId: 'summa_theologiae',
@@ -564,15 +606,18 @@ class ConfirmationGuideData {
           id: 'anselm_ontological',
           shortLabel: 'Ontological',
           title: 'The Ontological Argument (Perfection Itself)',
+          primaryQuote:
+              '“And indeed, we believe that you are a being than which nothing '
+              'greater can be conceived... And it assuredly exists so truly, '
+              'that it cannot be conceived not to exist.”',
+          primaryQuoteAttribution:
+              'St. Anselm of Canterbury, Proslogion, Ch. 2–3',
           summary:
-              'Anselm defines God as “that than which nothing greater can be '
-              'conceived.” Even a skeptic grasps that idea — yet a being who '
-              'exists only in your imagination is smaller than one who truly '
-              'exists in reality.',
+              'A being existing only in the mind is lesser than one existing in '
+              'reality; therefore the greatest conceivable being must exist.',
           whatWeLearn:
-              'God is not a giant superhero floating inside the universe. If '
-              'someone imagines an old man in the clouds, that is not the '
-              'infinite Being Catholics worship.',
+              'God is not a finite creature inside the universe — He is '
+              'infinite perfection itself.',
           libraryLink: ConfirmationLibraryLink(
             id: 'anselm_proslogion_ch2',
             bookId: 'anselm_proslogion',
@@ -594,15 +639,19 @@ class ConfirmationGuideData {
           id: 'augustine_restless_heart',
           shortLabel: 'Restless Heart',
           title: 'The Argument from Infinite Desire (The Restless Heart)',
+          primaryQuote:
+              '“You move us to delight in praising You; for You have made us '
+              'for Yourself, and our hearts are restless until they rest in '
+              'You.”',
+          primaryQuoteAttribution:
+              'St. Augustine of Hippo, Confessions I.1 (AD 397)',
           summary:
-              'After years searching for truth through pleasure, ambition, and '
-              'rival philosophies, Augustine realized no finite good ever '
-              'satisfies the human soul. Even our desire to seek and praise '
-              'God is stirred up by God Himself.',
+              'In Book X.6 he adds: “I asked the earth; and it answered, I am '
+              'not He... I asked the heavens, the sun, moon, and stars: '
+              'Neither, say they, are we the God whom you seek.”',
           whatWeLearn:
-              'Your hunger for infinite love, justice, and meaning is not a '
-              'flaw — it is a compass pointing home: “You have made us for '
-              'Yourself, and our heart is restless until it rests in You.”',
+              'No finite creature satisfies the soul’s longing for infinite '
+              'truth and love.',
           libraryLink: ConfirmationLibraryLink(
             id: 'augustine_confessions_b1',
             bookId: 'augustine_confessions',
@@ -627,14 +676,19 @@ class ConfirmationGuideData {
           shortLabel: '1. Footprints',
           title: 'Footprints of God in Creation',
           workTitle: 'The Mind’s Road to God — Stage I',
+          primaryQuote:
+              '“Considering created things in their weight, number, and '
+              'measure, we perceive that they are vestiges of the Creator... '
+              'power in the magnitude and vastness of things, wisdom in their '
+              'beauty and variety, and goodness in their utility and bounty.”',
+          primaryQuoteAttribution:
+              'St. Bonaventure, Itinerarium Mentis in Deum I.11 (1259)',
           summary:
-              'Every created thing bears weight, number, and measure — leaving '
-              'the Creator’s “vestiges” (footprints) across the universe. '
-              'Vastness reveals His power, beauty and variety reveal His '
-              'wisdom, and abundance reveals His goodness.',
+              'Written on Mount La Verna, tracing the Creator’s power, wisdom, '
+              'and goodness directly through the visible universe.',
           whatWeLearn:
-              'Nature is not dead matter — it is a bright mirror through which '
-              'the Creator invites your mind and heart to climb toward Him.',
+              'Creation is a mirror of God’s power, wisdom, and generosity '
+              '(Wisdom 11:21).',
           libraryLink: ConfirmationLibraryLink(
             id: 'bonaventure_vestiges_link',
             bookId: 'bonaventure_minds_road_to_god',
@@ -649,14 +703,17 @@ class ConfirmationGuideData {
           shortLabel: '2. Pure Being',
           title: 'The Light of Pure Being (“I AM WHO AM”)',
           workTitle: 'The Mind’s Road to God — Stage V',
+          primaryQuote:
+              '“For Being itself is so primary, simple, absolute, and necessary '
+              'that it cannot even be conceived not to be. Non-being is only '
+              'understood through the privation of being, just as darkness is '
+              'only understood through the absence of light.”',
+          primaryQuoteAttribution:
+              'St. Bonaventure, Itinerarium Mentis in Deum V.3 (1259)',
           summary:
-              'Non-being can only be understood as the absence of being — just '
-              'as darkness only makes sense as the absence of light. Pure, '
-              'eternal Being is the first light of the mind; we miss Him only '
-              'as a bat’s eyes are dazzled by the noon sun.',
+              'Even denying existence presupposes the concept of Pure Being.',
           whatWeLearn:
-              'God is not hard to find because He is distant or obscure — He '
-              'is Pure Being itself, closer to your mind than anything else.',
+              'God is Pure Being itself — the first light of the intellect.',
           libraryLink: ConfirmationLibraryLink(
             id: 'bonaventure_being_link',
             bookId: 'bonaventure_minds_road_to_god',
@@ -679,16 +736,20 @@ class ConfirmationGuideData {
           id: 'gregory_lute',
           shortLabel: 'The Lute',
           title: 'The Lute & the Lutemaker',
+          primaryQuote:
+              '“Now our very eyes and the Law of Nature teach us that God '
+              'exists and that He is the Efficient and Maintaining Cause of all '
+              'things... For how could this Universe have come into being or '
+              'been put together, unless God had called it into existence, and '
+              'held it together?”',
+          primaryQuoteAttribution:
+              'St. Gregory of Nazianzus, Oration 28, Ch. 6 (AD 380)',
           summary:
-              'Anyone who sees a finely crafted lute or hears its melody '
-              'immediately knows there is a lutemaker and a musician, even '
-              'without seeing them. In the same way, our eyes and natural '
-              'reason look at the stability and harmony of the cosmos and '
-              'recognize its unseen Author.',
+              'He compares the cosmos to a well-made lute whose music reveals '
+              'both a lutemaker and a musician even when unseen.',
           whatWeLearn:
-              'Reason reliably points to the Creator who makes and preserves '
-              'everything — yet God is infinitely greater than any sketch we '
-              'imagine, which is why we also need the Holy Spirit (1 Cor 2:10).',
+              'Natural reason recognizes the Creator through visible cosmic '
+              'order.',
           libraryLink: ConfirmationLibraryLink(
             id: 'gregory_oration2_ch6',
             bookId: 'gregory_theological_orations',
@@ -712,15 +773,20 @@ class ConfirmationGuideData {
           id: 'damascene_harmony',
           shortLabel: 'Cosmic Harmony',
           title: 'Mutability & Cosmic Harmony',
+          primaryQuote:
+              '“All things, that exist, are either created or uncreated. If, '
+              'then, things are created, it follows that they are also wholly '
+              'mutable... And even the very continuity of the creation, and its '
+              'preservation and government, teach us that there does exist a '
+              'Deity.”',
+          primaryQuoteAttribution:
+              'St. John of Damascus, De Fide Orthodoxa I.3 (8th cent.)',
           summary:
-              'Everything in the cosmos is changeable and therefore created — '
-              'pointing to an Uncreated, Unchanging Creator. Even opposing '
-              'elements like fire, water, earth, and air hold together in one '
-              'habitable world instead of tearing apart by chance.',
+              'Opposing elements — fire, water, air, and earth — remain united '
+              'in one ordered world rather than tearing apart.',
           whatWeLearn:
-              'Creation is not an accident of blind chaos — it is actively '
-              'held together by one wise, eternal Creator who also implanted '
-              'an innate awareness of Himself in every human soul.',
+              'A mutable universe requires an uncreated, unchanging Creator who '
+              'holds it together.',
           libraryLink: ConfirmationLibraryLink(
             id: 'damascene_orthodox_b1_ch3',
             bookId: 'john_damascene_orthodox_faith',
@@ -743,16 +809,18 @@ class ConfirmationGuideData {
           id: 'vatican_i_natural_reason',
           shortLabel: 'Natural Reason',
           title: 'Knowing God by the Natural Light of Reason',
+          primaryQuote:
+              '“The same holy Mother Church holds and teaches that God, the '
+              'beginning and end of all things, may be certainly known by the '
+              'natural light of human reason, by means of created things.”',
+          primaryQuoteAttribution:
+              'First Vatican Council, Dei Filius, Ch. 2 (1870)',
           summary:
-              'The Catholic Church solemnly teaches that the one true God, our '
-              'Creator and Lord, can be known with certainty through created '
-              'things by the natural light of human reason — while divine '
-              'revelation helps everyone grasp these truths easily, with firm '
-              'assurance, and without error.',
+              'Citing Romans 1:20, the Council defines that human reason can '
+              'genuinely know God’s existence from creation.',
           whatWeLearn:
-              'Catholicism never asks for “blind faith.” Reason can genuinely '
-              'reach God on its own, and grace builds on top of reason rather '
-              'than replacing it.',
+              'Catholic doctrine rejects “blind faith”: reason reaches God, and '
+              'revelation builds upon reason.',
           libraryLink: ConfirmationLibraryLink(
             id: 'vatican_i_dei_filius_ch2',
             bookId: 'vatican_i_constitutions',
@@ -777,20 +845,23 @@ class ConfirmationGuideData {
           shortLabel: '1. Reason',
           title: 'The Argument from Reason (The Suicide of Thought)',
           workTitle: 'Orthodoxy (1908), Ch. III',
+          primaryQuote:
+              '“There is a thought that stops thought. That is the only '
+              'thought that ought to be stopped... If evolution destroys '
+              'anything, it does not destroy religion but rationalism.”',
+          primaryQuoteAttribution:
+              'G. K. Chesterton, Orthodoxy, Ch. III (1908)',
           summary:
-              'Written on his journey into the Catholic Church (received 1922): '
-              'if human thoughts were purely blind collisions of atoms shaped '
-              'only for survival, materialism would undermine the validity of '
-              'thinking itself — leaving no reason to trust our own reasoning, '
-              'even when arguing against God.',
+              'Written on his road to Catholicism (received 1922): pure '
+              'materialism undercuts our trust in human thought itself.',
           whatWeLearn:
-              'Faith is not turning off your brain; believing in a rational '
-              'Creator is what makes logic, science, and honest inquiry '
-              'trustworthy.',
+              'Trusting logic and science presupposes a rational Mind behind '
+              'the universe.',
           libraryLink: ConfirmationLibraryLink(
             id: 'chesterton_orthodoxy_ch3',
             bookId: 'chesterton_orthodoxy',
             sectionId: 'ch_3',
+            itemIndex: 8,
             label: 'Read Orthodoxy Ch. III',
             subtitle: 'Chapter III — The Suicide of Thought',
           ),
@@ -800,19 +871,22 @@ class ConfirmationGuideData {
           shortLabel: '2. Wonder',
           title: 'The Argument from Wonder & Gratitude',
           workTitle: 'Orthodoxy (1908), Ch. IV',
+          primaryQuote:
+              '“I felt in my bones; first, that this world does not explain '
+              'itself... Second, I came to feel as if magic must have a '
+              'meaning, and meaning must have some one to mean it. There was '
+              'something personal in the world, as in a work of art.”',
+          primaryQuoteAttribution: 'G. K. Chesterton, Orthodoxy, Ch. IV (1908)',
           summary:
-              'Why is the sky blue, why does the sun rise every morning, and '
-              'why do we feel a deep urge to thank someone when life is '
-              'beautiful? Chesterton argued that existence looks less like a '
-              'dead machine and more like a gift from a joyful Maker.',
+              'Existence feels less like an accidental machine than a gift '
+              'calling forth gratitude toward a Maker.',
           whatWeLearn:
-              'God does not sustain the universe out of boredom or bare duty — '
-              'creation is an intentional gift, and gratitude is the truest '
-              'response to reality.',
+              'Creation bears the mark of personal intention, not blind chance.',
           libraryLink: ConfirmationLibraryLink(
             id: 'chesterton_orthodoxy_ch4',
             bookId: 'chesterton_orthodoxy',
             sectionId: 'ch_4',
+            itemIndex: 32,
             label: 'Read Orthodoxy Ch. IV',
             subtitle: 'Chapter IV — The Ethics of Elfland',
           ),
@@ -822,16 +896,21 @@ class ConfirmationGuideData {
           shortLabel: '3. Humanity',
           title: 'The Man in the Cave (“Art Is the Signature of Man”)',
           workTitle: 'The Everlasting Man (1925), Part I, Ch. I',
+          primaryQuote:
+              '“It is the simple truth that man does differ from the brutes in '
+              'kind and not in degree; and the proof of it is here; that it '
+              'sounds like a truism to say that the most primitive man drew a '
+              'picture of a monkey, and that it sounds like a joke to say that '
+              'the most intelligent monkey drew a picture of a man... Art is '
+              'the signature of man.”',
+          primaryQuoteAttribution:
+              'G. K. Chesterton, The Everlasting Man I.1 (1925)',
           summary:
-              'Written after his conversion to Catholicism: prehistoric people '
-              'painted reindeer on cave walls simply for the joy of beauty, '
-              'yet no animal has ever drawn a picture of a man. Humanity is '
-              'different in kind, not merely degree — a creator as well as a '
-              'creature.',
+              'Written after his conversion to Catholicism: prehistoric cave '
+              'art reveals a sharp qualitative gap between humanity and beasts.',
           whatWeLearn:
-              'You are not an accidental smart animal; your capacity for art, '
-              'meaning, humor, and worship reflects being made in the image of '
-              'the Creator.',
+              'Human creativity and worship reflect being made in the image of '
+              'the Creator (Genesis 1:27).',
           libraryLink: ConfirmationLibraryLink(
             id: 'chesterton_everlasting_man_ch1',
             bookId: 'chesterton_everlasting_man',
@@ -844,6 +923,824 @@ class ConfirmationGuideData {
       ],
     ),
   ];
+
+  // ---------------------------------------------------------------------------
+  // Step 2: Why Is Christianity True? (Historical & Patristic Case)
+  // ---------------------------------------------------------------------------
+
+  static const List<({String id, String label, BiblePassageLink link})>
+  christianityBibleLinks = [
+    (
+      id: '1cor_15_3_8',
+      label: '1 Cor 15:3–8',
+      link: BiblePassageLink(
+        bookName: '1 Corinthians',
+        chapter: 15,
+        startVerse: 3,
+        endVerse: 8,
+      ),
+    ),
+    (
+      id: 'isa_53_3_7',
+      label: 'Isaiah 53:3–7',
+      link: BiblePassageLink(
+        bookName: 'Isaiah',
+        chapter: 53,
+        startVerse: 3,
+        endVerse: 7,
+      ),
+    ),
+    (
+      id: 'luke_3_1_2',
+      label: 'Luke 3:1–2',
+      link: BiblePassageLink(
+        bookName: 'Luke',
+        chapter: 3,
+        startVerse: 1,
+        endVerse: 2,
+      ),
+    ),
+  ];
+
+  static const List<GodThinkerGroup> christianityPillars = [
+    GodThinkerGroup(
+      id: 'josephus_tacitus',
+      tabLabel: 'Josephus & Tacitus',
+      author: 'Flavius Josephus (AD 93) & Tacitus (AD 116)',
+      workTitle: 'Antiquities 18.3.3, 20.9.1 · Annals 15.44',
+      icon: Icons.history_edu_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'christ_josephus_tacitus',
+          shortLabel: 'Outside Historians',
+          question: '“Do any non-Christian historians confirm Jesus existed?”',
+          title: 'Independent 1st-Century Historians Confirm the Gospel Core',
+          primaryQuote:
+              '“Now there was about this time Jesus, a wise man... for he was '
+              'a doer of wonderful works, a teacher of such men as receive the '
+              'truth with pleasure... And when Pilate, at the suggestion of '
+              'the principal men amongst us, had condemned him to the cross, '
+              'those that loved him at the first did not forsake him... And '
+              'the tribe of Christians, so named from him, are not extinct at '
+              'this day.”',
+          primaryQuoteAttribution:
+              'Flavius Josephus, Antiquities of the Jews 18.3.3 (AD 93, Trans. Whiston)',
+          summary:
+              'In Antiquities 20.9.1 Josephus also records the stoning of '
+              '“the brother of Jesus, who was called Christ, whose name was '
+              'James,” and in 18.5.2 the execution of John the Baptist.',
+          whatWeLearn:
+              'Roman senator Tacitus (Annals 15.44, AD 116): “Christus, from '
+              'whom the name had its origin, suffered the extreme penalty '
+              'during the reign of Tiberius at the hands of one of our '
+              'procurators, Pontius Pilatus.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'Luke',
+            chapter: 3,
+            startVerse: 1,
+            endVerse: 2,
+          ),
+          bibleLabel: 'Luke 3:1–2',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'josephus_antiquities_18_3',
+            bookId: 'josephus_antiquities',
+            volumeKey: 'book18',
+            sectionId: 'sec_josephus_antiquities_b18_3',
+            itemIndex: 2,
+            label: 'Read Josephus · Antiquities 18.3',
+            subtitle:
+                'Flavius Josephus · Testimonium Flavianum (Book XVIII, Ch. 3)',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'dead_sea_scrolls',
+      tabLabel: 'Dead Sea Scrolls',
+      author: 'Qumran Caves (1947) · St. Justin Martyr (AD 155)',
+      workTitle: 'Qumran Isaiah Scrolls (1QIsa-a & 1Q8, c. 125–50 BC)',
+      icon: Icons.article_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'christ_dead_sea_scrolls',
+          shortLabel: 'Dead Sea Scrolls',
+          question:
+              '“Did Christians edit Old Testament prophecies after Jesus died?”',
+          title: 'The Dead Sea Scrolls Prove Prophecy Predates Christ',
+          primaryQuote:
+              '“But he was wounded for our iniquities, he was bruised for our '
+              'sins: the chastisement of our peace was upon him, and by his '
+              'bruises we are healed.”',
+          primaryQuoteAttribution:
+              'Isaiah 53:5 (Douay-Rheims · preserved in Qumran Isaiah scrolls)',
+          summary:
+              'Discovered at Qumran in 1947, pre-Christian Cave 1 Isaiah '
+              'manuscripts — the Great Isaiah Scroll (1QIsa-a, ~125 BC) and '
+              '1Q8 (1QIsa-b) — preserve Isaiah 53 over a century before Christ.',
+          whatWeLearn:
+              'St. Justin Martyr (First Apology 31, AD 155): “In these books, '
+              'then, of the prophets we found Jesus our Christ foretold as '
+              'coming, born of a virgin... and crucified, and dying, and '
+              'rising again, and ascending into heaven.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'Isaiah',
+            chapter: 53,
+            startVerse: 3,
+            endVerse: 7,
+          ),
+          bibleLabel: 'Isaiah 53:3–7',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'dead_sea_scrolls_isaiah',
+            bookId: 'dead_sea_scrolls',
+            volumeKey: 'isaiah_1q8',
+            label: 'Explore Qumran Isaiah (1Q8)',
+            subtitle:
+                'Israel Antiquities Authority · Qumran Cave 1 Isaiah (1Q8 / 1QIsa-b)',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'resurrection',
+      tabLabel: 'The Resurrection',
+      author: 'St. Paul (AD 55) & St. Athanasius (AD 318)',
+      workTitle: '1 Corinthians 15:3–8 · On the Incarnation, Ch. 29',
+      icon: Icons.wb_sunny_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'christ_resurrection',
+          shortLabel: 'Resurrection',
+          question: '“How do we know Jesus actually rose from the dead?”',
+          title: 'The Empty Tomb & Fearless Eyewitnesses',
+          primaryQuote:
+              '“For I delivered unto you first of all, which I also received: '
+              'how that Christ died for our sins, according to the scriptures: '
+              'And that he was buried, and that he rose again the third day... '
+              'And that he was seen by Cephas; and after that by the eleven. '
+              'Then he was seen by more than five hundred brethren at once.”',
+          primaryQuoteAttribution: 'St. Paul, 1 Corinthians 15:3–6 (c. AD 55)',
+          summary:
+              'Historians date this creed to within a few years of the '
+              'Crucifixion, naming living witnesses who could be questioned.',
+          whatWeLearn:
+              'St. Athanasius (On the Incarnation 29, AD 318): “Now if by the '
+              'sign of the Cross, and by faith in Christ, death is trampled '
+              'down, it must be evident before the tribunal of truth that it '
+              'is none other than Christ Himself that has displayed trophies '
+              'and triumphs over death.”',
+          bibleLink: BiblePassageLink(
+            bookName: '1 Corinthians',
+            chapter: 15,
+            startVerse: 3,
+            endVerse: 8,
+          ),
+          bibleLabel: '1 Cor 15:3–8',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'athanasius_incarnation_ch29',
+            bookId: 'athanasius_on_the_incarnation',
+            sectionId: 'sec_athanasius_incarnation_29',
+            itemIndex: 0,
+            label: 'Read On the Incarnation 29',
+            subtitle: 'St. Athanasius on Christ’s victory over death',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'who_is_jesus',
+      tabLabel: 'Who Is Jesus?',
+      author: 'G. K. Chesterton (1874–1936)',
+      workTitle: 'The Everlasting Man (1925), Part II, Ch. II',
+      icon: Icons.auto_stories_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'christ_trilemma',
+          shortLabel: 'The Trilemma',
+          question: '“Wasn’t Jesus just a great moral teacher?”',
+          title: 'Not Merely a Good Teacher',
+          primaryQuote:
+              '“It were better to rend our robes with a great cry against '
+              'blasphemy, like Caiaphas in the judgment, or to lay hold of the '
+              'man as a maniac possessed of devils... rather than to stand '
+              'stupidly debating fine shades of pantheism... when a strolling '
+              'carpenter’s apprentice said calmly and almost carelessly, like '
+              'one looking over his shoulder: ‘Before Abraham was, I am.’”',
+          primaryQuoteAttribution:
+              'G. K. Chesterton, The Everlasting Man II.2 (1925)',
+          summary:
+              'Jesus forgave sins in His own name, accepted worship, and spoke '
+              'the divine Name (“I AM”, John 8:58).',
+          whatWeLearn:
+              'Chesterton (same chapter): “The merely human Christ is a '
+              'made-up figure, a piece of artificial selection.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'John',
+            chapter: 8,
+            startVerse: 58,
+          ),
+          bibleLabel: 'John 8:58',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'chesterton_everlasting_riddles',
+            bookId: 'chesterton_everlasting_man',
+            sectionId: 'sec_12',
+            itemIndex: 13,
+            label: 'Read Everlasting Man II.2',
+            subtitle: 'Part II, Chapter II — The Riddles of the Gospel',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'why_the_cross',
+      tabLabel: 'Why the Cross?',
+      author: 'St. Anselm of Canterbury (1033–1109)',
+      workTitle: 'Cur Deus Homo (Why God Became Man), Book II, Ch. 6',
+      icon: Icons.favorite_border_rounded,
+      arguments: [
+        GodArgumentEntry(
+          id: 'christ_incarnation_cross',
+          shortLabel: 'Incarnation',
+          question: '“Why would God become human and suffer on a Cross?”',
+          title: 'God Enters Our Suffering to Heal Us',
+          primaryQuote:
+              '“If it be necessary, therefore, as it appears, that the '
+              'heavenly kingdom be made up of men, and this cannot be effected '
+              'unless the aforesaid satisfaction be made, which none but God '
+              'can make and none but man ought to make, it is necessary for '
+              'the God-man to make it.”',
+          primaryQuoteAttribution:
+              'St. Anselm of Canterbury, Cur Deus Homo II.6 (1098)',
+          summary:
+              'Only one who is truly human can stand for humanity, and only '
+              'one who is truly God can heal the infinite wound of sin.',
+          whatWeLearn:
+              'Philippians 2:7–8 (Douay-Rheims): “But emptied himself, taking '
+              'the form of a servant... He humbled himself, becoming obedient '
+              'unto death, even to the death of the cross.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'Philippians',
+            chapter: 2,
+            startVerse: 5,
+            endVerse: 11,
+          ),
+          bibleLabel: 'Phil 2:5–11',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'anselm_cur_deus_homo_b2_6',
+            bookId: 'anselm_cur_deus_homo',
+            volumeKey: 'book2',
+            sectionId: 'sec_anselm_cur_deus_b2_6',
+            itemIndex: 8,
+            label: 'Read Cur Deus Homo II.6',
+            subtitle: 'St. Anselm · Why redemption required the God-Man',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'world_transformed',
+      tabLabel: 'World Transformed',
+      author: 'St. Thomas Aquinas (1225–1274)',
+      workTitle: 'Summa Contra Gentiles, Book I, Ch. 6',
+      icon: Icons.public_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'christ_world_converted',
+          shortLabel: 'Conversion of Rome',
+          question: '“Isn’t Christianity just a cultural accident?”',
+          title: 'Twelve Unarmed Fishermen Overcame an Empire',
+          primaryQuote:
+              '“Without violence of arms, without promise of pleasures, and, '
+              'most wonderful thing of all, in the midst of the violence of '
+              'persecutors, a countless multitude, not only of the uneducated '
+              'but of the wisest men, flocked to the Christian faith.”',
+          primaryQuoteAttribution:
+              'St. Thomas Aquinas, Summa Contra Gentiles I.6 (c. 1260)',
+          summary:
+              'Preaching a crucified Savior through three centuries of '
+              'persecution, twelve disciples converted the Roman Empire.',
+          whatWeLearn:
+              'St. Thomas Aquinas (same chapter): “It would be more wonderful '
+              'than all other miracles, if without miraculous signs the world '
+              'had been induced by simple and low-born men to believe truths '
+              'so arduous, to do works so difficult, to hope for reward so '
+              'high.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'Acts',
+            chapter: 5,
+            startVerse: 38,
+            endVerse: 39,
+          ),
+          bibleLabel: 'Acts 5:38–39',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'aquinas_scg_b1_ch6',
+            bookId: 'summa_contra_gentiles',
+            volumeKey: 'book_1',
+            sectionId: 'b1_ch_6',
+            itemIndex: 0,
+            label: 'Read Summa Contra Gentiles I.6',
+            subtitle: 'St. Thomas Aquinas · Why faith is not foolishness',
+          ),
+        ),
+      ],
+    ),
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Step 3: Why the Catholic Church? (Biblical, Patristic & Miraculous Case)
+  // ---------------------------------------------------------------------------
+
+  static const List<({String id, String label, BiblePassageLink link})>
+  catholicismBibleLinks = [
+    (
+      id: 'matt_16_18_19',
+      label: 'Mt 16:18–19',
+      link: BiblePassageLink(
+        bookName: 'Matthew',
+        chapter: 16,
+        startVerse: 18,
+        endVerse: 19,
+      ),
+    ),
+    (
+      id: 'john_17_20_21',
+      label: 'Jn 17:20–21',
+      link: BiblePassageLink(
+        bookName: 'John',
+        chapter: 17,
+        startVerse: 20,
+        endVerse: 21,
+      ),
+    ),
+    (
+      id: '1tim_3_15',
+      label: '1 Tim 3:15',
+      link: BiblePassageLink(bookName: '1 Timothy', chapter: 3, startVerse: 15),
+    ),
+  ];
+
+  static const List<GodThinkerGroup> catholicismPillars = [
+    GodThinkerGroup(
+      id: 'founded_on_peter',
+      tabLabel: 'Founded on Peter',
+      author: 'Matthew 16:18–19 · Pope St. Clement of Rome (AD 96)',
+      workTitle: 'First Epistle of Clement, Ch. 42',
+      icon: Icons.key_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'catholic_peter_keys',
+          shortLabel: 'Rock & Keys',
+          question: '“Didn’t Jesus just start a general spiritual movement?”',
+          title: 'One Visible Church Built on Peter',
+          primaryQuote:
+              '“And I say to thee: That thou art Peter; and upon this rock I '
+              'will build my church, and the gates of hell shall not prevail '
+              'against it. And I will give to thee the keys of the kingdom of '
+              'heaven.”',
+          primaryQuoteAttribution: 'Matthew 16:18–19 (Douay-Rheims)',
+          summary:
+              'Writing from Rome in AD 96 while the Apostle John still lived, '
+              'Pope St. Clement intervened in Corinth appealing to apostolic '
+              'office.',
+          whatWeLearn:
+              'Pope St. Clement (1 Clement 42, AD 96): “The Apostles received '
+              'the Gospel for us from the Lord Jesus Christ... So preaching '
+              'everywhere in country and town, they appointed their '
+              'firstfruits, when they had proved them by the Spirit, to be '
+              'bishops and deacons unto them that should believe.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'Matthew',
+            chapter: 16,
+            startVerse: 18,
+            endVerse: 19,
+          ),
+          bibleLabel: 'Mt 16:18–19',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'first_clement_ch42',
+            bookId: 'first_clement_lightfoot',
+            sectionId: 'sec_first_clement_42',
+            itemIndex: 3,
+            label: 'Read 1 Clement Ch. 42',
+            subtitle: 'Pope St. Clement (AD 96) on Apostolic authority',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'apostolic_succession',
+      tabLabel: 'Apostolic Succession',
+      author: 'St. Irenaeus of Lyons (c. AD 180)',
+      workTitle: 'Against Heresies, Book III, Ch. 3',
+      icon: Icons.account_tree_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'catholic_irenaeus_succession',
+          shortLabel: 'Succession',
+          question: '“How do we know which church goes back to the Apostles?”',
+          title: 'An Unbroken Line of Bishops Since AD 33',
+          primaryQuote:
+              '“By indicating that tradition derived from the apostles, of the '
+              'very great, the very ancient, and universally known Church '
+              'founded and organized at Rome by the two most glorious '
+              'apostles, Peter and Paul... For it is a matter of necessity '
+              'that every Church should agree with this Church, on account of '
+              'its preeminent authority.”',
+          primaryQuoteAttribution:
+              'St. Irenaeus of Lyons, Against Heresies III.3.2 (c. AD 180)',
+          summary:
+              'St. Irenaeus — taught by St. Polycarp, disciple of the Apostle '
+              'John — then lists every Bishop of Rome in order from Peter '
+              'through Linus, Anacletus, and Clement down to his own day.',
+          whatWeLearn:
+              'St. Irenaeus (III.3.1): “We are in a position to reckon up '
+              'those who were by the apostles instituted bishops in the '
+              'Churches, and to demonstrate the succession of these men to '
+              'our own times.”',
+          bibleLink: BiblePassageLink(
+            bookName: '2 Timothy',
+            chapter: 2,
+            startVerse: 2,
+          ),
+          bibleLabel: '2 Tim 2:2',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'irenaeus_b3_ch3',
+            bookId: 'irenaeus_against_heresies',
+            volumeKey: 'book3',
+            sectionId: 'sec_irenaeus_book3_3',
+            itemIndex: 1,
+            label: 'Read Against Heresies III.3',
+            subtitle: 'St. Irenaeus · Unbroken succession of Rome’s bishops',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'four_marks',
+      tabLabel: 'The Four Marks',
+      author: 'St. Ignatius of Antioch (AD 107)',
+      workTitle: 'Epistle to the Smyrnaeans, Ch. 8 · Nicene Creed',
+      icon: Icons.church_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'catholic_four_marks',
+          shortLabel: 'Four Marks',
+          question: '“Aren’t all Christian denominations basically the same?”',
+          title: 'One, Holy, Catholic & Apostolic',
+          primaryQuote:
+              '“Wheresoever the bishop shall appear, there let the people be; '
+              'even as where Jesus may be, there is the universal [Greek: '
+              'katholikē] Church. It is not lawful apart from the bishop '
+              'either to baptize or to hold a love-feast.”',
+          primaryQuoteAttribution:
+              'St. Ignatius of Antioch, To the Smyrnaeans 8 (AD 107)',
+          summary:
+              'Written on his way to martyrdom in Rome by a direct disciple of '
+              'the Apostle John — the earliest surviving use of the name '
+              '“Catholic Church.”',
+          whatWeLearn:
+              'John 17:21: “That they all may be one, as thou, Father, in me, '
+              'and I in thee... that the world may believe that thou hast '
+              'sent me.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'John',
+            chapter: 17,
+            startVerse: 20,
+            endVerse: 21,
+          ),
+          bibleLabel: 'Jn 17:20–21',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'ignatius_smyrnaeans_ch8',
+            bookId: 'ignatius_epistles',
+            volumeKey: 'smyrnaeans',
+            sectionId: 'sec_ignatius_smyrnaeans_8',
+            itemIndex: 1,
+            label: 'Read Ignatius · Smyrnaeans 8',
+            subtitle: 'St. Ignatius of Antioch (AD 107) on the Catholic Church',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'real_presence',
+      tabLabel: 'Real Presence',
+      author: 'St. Justin Martyr (AD 155)',
+      workTitle: 'First Apology, Ch. 66 · John 6:51–58',
+      icon: Icons.local_fire_department_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'catholic_real_presence',
+          shortLabel: 'Eucharist',
+          question: '“Isn’t Communion just a symbol?”',
+          title: 'The Mass & Real Presence from the Very First Century',
+          primaryQuote:
+              '“For not as common bread and common drink do we receive these; '
+              'but... so likewise have we been taught that the food which is '
+              'blessed by the prayer of His word, and from which our blood and '
+              'flesh by transmutation are nourished, is the flesh and blood of '
+              'that Jesus who was made flesh.”',
+          primaryQuoteAttribution:
+              'St. Justin Martyr, First Apology 66 (AD 155)',
+          summary:
+              'Written to Emperor Antoninus Pius describing Sunday Mass in '
+              'Rome — echoing John 6:56 verbatim.',
+          whatWeLearn:
+              'John 6:56 (Douay-Rheims): “For my flesh is meat indeed: and my '
+              'blood is drink indeed.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'John',
+            chapter: 6,
+            startVerse: 51,
+            endVerse: 58,
+          ),
+          bibleLabel: 'Jn 6:51–58',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'justin_apology_ch66_eucharist',
+            bookId: 'justin_martyr_apologies',
+            volumeKey: 'first_apology',
+            sectionId: 'sec_justin_first_apology_66',
+            itemIndex: 0,
+            label: 'Read First Apology Ch. 66',
+            subtitle: 'St. Justin Martyr (AD 155) on the Eucharist',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'scripture_tradition',
+      tabLabel: 'Scripture & Tradition',
+      author: 'St. Vincent of Lérins (AD 434)',
+      workTitle: 'The Commonitory, Ch. 2 · 2 Thessalonians 2:14 [15]',
+      icon: Icons.menu_book_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'catholic_scripture_tradition',
+          shortLabel: 'Tradition',
+          question: '“Why isn’t the Bible alone (Sola Scriptura) enough?”',
+          title: 'Scripture, Living Tradition & Teaching Authority',
+          primaryQuote:
+              '“Moreover, in the Catholic Church itself, all possible care '
+              'must be taken, that we hold that faith which has been believed '
+              'everywhere, always, by all. For that is truly and in the '
+              'strictest sense Catholic, which, as the name itself and the '
+              'reason of the thing declare, comprehends all universally.”',
+          primaryQuoteAttribution:
+              'St. Vincent of Lérins, The Commonitory, Ch. 2 (AD 434)',
+          summary:
+              'In the previous paragraph St. Vincent notes that Arians, '
+              'Donatists, and Novatians all cited Scripture in conflicting '
+              'senses — showing why Scripture needs the Church’s Tradition.',
+          whatWeLearn:
+              '2 Thessalonians 2:14 (Douay-Rheims; 2:15 modern): “Therefore, '
+              'brethren, stand fast; and hold the traditions which you have '
+              'learned, whether by word, or by our epistle.”',
+          bibleLink: BiblePassageLink(
+            bookName: '2 Thessalonians',
+            chapter: 2,
+            startVerse: 14,
+          ),
+          bibleLabel: '2 Thess 2:14',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'vincent_commonitory_ch2',
+            bookId: 'vincent_commonitory',
+            sectionId: 'sec_vincent_commonitory_2',
+            itemIndex: 2,
+            label: 'Read Commonitory Ch. 2',
+            subtitle: 'St. Vincent of Lérins · The Vincentian Canon',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'biblical_canon',
+      tabLabel: 'The Bible’s Canon',
+      author: 'St. Augustine (AD 397) · Councils of Rome, Hippo & Carthage',
+      workTitle: 'Against the Epistle of Manichaeus 5 · Dei Verbum §8',
+      icon: Icons.library_books_outlined,
+      arguments: [
+        GodArgumentEntry(
+          id: 'catholic_bible_canon',
+          shortLabel: '73 Books',
+          question: '“Where did the Bible come from in the first place?”',
+          title: 'The Catholic Church Discerned the Biblical Canon',
+          primaryQuote:
+              '“For my part, I should not believe the gospel except as moved '
+              'by the authority of the Catholic Church.”',
+          primaryQuoteAttribution:
+              'St. Augustine of Hippo, Against the Epistle of Manichaeus, Ch. 5 (AD 397)',
+          summary:
+              'The 73-book biblical canon was formally discerned by Catholic '
+              'councils at Rome (382), Hippo (393), and Carthage (397) — over '
+              '300 years after Christ.',
+          whatWeLearn:
+              '1 Timothy 3:15 (Douay-Rheims): “The church of the living God, '
+              'the pillar and ground of the truth.”',
+          bibleLink: BiblePassageLink(
+            bookName: '2 Peter',
+            chapter: 1,
+            startVerse: 20,
+            endVerse: 21,
+          ),
+          bibleLabel: '2 Pet 1:20–21',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'vatican_ii_dei_verbum',
+            bookId: 'vatican_ii_documents',
+            volumeKey: 'dei_verbum',
+            webParagraph: '8',
+            label: 'Read Dei Verbum §7–10',
+            subtitle: 'Vatican II · Sacred Tradition & Sacred Scripture',
+          ),
+        ),
+      ],
+    ),
+    GodThinkerGroup(
+      id: 'miracles_and_signs',
+      tabLabel: 'Miracles & Signs',
+      author: 'Primary Eyewitness, Medical & Forensic Records',
+      workTitle: 'Fatima · Lourdes · Lanciano · St. Padre Pio',
+      icon: Icons.auto_awesome_outlined,
+      subArgumentsHeading: 'FOUR DOCUMENTED MIRACLES',
+      arguments: [
+        GodArgumentEntry(
+          id: 'miracle_fatima',
+          shortLabel: '1. Fatima',
+          workTitle: 'Fatima, Portugal · October 13, 1917',
+          question: '“Does God still work public miracles in the Church?”',
+          title: 'Our Lady of Fatima & the Miracle of the Sun',
+          primaryQuote:
+              '“Before the astonished eyes of the crowd... the sun trembled, '
+              'made sudden incredible movements outside all cosmic laws — the '
+              'sun ‘danced’ according to the typical expression of the people.”',
+          primaryQuoteAttribution:
+              'Avelino de Almeida, editor of secular Lisbon daily O Século (Oct 15, 1917)',
+          summary:
+              'Predicted months earlier by three shepherd children for noon on '
+              'October 13, 1917; witnessed by ~70,000 people including secular '
+              'reporters after torrential rain stopped abruptly.',
+          whatWeLearn:
+              'CCC §67: Private revelations “do not belong to the deposit of '
+              'faith. It is not their role to improve or complete Christ’s '
+              'definitive Revelation, but to help live more fully by it.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'Revelation',
+            chapter: 12,
+            startVerse: 1,
+          ),
+          bibleLabel: 'Rev 12:1',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'ccc_67_private_revelation',
+            bookId: 'ccc_usccb',
+            webUrl: 'https://www.vatican.va/archive/ENG0015/__PH.HTM',
+            webParagraph: '67',
+            label: 'Read Catechism §67',
+            subtitle: 'CCC §67 · How the Church discerns private revelations',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'miracle_lourdes',
+          shortLabel: '2. Lourdes',
+          workTitle: 'Lourdes, France · 1858–Present',
+          question:
+              '“Have Catholic healing miracles survived medical scrutiny?”',
+          title: 'Lourdes & 70+ Scientifically Certified Cures',
+          primaryQuote:
+              '“She lifted up her eyes to heaven, joining her hands as though '
+              'in prayer, and said to me: ‘Que soy era Immaculada Councepciou’ '
+              '— ‘I am the Immaculate Conception.’”',
+          primaryQuoteAttribution:
+              'St. Bernadette Soubirous, testimony of March 25, 1858',
+          summary:
+              'Since the 1858 apparitions, the Lourdes Medical Bureau (est. '
+              '1883) and International Medical Committee (CMIL) have reviewed '
+              '7,000+ dossiers and certified over 70 sudden, permanent, '
+              'medically unexplained cures.',
+          whatWeLearn:
+              'Every recognized Lourdes cure requires multi-year independent '
+              'examination by secular and believing physicians ruling out all '
+              'known natural causes (CCC §67).',
+          bibleLink: BiblePassageLink(
+            bookName: 'Luke',
+            chapter: 1,
+            startVerse: 28,
+          ),
+          bibleLabel: 'Luke 1:28',
+          saintId: 'bernadette-soubirous',
+          saintActionLabel: 'Meet St. Bernadette',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'ccc_67_lourdes',
+            bookId: 'ccc_usccb',
+            webUrl: 'https://www.vatican.va/archive/ENG0015/__PH.HTM',
+            webParagraph: '67',
+            label: 'Read Catechism §67',
+            subtitle: 'CCC §67 · Church discernment of approved apparitions',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'miracle_lanciano',
+          shortLabel: '3. Lanciano',
+          workTitle: 'Lanciano, Italy · c. 750 AD (Tested 1970–71)',
+          question: '“Is there physical evidence for the Real Presence?”',
+          title: 'The Eucharistic Miracle of Lanciano',
+          primaryQuote:
+              '“The Flesh is real Flesh. The Blood is real Blood. The Flesh '
+              'and the Blood belong to the human species. The Flesh consists '
+              'of the muscular tissue of the heart... Both the Flesh and the '
+              'Blood have the same blood-type: AB.”',
+          primaryQuoteAttribution:
+              'Prof. Odoardo Linoli, University of Siena Histological Report (March 4, 1971)',
+          summary:
+              'Blinded 1970–71 laboratory analysis of the 8th-century Host and '
+              'blood found human myocardium and fresh AB blood proteins with '
+              'no preservatives.',
+          whatWeLearn:
+              'St. Cyril of Jerusalem (quoted in Summa Theologiae III, q. 75, '
+              'a. 1): “Doubt not whether this be true; but take rather the '
+              'Saviour’s words with faith; for since He is the Truth, He lieth '
+              'not.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'John',
+            chapter: 6,
+            startVerse: 51,
+            endVerse: 58,
+          ),
+          bibleLabel: 'Jn 6:51–58',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'summa_iii_q75_eucharist',
+            bookId: 'summa_theologiae',
+            volumeKey: 'tertia_pars',
+            sectionId: 'q_75',
+            itemIndex: 16,
+            label: 'Read Summa III, q. 75',
+            subtitle:
+                'St. Thomas Aquinas on the Real Presence in the Eucharist',
+          ),
+        ),
+        GodArgumentEntry(
+          id: 'miracle_padre_pio',
+          shortLabel: '4. Padre Pio',
+          workTitle: 'San Giovanni Rotondo · 1887–1968',
+          question: '“What about documented miracles in living memory?”',
+          title: 'St. Padre Pio: Stigmata, Confession & Healing',
+          primaryQuote:
+              '“My hands, feet, and side were pierced and were dripping with '
+              'blood. Imagine the agony I experienced and continue to '
+              'experience almost every day.”',
+          primaryQuoteAttribution:
+              'St. Padre Pio, letter to Fr. Benedetto (October 22, 1918)',
+          summary:
+              'Bore the bleeding stigmata for 50 years (1918–1968) under '
+              'repeated medical inspection — never infected, vanishing without '
+              'scars at his death — alongside documented healings such as '
+              'Gemma di Giorgi.',
+          whatWeLearn:
+              'Galatians 6:17 (Douay-Rheims): “From henceforth let no man be '
+              'troublesome to me; for I bear the marks of the Lord Jesus in my '
+              'body.”',
+          bibleLink: BiblePassageLink(
+            bookName: 'Galatians',
+            chapter: 6,
+            startVerse: 17,
+          ),
+          bibleLabel: 'Gal 6:17',
+          saintId: 'padre-pio',
+          saintActionLabel: 'Meet St. Padre Pio',
+          libraryLink: ConfirmationLibraryLink(
+            id: 'ccc_828_holiness_saints',
+            bookId: 'ccc_usccb',
+            webUrl: 'https://www.vatican.va/archive/ENG0015/__P29.HTM',
+            webParagraph: '828',
+            label: 'Read Catechism §828',
+            subtitle: 'CCC §823–829 · The Church’s holiness & canonized saints',
+          ),
+        ),
+      ],
+    ),
+  ];
+
+  /// Returns the ordered list of apologetic voices/pillars for [stage].
+  static List<GodThinkerGroup> apologeticGroupsForStage(
+    ConfirmationApologeticStage stage,
+  ) {
+    switch (stage) {
+      case ConfirmationApologeticStage.godExists:
+        return godExistenceThinkers;
+      case ConfirmationApologeticStage.whyChristianity:
+        return christianityPillars;
+      case ConfirmationApologeticStage.whyCatholicism:
+        return catholicismPillars;
+    }
+  }
+
+  /// Returns the stage-specific curated Scripture links for [stage].
+  static List<({String id, String label, BiblePassageLink link})>
+  apologeticBibleLinksForStage(ConfirmationApologeticStage stage) {
+    switch (stage) {
+      case ConfirmationApologeticStage.godExists:
+        return godExistenceBibleLinks;
+      case ConfirmationApologeticStage.whyChristianity:
+        return christianityBibleLinks;
+      case ConfirmationApologeticStage.whyCatholicism:
+        return catholicismBibleLinks;
+    }
+  }
 
   static const String _isaiah11Text =
       'And there shall come forth a rod out of the root of Jesse, and a '

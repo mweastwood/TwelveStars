@@ -42,6 +42,7 @@ enum LibraryShelf {
       case 'Early Apologists':
       case 'Church Fathers':
       case 'Patristics':
+      case 'Historical Sources':
       default:
         return LibraryShelf.churchFathers;
     }
@@ -406,6 +407,18 @@ class LibraryBookStyles {
       shortTitle: "Mind's Road\nto God",
       color: _royalPlum,
       height: 120,
+    ),
+
+    // Historical Sources
+    'josephus_antiquities': (
+      shortTitle: 'Josephus\nAntiquities',
+      color: _walnut,
+      height: 132,
+    ),
+    'dead_sea_scrolls': (
+      shortTitle: 'Dead Sea\nScrolls',
+      color: _vellum,
+      height: 124,
     ),
   };
 

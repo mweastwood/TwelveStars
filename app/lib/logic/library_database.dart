@@ -172,6 +172,10 @@ class LibraryHelper {
       LibraryCatalog.salesLoveOfGodVolumes;
   static List<BaltimoreVolume> get teresaWayOfPerfectionVolumes =>
       LibraryCatalog.teresaWayOfPerfectionVolumes;
+  static List<BaltimoreVolume> get josephusAntiquitiesVolumes =>
+      LibraryCatalog.josephusAntiquitiesVolumes;
+  static List<BaltimoreVolume> get deadSeaScrollsVolumes =>
+      LibraryCatalog.deadSeaScrollsVolumes;
 
   static Future<ParsedBookData> loadBookData(String assetPath) async {
     if (_cache.containsKey(assetPath)) {

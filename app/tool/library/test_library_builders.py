@@ -846,5 +846,96 @@ class TestLibraryBuilders(unittest.TestCase):
                 )
 
 
+class JosephusAntiquitiesBuilderTests(unittest.TestCase):
+    def test_parses_footnote_bearing_chapters_skips_toc_and_folds_split_subtitles(self):
+        import build_josephus_antiquities as bja
+
+        sample_html = """
+        <html><body>
+        <h2>PREFACE. <a href="#linkpnote-1"><small>1</small></a></h2>
+        <p>1. Those who undertake to write histories.</p>
+        <h3><b><a href="#link82H_4_0001"><b>BOOK I. Duplicate TOC Header.</b></a></b></h3>
+        <p class="toc"><a href="#ch1">CHAPTER 1.</a></p>
+        <h3>BOOK I. From Creation.</h3>
+        <h3>CHAPTER 1. How Caius <a href="#link19note-1"><small>1</small></a> Was Slain.</h3>
+        <p>1. Now this Caius having noted down,[15] with great accuracy, all things.</p>
+        <h3>CHAPTER 2. Concerning The Death</h3>
+        <p>Of Demetrius.</p>
+        <p>1. Now in the hundred and sixtieth year.</p>
+        <h3>CHAPTER 3</h3>
+        <h3>How Great Disturbances Arose.</h3>
+        <p>1. But now the affairs.</p>
+        <h3>FOOTNOTES:</h3>
+        <p>1. Ignored footnote text.</p>
+        </body></html>
+        """
+        books = bja._parse_books(sample_html)
+        self.assertEqual(list(books.keys()), [1])
+        secs = books[1]["sections"]
+        self.assertEqual(
+            [s["id"] for s in secs],
+            [
+                "sec_josephus_antiquities_b1_preface",
+                "sec_josephus_antiquities_b1_1",
+                "sec_josephus_antiquities_b1_2",
+                "sec_josephus_antiquities_b1_3",
+            ],
+        )
+        self.assertEqual(secs[1]["subtitle"], "How Caius Was Slain.")
+        self.assertNotIn("[15]", secs[1]["content"][0]["text"])
+        self.assertEqual(secs[2]["subtitle"], "Concerning The Death Of Demetrius.")
+        self.assertTrue(secs[2]["content"][0]["text"].startswith("1. Now in the"))
+        self.assertEqual(secs[3]["subtitle"], "How Great Disturbances Arose.")
+        bja._verify_contiguous_chapters(1, secs)
+
+    def test_verify_contiguous_chapters_rejects_gaps(self):
+        import build_josephus_antiquities as bja
+
+        gapped = [
+            {"id": "sec_josephus_antiquities_b19_2", "title": "Chapter 2"},
+            {"id": "sec_josephus_antiquities_b19_3", "title": "Chapter 3"},
+        ]
+        with self.assertRaises(ValueError):
+            bja._verify_contiguous_chapters(19, gapped)
+
+    def test_bundled_20_josephus_books_integrity(self):
+        import build_josephus_antiquities as bja
+
+        json_dir = os.path.join(APP_DIR, "assets", "catechism", "json")
+        for book_num in range(1, 21):
+            path = os.path.join(json_dir, f"josephus_antiquities_book{book_num}.json.gz")
+            self.assertTrue(os.path.exists(path), f"Missing {path}")
+            with gzip.open(path, "rt", encoding="utf-8") as f:
+                data = json.load(f)
+            sections = data["sections"]
+            self.assertTrue(sections)
+            bja._verify_contiguous_chapters(book_num, sections)
+            for sec in sections:
+                self.assertTrue(sec["content"], f"Empty section {sec['id']}")
+                for idx, item in enumerate(sec["content"]):
+                    txt = item["text"]
+                    self.assertNotRegex(txt, r"\[\d+\]", f"Stray footnote in {sec['id']}[{idx}]")
+                    if idx > 0:
+                        self.assertNotRegex(
+                            txt,
+                            r"^1\.\s",
+                            f"Possible merged chapter in {sec['id']}[{idx}]",
+                        )
+
+        # Spot-check restored chapters (Book II Ch. 9, Book XVIII Ch. 8, Book XIX Ch. 1)
+        for book_num, sec_id in [
+            (2, "sec_josephus_antiquities_b2_9"),
+            (18, "sec_josephus_antiquities_b18_3"),
+            (18, "sec_josephus_antiquities_b18_8"),
+            (19, "sec_josephus_antiquities_b19_1"),
+            (20, "sec_josephus_antiquities_b20_9"),
+        ]:
+            path = os.path.join(json_dir, f"josephus_antiquities_book{book_num}.json.gz")
+            with gzip.open(path, "rt", encoding="utf-8") as f:
+                data = json.load(f)
+            sec_ids = {s["id"] for s in data["sections"]}
+            self.assertIn(sec_id, sec_ids)
+
+
 if __name__ == "__main__":
     unittest.main()

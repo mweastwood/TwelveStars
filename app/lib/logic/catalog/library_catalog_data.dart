@@ -1454,6 +1454,211 @@ const List<BaltimoreVolume> kModernEncyclicalsVolumes = [
   ),
 ];
 
+const List<BaltimoreVolume> kJosephusAntiquitiesVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'book1',
+    name: 'Book I (Creation to Isaac)',
+    shortName: 'Book I',
+    description: 'Preface and history from the Creation to the death of Isaac.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book1.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book2',
+    name: 'Book II (Jacob, Joseph & the Exodus)',
+    shortName: 'Book II',
+    description: 'From the death of Isaac to the Exodus out of Egypt.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book2.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book3',
+    name: 'Book III (Sinai & the Tabernacle)',
+    shortName: 'Book III',
+    description: 'From the Exodus out of Egypt to the rejection at Kadesh.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book3.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book4',
+    name: 'Book IV (Wilderness & Death of Moses)',
+    shortName: 'Book IV',
+    description: 'From Kadesh through the death of Moses.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book4.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book5',
+    name: 'Book V (Joshua & the Judges)',
+    shortName: 'Book V',
+    description: 'From the death of Moses to the death of Eli.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book5.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book6',
+    name: 'Book VI (Samuel & King Saul)',
+    shortName: 'Book VI',
+    description: 'From the death of Eli to the death of Saul.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book6.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book7',
+    name: 'Book VII (Reign of King David)',
+    shortName: 'Book VII',
+    description: 'From the death of Saul to the death of David.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book7.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book8',
+    name: 'Book VIII (Solomon & the Divided Kingdom)',
+    shortName: 'Book VIII',
+    description: 'From the death of David to the death of Ahab.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book8.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book9',
+    name: 'Book IX (Elijah to the Ten Tribes’ Captivity)',
+    shortName: 'Book IX',
+    description: 'From the death of Ahab to the captivity of the Ten Tribes.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book9.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book10',
+    name: 'Book X (Babylonian Captivity & Daniel)',
+    shortName: 'Book X',
+    description: 'From the captivity of the Ten Tribes to Cyrus.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book10.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book11',
+    name: 'Book XI (Cyrus to Alexander the Great)',
+    shortName: 'Book XI',
+    description: 'From the first year of Cyrus to the death of Alexander.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book11.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book12',
+    name: 'Book XII (Septuagint & Judas Maccabeus)',
+    shortName: 'Book XII',
+    description: 'From the death of Alexander to the death of Judas Maccabeus.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book12.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book13',
+    name: 'Book XIII (Hasmonean Dynasty)',
+    shortName: 'Book XIII',
+    description:
+        'From the death of Judas Maccabeus to the death of Queen Alexandra.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book13.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book14',
+    name: 'Book XIV (Pompey & Rise of Herod)',
+    shortName: 'Book XIV',
+    description: 'From the death of Queen Alexandra to the death of Antigonus.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book14.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book15',
+    name: 'Book XV (Herod’s Temple)',
+    shortName: 'Book XV',
+    description:
+        'From the death of Antigonus to the finishing of the Temple by Herod.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book15.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book16',
+    name: 'Book XVI (Herod’s Later Reign)',
+    shortName: 'Book XVI',
+    description:
+        'From the finishing of the Temple to the death of Alexander and Aristobulus.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book16.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book17',
+    name: 'Book XVII (Death of Herod & Archelaus)',
+    shortName: 'Book XVII',
+    description:
+        'From the death of Herod’s sons to the banishment of Archelaus.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book17.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book18',
+    name: 'Book XVIII (Pilate, Jesus & John the Baptist)',
+    shortName: 'Book XVIII',
+    description:
+        'Includes the Testimonium Flavianum (Ch. 3) and the execution of John the Baptist (Ch. 5).',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book18.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book19',
+    name: 'Book XIX (Caligula, Claudius & Agrippa)',
+    shortName: 'Book XIX',
+    description:
+        'Assassination of Caligula, accession of Claudius, and Agrippa’s reign to Fadus.',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book19.json.gz',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'book20',
+    name: 'Book XX (Martyrdom of James to the Jewish War)',
+    shortName: 'Book XX',
+    description:
+        'Includes the stoning of “James, the brother of Jesus, who was called Christ” (Ch. 9).',
+    assetPath: 'assets/catechism/json/josephus_antiquities_book20.json.gz',
+  ),
+];
+
+const List<BaltimoreVolume> kDeadSeaScrollsVolumes = [
+  BaltimoreVolume(
+    volumeKey: 'featured',
+    name: 'Featured Scrolls & Overview',
+    shortName: 'Featured',
+    description:
+        'Highlighted Qumran manuscripts from the Leon Levy Dead Sea Scrolls Digital Library.',
+    webUrl: 'https://www.deadseascrolls.org.il/featured-scrolls',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'isaiah_1q8',
+    name: 'Isaiah Scroll (1Q8 / 1QIsa-b)',
+    shortName: 'Isaiah (1Q8)',
+    description:
+        'Cave 1 Hebrew manuscript of the Book of Isaiah (c. 1st century BC).',
+    webUrl:
+        'https://www.deadseascrolls.org.il/explore-the-archive/manuscript/1Q8-1',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'isaiah_4q55',
+    name: 'Cave 4 Isaiah Manuscript (4Q55)',
+    shortName: 'Isaiah (4Q55)',
+    description:
+        'High-resolution infrared and full-spectrum images of Qumran Cave 4 Isaiah.',
+    webUrl:
+        'https://www.deadseascrolls.org.il/explore-the-archive/manuscript/4Q55-1',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'psalms_11q5',
+    name: 'Great Psalms Scroll (11Q5)',
+    shortName: 'Psalms (11Q5)',
+    description:
+        'Cave 11 Psalms scroll preserving ancient pre-Christian Hebrew psalms.',
+    webUrl:
+        'https://www.deadseascrolls.org.il/explore-the-archive/manuscript/11Q5-1',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'archive',
+    name: 'Full Qumran Manuscript Archive',
+    shortName: 'Full Archive',
+    description:
+        'Browse 900+ Qumran manuscripts digitized by the Israel Antiquities Authority.',
+    webUrl: 'https://www.deadseascrolls.org.il/explore-the-archive',
+  ),
+  BaltimoreVolume(
+    volumeKey: 'discovery',
+    name: 'Discovery & History of the Scrolls',
+    shortName: 'Discovery',
+    description:
+        'Official historical account of the 1947 Qumran discoveries and publication.',
+    webUrl:
+        'https://www.deadseascrolls.org.il/learn-about-the-scrolls/discovery-and-publication',
+  ),
+];
+
 const List<LibraryBookItem> kLibraryCatalog = [
   LibraryBookItem(
     id: 'baltimore_catechism',
@@ -2146,5 +2351,29 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written 1259 AD on Mount La Verna. The Seraphic Doctor\'s mystical and philosophical masterpiece charting the soul\'s ascent to God through six progressive stages of contemplation—from the vestiges in the universe and sensory world, through the divine image in the mind\'s natural faculties and renewed by grace, to the contemplation of divine unity (Being) and the Trinity (Goodness), culminating in ecstatic union and mystical rest in God.',
     defaultAssetPath:
         'assets/catechism/json/bonaventure_minds_road_to_god.json',
+  ),
+  LibraryBookItem(
+    id: 'josephus_antiquities',
+    title: 'Antiquities of the Jews',
+    subtitle: 'Complete 20 Books (Trans. William Whiston, 1737)',
+    category: 'Historical Sources',
+    author: 'Flavius Josephus (Trans. William Whiston)',
+    era: 'c. 93–94 AD',
+    description:
+        'Written in Rome c. 93–94 AD by the 1st-century Romano-Jewish historian Flavius Josephus. Chronicles Jewish history from Creation to the eve of the First Jewish-Roman War, including independent historical witnesses to John the Baptist (Book XVIII.5), Jesus Christ under Pontius Pilate (Book XVIII.3), and James the brother of Jesus (Book XX.9).',
+    volumes: kJosephusAntiquitiesVolumes,
+    verseSystem: 'modern',
+  ),
+  LibraryBookItem(
+    id: 'dead_sea_scrolls',
+    title: 'The Dead Sea Scrolls',
+    subtitle: 'Leon Levy Digital Library (Israel Antiquities Authority)',
+    category: 'Historical Sources',
+    author: 'Qumran Scribes · Israel Antiquities Authority',
+    era: 'c. 250 BC – 68 AD',
+    description:
+        'Over 900 ancient Hebrew, Aramaic, and Greek manuscripts discovered at Qumran beginning in 1947 — including pre-Christian copies of Isaiah and the Psalms predating Christ by more than a century. Linked directly to the official Israel Antiquities Authority digital archive.',
+    volumes: kDeadSeaScrollsVolumes,
+    webUrl: 'https://www.deadseascrolls.org.il/featured-scrolls',
   ),
 ];

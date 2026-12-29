@@ -18,7 +18,7 @@ enum _ConfirmationPrayerTab { discernment, comeHolySpirit, veniCreator }
 /// vertical pilgrimage:
 /// 1. What Is the Sacrament of Confirmation? (catechesis, Mass mechanics, texts)
 /// 2. Prayer for Confirmation Discernment
-/// 3. Arguments for the Existence of God (Aquinas, Anselm, Augustine, etc.)
+/// 3. Faith & Reason (3-step case: God Exists -> Why Christ -> Why Catholic)
 /// 4. The Gifts of Confirmation (Seven Gifts of the Holy Spirit)
 /// 5. Selecting a Patron Saint (14-question profile quiz & 16-saint tournament)
 class ConfirmationHubView extends StatefulWidget {
@@ -32,6 +32,7 @@ class ConfirmationHubView extends StatefulWidget {
   final ValueChanged<ConfirmationQuoteStreamMode> onOpenQuoteReader;
   final ValueChanged<BiblePassageLink> onOpenBibleLink;
   final ValueChanged<ConfirmationLibraryLink> onOpenLibraryLink;
+  final ValueChanged<String>? onOpenSaintById;
   final VoidCallback? onBrowseSaints;
 
   const ConfirmationHubView({
@@ -46,6 +47,7 @@ class ConfirmationHubView extends StatefulWidget {
     required this.onOpenQuoteReader,
     required this.onOpenBibleLink,
     required this.onOpenLibraryLink,
+    this.onOpenSaintById,
     this.onBrowseSaints,
   });
 
@@ -57,7 +59,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
   static const List<({String id, String label})> _jumpSections = [
     (id: 'sacrament', label: '1. Sacrament'),
     (id: 'prayer', label: '2. Prayer'),
-    (id: 'god', label: '3. God Exists?'),
+    (id: 'god', label: '3. Faith & Reason'),
     (id: 'gifts', label: '4. Seven Gifts'),
     (id: 'patron', label: '5. Patron Saint'),
   ];
@@ -355,14 +357,14 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                         _buildPrayerSection(theme, isDark, crimson, goldBorder),
                         const SizedBox(height: 24),
 
-                        // PART 3: Arguments for the Existence of God
+                        // PART 3: Faith & Reason (3-Step Catholic Apologetics)
                         KeyedSubtree(
                           key: _sectionKeys[2],
                           child: _buildChapterHeader(
                             theme,
                             number: '3',
-                            eyebrow: 'FAITH & REASON',
-                            title: 'Arguments for the Existence of God',
+                            eyebrow: 'FAITH & REASON · 3-STEP CASE',
+                            title: 'Why Believe? (God, Christ & Church)',
                             crimson: crimson,
                           ),
                         ),
@@ -373,6 +375,7 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                           goldBorder: goldBorder,
                           onOpenLibraryLink: widget.onOpenLibraryLink,
                           onOpenBibleLink: widget.onOpenBibleLink,
+                          onOpenSaintById: widget.onOpenSaintById,
                         ),
                         const SizedBox(height: 24),
 
