@@ -125,6 +125,27 @@ void main() {
               final item = content[link.itemIndex!] as Map<String, dynamic>;
               return (item['text'] as String?) ?? '';
             }
+          } else {
+            // Web-backed Library link: must resolve cleanly to an HTTPS URL
+            final effectiveUrl =
+                (link.webUrl != null && link.webUrl!.isNotEmpty)
+                ? link.webUrl
+                : book
+                      .resolveWebTarget(
+                        volumeKey: vol?.volumeKey ?? link.volumeKey,
+                        assetPath: assetPath,
+                      )
+                      ?.url;
+            expect(
+              effectiveUrl,
+              isNotNull,
+              reason: 'Unresolved web target for Library link ${link.id}',
+            );
+            expect(
+              effectiveUrl,
+              startsWith('https://'),
+              reason: 'Non-HTTPS web target for Library link ${link.id}',
+            );
           }
           return null;
         }
@@ -303,6 +324,40 @@ void main() {
           for (final b in catholicBooks) b.bookName.toLowerCase(): b,
         };
 
+        final drcFilesByUsfm = <String, File>{};
+        for (final entity in Directory('assets/bible/drc/usfm').listSync()) {
+          if (entity is File && entity.path.endsWith('.usfm')) {
+            final base = entity.uri.pathSegments.last;
+            final parts = base.split('-');
+            if (parts.length >= 2) {
+              drcFilesByUsfm[parts[1].toUpperCase()] = entity;
+            }
+          }
+        }
+        final drcChapterCache = <String, String>{};
+
+        String readDrcChapter(BibleBook book, int chapter) {
+          final cacheKey = '${book.abbrev}:$chapter';
+          return drcChapterCache.putIfAbsent(cacheKey, () {
+            final file = drcFilesByUsfm[book.abbrev.toUpperCase()];
+            expect(
+              file,
+              isNotNull,
+              reason: 'Missing DRC USFM file for ${book.bookName}',
+            );
+            final raw = file!.readAsStringSync();
+            final m = RegExp(
+              '\\\\c $chapter\\b([\\s\\S]*?)(?=\\\\c |\$)',
+            ).firstMatch(raw);
+            expect(
+              m,
+              isNotNull,
+              reason: 'Chapter $chapter not found in ${book.bookName} USFM',
+            );
+            return m!.group(1)!;
+          });
+        }
+
         void verifyLink(BiblePassageLink link) {
           final book = bookByName[link.bookName.toLowerCase()];
           expect(
@@ -316,6 +371,21 @@ void main() {
           if (link.endVerse != null) {
             expect(link.endVerse!, greaterThanOrEqualTo(link.startVerse));
           }
+          final chapterText = readDrcChapter(book, link.chapter);
+          expect(
+            RegExp('\\\\v ${link.startVerse}\\s').hasMatch(chapterText),
+            isTrue,
+            reason:
+                '${link.bookName} ${link.chapter}:${link.startVerse} not found in DRC USFM',
+          );
+          if (link.endVerse != null) {
+            expect(
+              RegExp('\\\\v ${link.endVerse!}\\s').hasMatch(chapterText),
+              isTrue,
+              reason:
+                  '${link.bookName} ${link.chapter}:${link.endVerse} not found in DRC USFM',
+            );
+          }
           final path = AppRoutes.biblePath(
             bookSlug: AppRoutes.bookSlug(book),
             chapter: link.chapter,
@@ -324,6 +394,18 @@ void main() {
           );
           expect(path, startsWith('/bible/'));
         }
+
+        // Verify 2 Thess 2:14 in DRC is the exact "hold the traditions" verse
+        final traditionEntry = ConfirmationGuideData.catholicismPillars
+            .expand((g) => g.arguments)
+            .firstWhere((a) => a.id == 'catholic_scripture_tradition');
+        expect(traditionEntry.bibleLink?.chapter, equals(2));
+        expect(traditionEntry.bibleLink?.startVerse, equals(14));
+        final twoThess2 = readDrcChapter(bookByName['2 thessalonians']!, 2);
+        final v14Line = RegExp(
+          r'\\v 14 [^\n]+',
+        ).firstMatch(twoThess2)?.group(0);
+        expect(v14Line, contains('traditions'));
 
         verifyLink(ConfirmationGuideData.sevenGiftsScriptureLink);
         for (final item in ConfirmationGuideData.sacramentBibleLinks) {

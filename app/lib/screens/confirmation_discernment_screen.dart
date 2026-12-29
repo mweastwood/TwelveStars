@@ -312,17 +312,31 @@ class _ConfirmationDiscernmentScreenState
     }
   }
 
+  bool _isOpeningSaint = false;
+
   Future<void> _openSaintById(String saintId) async {
-    Saint? saint;
-    for (final s in _allSaints) {
-      if (s.id == saintId) {
-        saint = s;
-        break;
+    if (_isOpeningSaint) return;
+    _isOpeningSaint = true;
+    try {
+      Saint? saint;
+      for (final s in _allSaints) {
+        if (s.id == saintId) {
+          saint = s;
+          break;
+        }
       }
+      saint ??= await SaintDatabase.getSaintById(saintId);
+      if (!mounted ||
+          saint == null ||
+          !(ModalRoute.of(context)?.isCurrent ?? false)) {
+        return;
+      }
+      await SaintDetailsSheet.show(context, saint);
+    } catch (_) {
+      // Non-fatal: ignore transient asset/DB lookup failures.
+    } finally {
+      _isOpeningSaint = false;
     }
-    saint ??= await SaintDatabase.getSaintById(saintId);
-    if (!mounted || saint == null) return;
-    await SaintDetailsSheet.show(context, saint);
   }
 
   Widget _buildHubView() {

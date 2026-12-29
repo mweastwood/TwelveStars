@@ -1018,7 +1018,7 @@ class ConfirmationGuideData {
       id: 'dead_sea_scrolls',
       tabLabel: 'Dead Sea Scrolls',
       author: 'Qumran Caves (1947) · St. Justin Martyr (AD 155)',
-      workTitle: 'Great Isaiah Scroll (1QIsa-a, c. 125 BC)',
+      workTitle: 'Qumran Isaiah Scrolls (1QIsa-a & 1Q8, c. 125–50 BC)',
       icon: Icons.article_outlined,
       arguments: [
         GodArgumentEntry(
@@ -1032,11 +1032,11 @@ class ConfirmationGuideData {
               'sins: the chastisement of our peace was upon him, and by his '
               'bruises we are healed.”',
           primaryQuoteAttribution:
-              'Isaiah 53:5 (Douay-Rheims · preserved in 1QIsa-a, c. 125 BC)',
+              'Isaiah 53:5 (Douay-Rheims · preserved in Qumran Isaiah scrolls)',
           summary:
-              'Radiocarbon-dated to ~125 BC — over a century before Christ — '
-              'the Great Isaiah Scroll discovered at Qumran in 1947 preserves '
-              'Isaiah 53 virtually word-for-word.',
+              'Discovered at Qumran in 1947, pre-Christian Cave 1 Isaiah '
+              'manuscripts — the Great Isaiah Scroll (1QIsa-a, ~125 BC) and '
+              '1Q8 (1QIsa-b) — preserve Isaiah 53 over a century before Christ.',
           whatWeLearn:
               'St. Justin Martyr (First Apology 31, AD 155): “In these books, '
               'then, of the prophets we found Jesus our Christ foretold as '
@@ -1053,9 +1053,9 @@ class ConfirmationGuideData {
             id: 'dead_sea_scrolls_isaiah',
             bookId: 'dead_sea_scrolls',
             volumeKey: 'isaiah_1q8',
-            label: 'Explore Dead Sea Scrolls',
+            label: 'Explore Qumran Isaiah (1Q8)',
             subtitle:
-                'Israel Antiquities Authority · Official Qumran Isaiah Manuscript',
+                'Israel Antiquities Authority · Qumran Cave 1 Isaiah (1Q8 / 1QIsa-b)',
           ),
         ),
       ],
@@ -1174,9 +1174,9 @@ class ConfirmationGuideData {
               'Only one who is truly human can stand for humanity, and only '
               'one who is truly God can heal the infinite wound of sin.',
           whatWeLearn:
-              'Philippians 2:7–8: “He emptied himself, taking the form of a '
-              'servant... He humbled himself, becoming obedient unto death, '
-              'even to the death of the cross.”',
+              'Philippians 2:7–8 (Douay-Rheims): “But emptied himself, taking '
+              'the form of a servant... He humbled himself, becoming obedient '
+              'unto death, even to the death of the cross.”',
           bibleLink: BiblePassageLink(
             bookName: 'Philippians',
             chapter: 2,
@@ -1468,7 +1468,7 @@ class ConfirmationGuideData {
       id: 'scripture_tradition',
       tabLabel: 'Scripture & Tradition',
       author: 'St. Vincent of Lérins (AD 434)',
-      workTitle: 'The Commonitory, Ch. 2 · 2 Thessalonians 2:15',
+      workTitle: 'The Commonitory, Ch. 2 · 2 Thessalonians 2:14 [15]',
       icon: Icons.menu_book_outlined,
       arguments: [
         GodArgumentEntry(
@@ -1489,15 +1489,15 @@ class ConfirmationGuideData {
               'Donatists, and Novatians all cited Scripture in conflicting '
               'senses — showing why Scripture needs the Church’s Tradition.',
           whatWeLearn:
-              '2 Thessalonians 2:15 (Douay-Rheims): “Therefore, brethren, '
-              'stand fast; and hold the traditions which you have learned, '
-              'whether by word, or by our epistle.”',
+              '2 Thessalonians 2:14 (Douay-Rheims; 2:15 modern): “Therefore, '
+              'brethren, stand fast; and hold the traditions which you have '
+              'learned, whether by word, or by our epistle.”',
           bibleLink: BiblePassageLink(
             bookName: '2 Thessalonians',
             chapter: 2,
-            startVerse: 15,
+            startVerse: 14,
           ),
-          bibleLabel: '2 Thess 2:15',
+          bibleLabel: '2 Thess 2:14',
           libraryLink: ConfirmationLibraryLink(
             id: 'vincent_commonitory_ch2',
             bookId: 'vincent_commonitory',
@@ -1608,9 +1608,10 @@ class ConfirmationGuideData {
           primaryQuoteAttribution:
               'St. Bernadette Soubirous, testimony of March 25, 1858',
           summary:
-              'Since 1858, the independent Lourdes Medical Bureau (CMIL) has '
-              'reviewed 7,000+ medical dossiers and certified over 70 sudden, '
-              'permanent, medically unexplained cures.',
+              'Since the 1858 apparitions, the Lourdes Medical Bureau (est. '
+              '1883) and International Medical Committee (CMIL) have reviewed '
+              '7,000+ dossiers and certified over 70 sudden, permanent, '
+              'medically unexplained cures.',
           whatWeLearn:
               'Every recognized Lourdes cure requires multi-year independent '
               'examination by secular and believing physicians ruling out all '
@@ -1702,12 +1703,12 @@ class ConfirmationGuideData {
           saintId: 'padre-pio',
           saintActionLabel: 'Meet St. Padre Pio',
           libraryLink: ConfirmationLibraryLink(
-            id: 'ccc_830_holiness_marks',
+            id: 'ccc_828_holiness_saints',
             bookId: 'ccc_usccb',
             webUrl: 'https://www.vatican.va/archive/ENG0015/__P29.HTM',
-            webParagraph: '830',
-            label: 'Read Catechism §830',
-            subtitle: 'CCC §811–865 · The Church’s holiness & saints',
+            webParagraph: '828',
+            label: 'Read Catechism §828',
+            subtitle: 'CCC §823–829 · The Church’s holiness & canonized saints',
           ),
         ),
       ],

@@ -159,7 +159,7 @@ class _ConfirmationGodArgumentsCardState
       _selectedStage = stage;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || _selectedStage != stage) return;
       final selectedId = _selectedGroupIdByStage[stage];
       final firstId = ConfirmationGuideData.apologeticGroupsForStage(
         stage,
@@ -179,7 +179,7 @@ class _ConfirmationGodArgumentsCardState
             renderObject.attached) {
           scrollable.position.ensureVisible(
             renderObject,
-            alignment: 0.04,
+            alignment: 0.0,
             duration: _motionDuration(context),
             curve: Curves.easeOutCubic,
           );
@@ -189,6 +189,10 @@ class _ConfirmationGodArgumentsCardState
   }
 
   void _selectThinker(String thinkerId) {
+    if (_selectedGroupIdByStage[_selectedStage] == thinkerId) {
+      _ensureChipVisible(thinkerId, animate: true);
+      return;
+    }
     setState(() {
       _selectedGroupIdByStage[_selectedStage] = thinkerId;
       _selectedArgIndexByStage[_selectedStage] = 0;
@@ -271,8 +275,10 @@ class _ConfirmationGodArgumentsCardState
     required bool isActive,
     required bool isCompleted,
   }) {
-    final activeFill = widget.crimson.withValues(alpha: isDark ? 0.26 : 0.12);
+    final activeFill = widget.crimson.withValues(alpha: isDark ? 0.15 : 0.12);
     final activeBorder = widget.crimson.withValues(alpha: isDark ? 0.65 : 0.50);
+    // High-contrast rose ink over dark tinted activeFill (>= 7:1 WCAG AA).
+    final activeStepInk = isDark ? const Color(0xFFF3A6A9) : widget.crimson;
     final badgeBg = isActive
         ? widget.crimson
         : isCompleted
@@ -287,7 +293,10 @@ class _ConfirmationGodArgumentsCardState
     return Semantics(
       button: true,
       selected: isActive,
-      label: 'Step ${meta.stepNumber}: ${meta.fullTitle}',
+      excludeSemantics: true,
+      label: isCompleted
+          ? 'Step ${meta.stepNumber} (completed): ${meta.fullTitle}'
+          : 'Step ${meta.stepNumber}: ${meta.fullTitle}',
       child: Material(
         color: isActive ? activeFill : Colors.transparent,
         shape: RoundedRectangleBorder(
@@ -354,7 +363,7 @@ class _ConfirmationGodArgumentsCardState
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.6,
                             color: isActive
-                                ? widget.crimson
+                                ? activeStepInk
                                 : isCompleted
                                 ? widget.goldText
                                 : theme.colorScheme.onSurfaceVariant,
@@ -369,6 +378,9 @@ class _ConfirmationGodArgumentsCardState
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
+                    textScaler: MediaQuery.textScalerOf(
+                      context,
+                    ).clamp(maxScaleFactor: 1.35),
                     style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
                       height: 1.15,

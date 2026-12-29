@@ -1590,7 +1590,8 @@ const List<BaltimoreVolume> kJosephusAntiquitiesVolumes = [
     volumeKey: 'book19',
     name: 'Book XIX (Caligula, Claudius & Agrippa)',
     shortName: 'Book XIX',
-    description: 'From the accession of Claudius to Fadus the procurator.',
+    description:
+        'Assassination of Caligula, accession of Claudius, and Agrippa’s reign to Fadus.',
     assetPath: 'assets/catechism/json/josephus_antiquities_book19.json.gz',
   ),
   BaltimoreVolume(

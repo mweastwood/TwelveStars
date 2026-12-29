@@ -56,6 +56,7 @@ _FOOTNOTE_ANCHOR_RE = re.compile(
     r'<a\b[^>]*href=["\']#[^"\']*note[^"\']*["\'][^>]*>.*?</a>',
     re.I | re.S,
 )
+_INLINE_BRACKET_FN_RE = re.compile(r"\s*\[\d+\]")
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 _BOOK_HDR_RE = re.compile(r"^BOOK\s+([IVX]+)\.\s*(.*)$", re.I)
@@ -66,15 +67,32 @@ _BLOCK_RE = re.compile(r"<(h2|h3|p)\b([^>]*)>(.*?)</\1>", re.I | re.S)
 
 
 def _clean_html_text(fragment: str) -> str:
-    """Strips inline footnote anchors, HTML tags, and normalizes whitespace."""
+    """Strips inline footnote anchors, bracketed [N] refs, HTML tags, and normalizes whitespace."""
     cleaned = _FOOTNOTE_ANCHOR_RE.sub("", fragment)
     cleaned = _TAG_RE.sub(" ", cleaned)
     cleaned = html.unescape(cleaned)
     cleaned = cleaned.replace("\u00a0", " ")
+    cleaned = _INLINE_BRACKET_FN_RE.sub("", cleaned)
     # Normalize spaces before punctuation that can remain after stripping footnote anchors
     cleaned = _WS_RE.sub(" ", cleaned).strip()
     cleaned = re.sub(r"\s+([,.;:?!])", r"\1", cleaned)
     return cleaned
+
+
+def _is_subtitle_continuation(section: Dict[str, Any], text: str) -> bool:
+    """Detects Gutenberg chapter-subtitle lines accidentally split into the first <p>."""
+    if section["content"]:
+        return False
+    # Never fold numbered body paragraphs like "1. ..."
+    if re.match(r"^\d+\.\s", text):
+        return False
+    subtitle = section.get("subtitle", "").strip()
+    if subtitle and subtitle[-1] not in ".?!":
+        return True
+    # Title-case trailing subtitle clause like "Also Concerning Antiochus Grypus..."
+    if text.startswith("Also Concerning ") or text.startswith("Concerning "):
+        return True
+    return False
 
 
 def _parse_books(raw_html: str) -> Dict[int, Dict[str, Any]]:
@@ -106,11 +124,14 @@ def _parse_books(raw_html: str) -> Dict[int, Dict[str, Any]]:
         attrs = m.group(2)
         inner = m.group(3)
 
-        # Skip TOC paragraphs and book-level TOC links
+        # Skip TOC paragraphs and book-level TOC heading links (after stripping
+        # footnote anchors so real chapter headings with inline footnotes are kept!)
         if 'class="toc"' in attrs or "class='toc'" in attrs:
             continue
-        if tag == "h3" and re.search(r'<a\b[^>]*href=', inner, re.I):
-            continue
+        if tag == "h3":
+            inner_without_footnotes = _FOOTNOTE_ANCHOR_RE.sub("", inner)
+            if re.search(r'<a\b[^>]*href=', inner_without_footnotes, re.I):
+                continue
 
         text = _clean_html_text(inner)
         if not text:
@@ -195,6 +216,12 @@ def _parse_books(raw_html: str) -> Dict[int, Dict[str, Any]]:
             # Skip bare anchor-only or decorative divider paragraphs
             if re.fullmatch(r"[\*\-\s_]+", text):
                 continue
+            if _is_subtitle_continuation(current_section, text):
+                existing = current_section.get("subtitle", "").strip()
+                current_section["subtitle"] = (
+                    f"{existing} {text}".strip() if existing else text
+                )
+                continue
             current_section["content"].append({"type": "text", "text": text})
 
     # Prepend Preface to Book 1
@@ -212,6 +239,25 @@ def _parse_books(raw_html: str) -> Dict[int, Dict[str, Any]]:
     return books
 
 
+def _verify_contiguous_chapters(book_num: int, sections: List[Dict[str, Any]]) -> None:
+    """Asserts chapter sections are strictly contiguous 1..N with no dropped or merged chapters."""
+    chapter_nums: List[int] = []
+    for sec in sections:
+        if sec["id"].endswith("_preface"):
+            continue
+        m = re.match(r"^Chapter (\d+)$", sec["title"])
+        if not m:
+            raise ValueError(
+                f"Book {book_num} unexpected section title: {sec['title']!r}"
+            )
+        chapter_nums.append(int(m.group(1)))
+    expected = list(range(1, len(chapter_nums) + 1))
+    if chapter_nums != expected:
+        raise ValueError(
+            f"Book {book_num} non-contiguous chapters: got {chapter_nums}, expected {expected}"
+        )
+
+
 def build_all(raw_html: str, out_dir: str = OUT_DIR) -> List[Tuple[int, str, int, int]]:
     """Generates all 20 gzipped JSON assets and returns summary stats."""
     os.makedirs(out_dir, exist_ok=True)
@@ -225,6 +271,7 @@ def build_all(raw_html: str, out_dir: str = OUT_DIR) -> List[Tuple[int, str, int
         sections = [s for s in b["sections"] if s["content"]]
         if not sections:
             raise ValueError(f"Book {book_num} produced zero non-empty sections")
+        _verify_contiguous_chapters(book_num, sections)
 
         toc = [
             {

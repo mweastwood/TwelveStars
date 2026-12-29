@@ -1782,5 +1782,169 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'Step 2 Josephus & Dead Sea Scrolls links push real LibraryReaderScreen and WebsiteViewerScreen, re-tapping active thinker preserves sub-argument, and rapid double-tap on Saint opens one sheet',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        await tester.pumpWidget(
+          buildTestableWidget(child: const ConfirmationDiscernmentScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('confirmation_jump_god')));
+        await tester.pumpAndSettle();
+
+        // 1. Re-tapping active Aquinas chip must preserve Way 3 selection
+        final way3Chip = find.byKey(
+          const Key('confirmation_god_way_aquinas_contingency'),
+        );
+        await tester.ensureVisible(way3Chip);
+        await tester.tap(way3Chip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Third Way: Contingency & Necessity'),
+          findsOneWidget,
+        );
+
+        final aquinasChip = find.byKey(
+          const Key('confirmation_god_thinker_aquinas'),
+        );
+        await tester.ensureVisible(aquinasChip);
+        await tester.pumpAndSettle();
+        await tester.tap(aquinasChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Third Way: Contingency & Necessity'),
+          findsOneWidget,
+        );
+
+        // 2. Step 2 -> Josephus Antiquities Book 18 Ch. 3 -> LibraryReaderScreen
+        final step2Seg = find.byKey(
+          const Key('confirmation_apologetics_step_whyChristianity'),
+        );
+        await tester.ensureVisible(step2Seg);
+        await tester.pumpAndSettle();
+        await tester.tap(step2Seg);
+        await tester.pumpAndSettle();
+
+        final josephusBtn = find.byKey(
+          const Key('confirmation_god_read_christ_josephus_tacitus'),
+        );
+        await tester.scrollUntilVisible(
+          josephusBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(josephusBtn);
+        await tester.tap(josephusBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(LibraryReaderScreen), findsOneWidget);
+        final reader = tester.widget<LibraryReaderScreen>(
+          find.byType(LibraryReaderScreen),
+        );
+        expect(reader.bookItem.id, equals('josephus_antiquities'));
+        expect(reader.initialVolumeKey, equals('book18'));
+        expect(
+          reader.initialSectionId,
+          equals('sec_josephus_antiquities_b18_3'),
+        );
+        expect(reader.initialItemIndex, equals(2));
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        // 3. Step 2 -> Dead Sea Scrolls (1Q8) -> WebsiteViewerScreen
+        final thinkerBar = find.byKey(
+          const Key('confirmation_god_thinker_bar'),
+        );
+        await tester.scrollUntilVisible(
+          thinkerBar,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.tap(
+          find.byKey(const Key('confirmation_god_thinker_dead_sea_scrolls')),
+        );
+        await tester.pumpAndSettle();
+
+        final dssBtn = find.byKey(
+          const Key('confirmation_god_read_christ_dead_sea_scrolls'),
+        );
+        await tester.scrollUntilVisible(
+          dssBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(dssBtn);
+        await tester.tap(dssBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(WebsiteViewerScreen), findsOneWidget);
+        final viewer = tester.widget<WebsiteViewerScreen>(
+          find.byType(WebsiteViewerScreen),
+        );
+        expect(
+          viewer.url,
+          equals(
+            'https://www.deadseascrolls.org.il/explore-the-archive/manuscript/1Q8-1',
+          ),
+        );
+
+        Navigator.of(tester.element(find.byType(WebsiteViewerScreen))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(WebsiteViewerScreen), findsNothing);
+
+        // 4. Step 3 -> Miracles -> Lourdes -> rapid double-tap opens only one SaintDetailsSheet
+        final step3 = find.byKey(
+          const Key('confirmation_apologetics_step_whyCatholicism'),
+        );
+        await tester.scrollUntilVisible(
+          step3,
+          -250,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(step3);
+        await tester.tap(step3);
+        await tester.pumpAndSettle();
+
+        final miraclesChip = find.byKey(
+          const Key('confirmation_god_thinker_miracles_and_signs'),
+        );
+        await tester.scrollUntilVisible(
+          miraclesChip,
+          150,
+          scrollable: thinkerBarScrollable(),
+        );
+        await tester.ensureVisible(miraclesChip);
+        await tester.tap(miraclesChip);
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('confirmation_god_way_miracle_lourdes')),
+        );
+        await tester.pumpAndSettle();
+
+        final bernadetteBtn = find.byKey(
+          const Key('confirmation_apologetics_saint_miracle_lourdes'),
+        );
+        await tester.scrollUntilVisible(
+          bernadetteBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(bernadetteBtn);
+        await tester.tap(bernadetteBtn);
+        await tester.tap(bernadetteBtn, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(find.byType(SaintDetailsSheet), findsOneWidget);
+      },
+    );
   });
 }
