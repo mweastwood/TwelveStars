@@ -544,13 +544,45 @@ class BibleTabState extends State<BibleTab>
     });
   }
 
+  void _syncBibleBrowserUrl(BibleChapterRef ref) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final router = GoRouter.maybeOf(context);
+    if (router != null &&
+        !router.routeInformationProvider.value.uri.path.startsWith(
+          AppRoutes.bible,
+        )) {
+      return;
+    }
+    final isTargetedChapter =
+        _targetBookNumber == ref.book.bookNumber &&
+        _targetChapter == ref.chapter;
+    final int? verse = isTargetedChapter ? _highlightStartVerse : null;
+    final int? endVerse =
+        (isTargetedChapter &&
+            verse != null &&
+            _highlightEndVerse != null &&
+            _highlightEndVerse! > verse)
+        ? _highlightEndVerse
+        : null;
+    WebUrlSync.syncTabLocation(
+      context,
+      AppRoutes.biblePath(
+        bookSlug: AppRoutes.bookSlug(ref.book),
+        chapter: ref.chapter,
+        verse: verse,
+        endVerse: endVerse,
+      ),
+    );
+  }
+
   void _jumpToPageAndSync(int pageIndex) {
     _hasExplicitNavigation = true;
     final book = _allChapters[pageIndex].book;
     _selectedBookForPicker = book;
     _selectedBookForPickerNotifier.value = book;
     final previousPageIndex = _currentPageIndex;
-    if (_pageController.hasClients) {
+    final hadClients = _pageController.hasClients;
+    if (hadClients) {
       _pageController.jumpToPage(pageIndex);
     } else {
       _pageController.dispose();
@@ -565,6 +597,9 @@ class BibleTabState extends State<BibleTab>
       }
       _saveReadingPosition(pageIndex);
       _prefetchSurroundingChapters(pageIndex);
+      if (!hadClients || pageIndex == previousPageIndex) {
+        _syncBibleBrowserUrl(_allChapters[pageIndex]);
+      }
     }
   }
 
@@ -583,10 +618,25 @@ class BibleTabState extends State<BibleTab>
   }) {
     final pageIndex = getCanonicalChapterIndex(book.bookNumber, chapterNum);
     if (pageIndex != -1) {
+      final effectiveEnd =
+          (verse != null && endVerse != null && endVerse >= verse)
+          ? endVerse
+          : verse;
+      final isExactEcho =
+          pageIndex == _currentPageIndex &&
+          ((verse == null &&
+                  _targetBookNumber == null &&
+                  _highlightStartVerse == null) ||
+              (verse != null &&
+                  _targetBookNumber == book.bookNumber &&
+                  _targetChapter == chapterNum &&
+                  _highlightStartVerse == verse &&
+                  _highlightEndVerse == effectiveEnd));
+      if (isExactEcho) {
+        return;
+      }
+
       if (verse != null) {
-        final effectiveEnd = (endVerse != null && endVerse >= verse)
-            ? endVerse
-            : verse;
         setState(() {
           _targetBookNumber = book.bookNumber;
           _targetChapter = chapterNum;
@@ -916,26 +966,30 @@ class BibleTabState extends State<BibleTab>
               _selectedBookForPicker = book;
               _selectedBookForPickerNotifier.value = book;
               _currentPageIndexNotifier.value = index;
-              if (_isSelectingVerses) {
-                setState(() => _isSelectingVerses = false);
-                widget.onBackStateChanged?.call();
+              final movedOffTarget =
+                  _targetBookNumber != null &&
+                  (_targetBookNumber != book.bookNumber ||
+                      _targetChapter != ref.chapter);
+              if (_isSelectingVerses || movedOffTarget) {
+                final hadSelection = _isSelectingVerses;
+                setState(() {
+                  if (_isSelectingVerses) _isSelectingVerses = false;
+                  if (movedOffTarget) {
+                    _targetBookNumber = null;
+                    _targetChapter = null;
+                    _scrollToVerse = null;
+                    _highlightStartVerse = null;
+                    _highlightEndVerse = null;
+                    _navigationSessionId = null;
+                  }
+                });
+                if (hadSelection) {
+                  widget.onBackStateChanged?.call();
+                }
               }
               _saveReadingPosition(index);
               _prefetchSurroundingChapters(index);
-              if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-                final router = GoRouter.maybeOf(context);
-                if (router == null ||
-                    router.routeInformationProvider.value.uri.path.startsWith(
-                      AppRoutes.bible,
-                    )) {
-                  WebUrlSync.replaceLocation(
-                    AppRoutes.biblePath(
-                      bookSlug: AppRoutes.bookSlug(book),
-                      chapter: ref.chapter,
-                    ),
-                  );
-                }
-              }
+              _syncBibleBrowserUrl(ref);
             },
             itemBuilder: (context, index) {
               final ref = _allChapters[index];

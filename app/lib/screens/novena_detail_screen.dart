@@ -1143,8 +1143,19 @@ class _NovenaWebDayScreenState extends State<NovenaWebDayScreen> {
       setState(() {
         _loading = true;
         _novena = null;
+        _submitting = false;
       });
       _init();
+      return;
+    }
+    if (oldWidget.day != widget.day && _submitting) {
+      setState(() => _submitting = false);
+    }
+    if (widget.novena != null && !identical(widget.novena, _novena)) {
+      setState(() {
+        _novena = widget.novena;
+        _loading = false;
+      });
     }
   }
 
@@ -1188,25 +1199,35 @@ class _NovenaWebDayScreenState extends State<NovenaWebDayScreen> {
     final novena = _novena;
     final url = novena?.urlForDay(widget.day);
     if (novena == null || url == null) {
+      final hasNovena = novena != null;
       return Scaffold(
-        appBar: AppBar(title: const Text('Novena')),
+        appBar: AppBar(title: Text(novena?.title ?? 'Novena')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Novena day could not be loaded.'),
+                Text(
+                  hasNovena
+                      ? 'This built-in novena is read directly inside Twelve Stars.'
+                      : 'Novena day could not be loaded.',
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: () {
                     if (Navigator.of(context).canPop()) {
                       Navigator.of(context).pop();
                     } else {
-                      GoRouter.maybeOf(context)?.go(AppRoutes.novenas);
+                      GoRouter.maybeOf(context)?.go(
+                        hasNovena
+                            ? AppRoutes.novenaDetailPath(novena.id)
+                            : AppRoutes.novenas,
+                      );
                     }
                   },
-                  child: const Text('Back to Novenas'),
+                  child: Text(hasNovena ? 'Back to Novena' : 'Back to Novenas'),
                 ),
               ],
             ),

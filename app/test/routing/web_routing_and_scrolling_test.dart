@@ -6,36 +6,52 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
+import 'package:twelve_stars/logic/conscience/examination_draft_controller.dart';
 import 'package:twelve_stars/logic/conscience/examination_guide_data.dart';
 import 'package:twelve_stars/logic/conscience/examination_models.dart';
+import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/novenas/novena_database.dart';
 import 'package:twelve_stars/logic/novenas/novena_models.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
-import 'package:twelve_stars/logic/search/search_models.dart';
+import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/main.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/routing/web_url_sync.dart';
+import 'package:twelve_stars/screens/bible_tab.dart';
 import 'package:twelve_stars/screens/confirmation_discernment_screen.dart';
+import 'package:twelve_stars/screens/examination_of_conscience_screen.dart';
 import 'package:twelve_stars/screens/home_screen.dart';
-import 'package:twelve_stars/screens/missal_tab.dart';
+import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/novena_detail_screen.dart';
 import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
 import 'package:twelve_stars/screens/text_sources_screen.dart';
+import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/widgets/conscience/confession_guide_view.dart';
 import 'package:twelve_stars/widgets/conscience/examination_hub_view.dart';
 import 'package:twelve_stars/widgets/conscience/examination_questions_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_hub_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_tournament_view.dart';
+import 'package:twelve_stars/widgets/library/library_bookshelf_row.dart';
+import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late BibleDatabase db;
+
+  setUpAll(() async {
+    final baltimore = LibraryDatabase.findBookById('baltimore_catechism')!;
+    final vol1 = baltimore.volumes!.firstWhere((v) => v.volumeKey == 'no1');
+    final vol2 = baltimore.volumes!.firstWhere((v) => v.volumeKey == 'no2');
+    await LibraryDatabase.loadBookData(vol1.assetPath);
+    await LibraryDatabase.loadBookData(vol2.assetPath);
+  });
 
   setUp(() {
     db = BibleDatabase(NativeDatabase.memory());
@@ -49,6 +65,7 @@ void main() {
     ];
     PrayerDatabase.mockSettings = UserSettings();
     UserSettingsController.instance.resetForTesting();
+    ExaminationDraftController.instance.resetForTesting();
     WebUrlSync.resetForTesting();
     HomeScreen.useWebHistoryOverrideForTesting = null;
   });
@@ -59,6 +76,8 @@ void main() {
     NovenaDatabase.resetCache();
     NovenaTrackerController.instance.resetForTesting();
     UserSettingsController.instance.resetForTesting();
+    ExaminationDraftController.instance.resetForTesting();
+    ThematicHelper.clearCache();
     WebUrlSync.resetForTesting();
     HomeScreen.useWebHistoryOverrideForTesting = null;
     TimeHelper.setCustomTime(null);
@@ -66,38 +85,120 @@ void main() {
     BibleDatabaseHelper.db = null;
   });
 
-  group('AppScrollBehavior & WebUrlSync unit tests', () {
-    test('AppScrollBehavior enables mouse and trackpad drag scrolling', () {
-      const behavior = AppScrollBehavior();
-      expect(behavior.dragDevices, contains(PointerDeviceKind.mouse));
-      expect(behavior.dragDevices, contains(PointerDeviceKind.trackpad));
-      expect(behavior.dragDevices, contains(PointerDeviceKind.touch));
-      expect(behavior.dragDevices, contains(PointerDeviceKind.stylus));
-    });
-
+  group('ScrollBehavior, Text Selection Safety & Firebase SPA Config', () {
     test(
-      'WebUrlSync deduplicates consecutive URLs and validates path prefix',
+      'AppScrollBehavior excludes mouse globally while MouseDragScrollBehavior enables mouse drag locally',
       () {
-        final synced = <String>[];
-        WebUrlSync.onSyncForTesting = synced.add;
-
-        WebUrlSync.replaceLocation('');
-        WebUrlSync.replaceLocation('relative/path');
-        WebUrlSync.replaceLocation('/bible/john/3');
-        WebUrlSync.replaceLocation('/bible/john/3');
-        WebUrlSync.replaceLocation('/bible/john/4');
-        WebUrlSync.clearLastSynced();
-        WebUrlSync.replaceLocation('/bible/john/4');
-
+        const globalBehavior = AppScrollBehavior();
         expect(
-          synced,
-          equals(['/bible/john/3', '/bible/john/4', '/bible/john/4']),
+          globalBehavior.dragDevices,
+          isNot(contains(PointerDeviceKind.mouse)),
         );
+        expect(
+          globalBehavior.dragDevices,
+          contains(PointerDeviceKind.trackpad),
+        );
+        expect(globalBehavior.dragDevices, contains(PointerDeviceKind.touch));
+        expect(globalBehavior.dragDevices, contains(PointerDeviceKind.stylus));
+
+        const localBehavior = MouseDragScrollBehavior();
+        expect(localBehavior.dragDevices, contains(PointerDeviceKind.mouse));
+        expect(localBehavior.dragDevices, contains(PointerDeviceKind.trackpad));
+        expect(localBehavior.dragDevices, contains(PointerDeviceKind.touch));
+      },
+    );
+
+    testWidgets(
+      'Global AppScrollBehavior preserves desktop mouse drag selection inside vertical SelectableText without hijacking scroll',
+      (tester) async {
+        final controller = ScrollController();
+        addTearDown(controller.dispose);
+        TextSelection? lastSelection;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(platform: TargetPlatform.linux),
+            scrollBehavior: const AppScrollBehavior(),
+            home: Scaffold(
+              body: ListView(
+                controller: controller,
+                children: [
+                  SelectableText(
+                    'O Lord, open my lips, and my mouth shall declare your praise.\n'
+                    'Glory be to the Father, and to the Son, and to the Holy Spirit.',
+                    onSelectionChanged: (sel, _) => lastSelection = sel,
+                  ),
+                  const SizedBox(height: 1500),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final textRect = tester.getRect(find.byType(SelectableText));
+        final gesture = await tester.startGesture(
+          Offset(textRect.left + 12, textRect.top + 8),
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveTo(Offset(textRect.left + 120, textRect.top + 28));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(controller.offset, equals(0.0));
+        expect(lastSelection, isNotNull);
+        expect(lastSelection!.isCollapsed, isFalse);
+      },
+    );
+
+    testWidgets(
+      'LibraryBookshelfRow scopes MouseDragScrollConfiguration for desktop mouse drag',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(400, 400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            scrollBehavior: const AppScrollBehavior(),
+            home: Scaffold(
+              body: LibraryBookshelfRow(
+                title: 'Patristics',
+                icon: Icons.menu_book,
+                countLabel: '8 works',
+                children: List.generate(
+                  10,
+                  (i) =>
+                      SizedBox(width: 90, height: 120, child: Text('Book $i')),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MouseDragScrollConfiguration), findsOneWidget);
+        final scrollable = tester.state<ScrollableState>(
+          find.byType(Scrollable).first,
+        );
+        expect(scrollable.position.pixels, equals(0.0));
+
+        final center = tester.getCenter(find.byType(SingleChildScrollView));
+        final gesture = await tester.startGesture(
+          center,
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveBy(const Offset(-180, 0));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(scrollable.position.pixels, greaterThan(50.0));
       },
     );
 
     test(
-      'firebase.json no-cache header regex covers all top-level SPA routes',
+      'firebase.json no-cache header regex matches all top-level SPA routes and excludes static assets',
       () {
         final raw = File('firebase.json').readAsStringSync();
         final jsonMap = jsonDecode(raw) as Map<String, dynamic>;
@@ -131,11 +232,25 @@ void main() {
             reason: 'firebase.json no-cache regex should match $path',
           );
         }
+
+        for (final assetPath in const [
+          '/main.dart.js',
+          '/flutter.js',
+          '/assets/novenas.json',
+          '/marketing-assets/hero.png',
+          '/canvaskit/canvaskit.wasm',
+        ]) {
+          expect(
+            pattern.hasMatch(assetPath),
+            isFalse,
+            reason: 'firebase.json no-cache regex must NOT match $assetPath',
+          );
+        }
       },
     );
   });
 
-  group('Web URL Routing & Redirects', () {
+  group('Web URL Routing, Redirects & NovenaWebDayScreen', () {
     testWidgets(
       '/settings/sources opens TextSourcesScreen and Settings tile pushes via GoRouter',
       (tester) async {
@@ -202,7 +317,7 @@ void main() {
     );
 
     testWidgets(
-      '/prayers/novenas/:novenaId/day/:day renders NovenaWebDayScreen and rejects out-of-range days',
+      '/prayers/novenas/:novenaId/day/:day handles valid web day checkoff, invalid days (0/12/abc), built-in classic fallback, and unknown novena',
       (tester) async {
         const pmnNovena = Novena(
           id: 'st_jude_pmn',
@@ -213,8 +328,17 @@ void main() {
           sourceLabel: 'Pray More Novenas',
           webUrl: 'https://www.praymorenovenas.com/st-jude-novena',
         );
-        NovenaDatabase.setMockNovenas(const [pmnNovena]);
+        const classicNovena = Novena(
+          id: 'classic_mercy',
+          title: 'Divine Mercy Novena',
+          subtitle: 'Built-in classic',
+          category: NovenaCategory.feasts,
+          feastLabel: 'Divine Mercy Sunday',
+          sourceLabel: 'Built-in',
+        );
+        NovenaDatabase.setMockNovenas(const [pmnNovena, classicNovena]);
 
+        // 1. Valid PMN day route & tapping "Mark Day 3 Done" persists day 3 and returns to NovenaDetailScreen.
         final validRouter = createAppRouter(
           initialLocation: AppRoutes.novenaDayPath('st_jude_pmn', 3),
         );
@@ -229,26 +353,46 @@ void main() {
           find.byKey(const Key('novena_web_sticky_footer')),
           findsOneWidget,
         );
-        expect(
-          validRouter.routeInformationProvider.value.uri.path,
-          equals('/prayers/novenas/st_jude_pmn/day/3'),
-        );
-
-        // Out-of-range day redirects cleanly back to the novena detail route.
-        final badDayRouter = createAppRouter(
-          initialLocation: '/prayers/novenas/st_jude_pmn/day/12',
-        );
-        addTearDown(badDayRouter.dispose);
-
-        await tester.pumpWidget(MaterialApp.router(routerConfig: badDayRouter));
+        await tester.tap(find.byKey(const Key('novena_web_mark_done_button')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.byType(NovenaDetailScreen), findsOneWidget);
         expect(
-          badDayRouter.routeInformationProvider.value.uri.path,
-          equals('/prayers/novenas/st_jude_pmn'),
+          NovenaTrackerController
+              .instance
+              .trackers
+              .value['st_jude_pmn']
+              ?.completedDays,
+          contains(3),
         );
+        expect(find.byType(NovenaDetailScreen), findsOneWidget);
+
+        // 2. Out-of-range / non-integer days (0, 12, abc) redirect back to detail route.
+        for (final badPath in const [
+          '/prayers/novenas/st_jude_pmn/day/0',
+          '/prayers/novenas/st_jude_pmn/day/12',
+          '/prayers/novenas/st_jude_pmn/day/abc',
+        ]) {
+          validRouter.go(badPath);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+          expect(
+            validRouter.routeInformationProvider.value.uri.path,
+            equals('/prayers/novenas/st_jude_pmn'),
+          );
+        }
+
+        // 3. Built-in classic novena (no webUrl) shows "Back to Novena".
+        validRouter.go(AppRoutes.novenaDayPath('classic_mercy', 2));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Back to Novena'), findsOneWidget);
+
+        // 4. Unknown novena ID shows "Back to Novenas".
+        validRouter.go(AppRoutes.novenaDayPath('does_not_exist', 1));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Back to Novenas'), findsOneWidget);
       },
     );
 
@@ -272,10 +416,8 @@ void main() {
               .first,
         );
 
-        // On Web, non-Missal tabs do NOT intercept PopScope so Browser Back works natively.
         expect(homePopScope().canPop, isTrue);
 
-        // Opening the drawer still activates PopScope so back closes the drawer.
         final scaffoldState = tester.state<ScaffoldState>(
           find
               .descendant(
@@ -293,7 +435,7 @@ void main() {
 
   group('Desktop Full-Width Scroll Viewports & PrimaryScrollController Safety', () {
     testWidgets(
-      'ConfirmationHubView scrollable spans full 1440px width and scrolls from outer gutter',
+      'ConfirmationHubView scrollable spans full 1440px width, scrolls from gutter, and jump bar fits 320px @ 2.0x textScale',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(1440, 900));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -313,10 +455,8 @@ void main() {
 
         final scrollFinder = find.byKey(const Key('confirmation_hub_scroll'));
         expect(scrollFinder, findsOneWidget);
-        final rect = tester.getRect(scrollFinder);
-        expect(rect.width, equals(1440.0));
+        expect(tester.getRect(scrollFinder).width, equals(1440.0));
 
-        // Dragging vertically from the far-left desktop margin (x = 40) must scroll!
         final scrollable = tester.state<ScrollableState>(
           find
               .descendant(of: scrollFinder, matching: find.byType(Scrollable))
@@ -326,11 +466,34 @@ void main() {
         await tester.dragFrom(const Offset(40, 500), const Offset(0, -300));
         await tester.pumpAndSettle();
         expect(scrollable.position.pixels, greaterThan(100.0));
+
+        // Narrow mobile viewport with 2.0x text scale must not overflow jump bar.
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (ctx, child) => MediaQuery(
+              data: MediaQuery.of(
+                ctx,
+              ).copyWith(textScaler: const TextScaler.linear(2.0)),
+              child: child!,
+            ),
+            home: ConfirmationHubView(
+              saintCount: 223,
+              onStartQuiz: () {},
+              onOpenQuoteReader: (_) {},
+              onOpenBibleLink: (_) {},
+              onOpenLibraryLink: (_) {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('confirmation_jump_bar')), findsOneWidget);
       },
     );
 
     testWidgets(
-      'ExaminationHubView, ExaminationQuestionsView, and ConfessionGuideView span full 1440px viewport',
+      'ExaminationHubView, ExaminationQuestionsView, ConfessionGuideView, and Completion view span full 1440px viewport',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(1440, 900));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -402,11 +565,27 @@ void main() {
           tester.getRect(find.byType(ListView).first).width,
           equals(1440.0),
         );
+
+        // 4. ExaminationOfConscienceScreen Go in Peace completion stage
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: ExaminationOfConscienceScreen(
+              initialStage: ExaminationStage.complete,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Go in Peace'), findsWidgets);
+        expect(
+          tester.getRect(find.byType(SingleChildScrollView).first).width,
+          equals(1440.0),
+        );
       },
     );
 
     testWidgets(
-      'ConfirmationTournamentView renders side-by-side matchup scrollables without PrimaryScrollController conflict at 1200px',
+      'ConfirmationTournamentView renders side-by-side desktop Scrollbars without PrimaryScrollController conflict on TargetPlatform.linux',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(1200, 800));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -459,6 +638,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            theme: ThemeData(platform: TargetPlatform.linux),
             home: ConfirmationTournamentView(
               tournament: state,
               onSelectWinner: (_) {},
@@ -482,77 +662,340 @@ void main() {
     );
   });
 
-  group('Live Browser URL Sync Integration', () {
-    testWidgets('SearchScreen syncs query and corpus changes via WebUrlSync', (
-      tester,
-    ) async {
-      final synced = <String>[];
-      WebUrlSync.onSyncForTesting = synced.add;
+  group('GoRouter-Integrated Live Browser URL Sync', () {
+    testWidgets(
+      'MissalTab syncs date via Router.neglect and preserves URL across push/pop',
+      (tester) async {
+        TimeHelper.setCustomTime(DateTime(2026, 3, 25));
+        final router = createAppRouter(initialLocation: AppRoutes.missal);
+        addTearDown(router.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: SearchScreen(
-            searchRunnerOverride:
-                ({
-                  required query,
-                  corpusFilter,
-                  eraFilter,
-                  bookIdFilter,
-                  sortMode = SearchSortMode.relevance,
-                  activeBibleTranslation = 'CPDV',
-                  activePrayerLanguage = 'en',
-                  verseSystem = 'vulgate',
-                  includePersonalNotes = true,
-                }) async => SearchResponse(
-                  query: query,
-                  results: const [],
-                  countsByCorpus: const {SearchCorpus.bible: 2},
-                ),
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final nextDayBtn = find.byTooltip('Next Day');
+        expect(nextDayBtn, findsOneWidget);
+        await tester.tap(nextDayBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/missal?date=2026-03-26'),
+        );
+
+        // Pushing Settings and popping must restore /missal?date=2026-03-26 (NOT revert to /missal).
+        router.push(AppRoutes.settings);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(SettingsScreen), findsOneWidget);
+
+        router.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(SettingsScreen), findsNothing);
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/missal?date=2026-03-26'),
+        );
+
+        // Stepping back to Today clears ?date=.
+        await tester.tap(find.byTooltip('Previous Day'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/missal'),
+        );
+      },
+    );
+
+    testWidgets(
+      'SearchScreen syncs query & corpus through GoRouter while preserving underlying HomeScreen across push/pop and re-open',
+      (tester) async {
+        final router = createAppRouter(initialLocation: AppRoutes.missal);
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        router.push(AppRoutes.search);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(SearchScreen), findsOneWidget);
+        expect(router.canPop(), isTrue);
+
+        await tester.enterText(find.byType(TextField).first, 'grace');
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/search?q=grace'),
+        );
+        // HomeScreen underneath must still be intact!
+        expect(router.canPop(), isTrue);
+
+        // Push a child screen (Settings) and pop: SearchScreen and /search?q=grace stay intact.
+        router.push(AppRoutes.settings);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        router.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(SearchScreen), findsOneWidget);
+        expect(router.canPop(), isTrue);
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/search?q=grace'),
+        );
+
+        // Pop back to HomeScreen, re-open Search, and type 'grace' again: URL MUST update (no stale dedup cache).
+        router.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(HomeScreen), findsOneWidget);
+
+        router.push(AppRoutes.search);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/search'),
+        );
+
+        await tester.enterText(find.byType(TextField).first, 'grace');
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/search?q=grace'),
+        );
+      },
+    );
+
+    testWidgets(
+      'BibleTab preserves ?v= and &end= on deep links, updates on same-chapter verse jump, and clears ?v= when moving to another chapter',
+      (tester) async {
+        final router = createAppRouter(
+          initialLocation: '/bible/john/3?v=16&end=18',
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/bible/john/3?v=16&end=18'),
+        );
+
+        final bibleState = tester.state<BibleTabState>(find.byType(BibleTab));
+        final john = catholicBooks.firstWhere((b) => b.abbrev == 'JHN');
+
+        // Same-chapter verse jump updates ?v= without needing a page turn.
+        bibleState.navigateToChapter(john, 3, verse: 5);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/bible/john/3?v=5'),
+        );
+
+        // Navigating to chapter 4 clears ?v= cleanly.
+        bibleState.navigateToChapter(john, 4);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/bible/john/4'),
+        );
+
+        // Push & pop preserves /bible/john/4.
+        router.push(AppRoutes.settings);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        router.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/bible/john/4'),
+        );
+      },
+    );
+
+    testWidgets(
+      'LibraryReaderScreen syncs sectionId on page turn and volume switch while keeping underlying route intact',
+      (tester) async {
+        final router = createAppRouter(initialLocation: AppRoutes.library);
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        final baltimore = LibraryDatabase.findBookById('baltimore_catechism')!;
+        final vol2 = baltimore.volumes!.firstWhere((v) => v.volumeKey == 'no2');
+
+        router.push(
+          AppRoutes.libraryBookPath(baltimore.id, volumeKey: 'no1'),
+          extra: LibraryReaderRouteExtra(
+            bookItem: baltimore,
+            initialVolumeKey: 'no1',
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
-      await tester.enterText(find.byType(TextField).first, 'grace');
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.pumpAndSettle();
+        expect(find.byType(LibraryReaderScreen), findsOneWidget);
+        expect(router.canPop(), isTrue);
 
-      expect(synced, contains('/search?q=grace'));
+        // Swipe to the second section via PageView inside LibraryReaderScreen.
+        final pageViewFinder = find.descendant(
+          of: find.byType(LibraryReaderScreen),
+          matching: find.byType(PageView),
+        );
+        expect(pageViewFinder, findsOneWidget);
+        final pageView = tester.widget<PageView>(pageViewFinder);
+        pageView.controller!.jumpToPage(1);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      await tester.tap(find.byKey(const Key('search_corpus_bible_chip')));
-      await tester.pumpAndSettle();
+        final uriAfterSwipe = router.routeInformationProvider.value.uri;
+        expect(
+          uriAfterSwipe.path,
+          equals('/library/book/baltimore_catechism/no1'),
+        );
+        expect(uriAfterSwipe.queryParameters['section'], isNotNull);
+        expect(uriAfterSwipe.queryParameters['section']!.isNotEmpty, isTrue);
+        expect(router.canPop(), isTrue);
 
-      expect(synced.last, equals('/search?q=grace&corpus=bible'));
-    });
+        // Switch volume via the edition selector bar -> URL must include new volume AND resolved ?section=.
+        final vol2Chip = find.text(vol2.shortName);
+        expect(vol2Chip, findsOneWidget);
+        await tester.tap(vol2Chip);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
-    testWidgets('MissalTab syncs date changes to /missal?date=YYYY-MM-DD', (
-      tester,
-    ) async {
-      TimeHelper.setCustomTime(DateTime(2026, 3, 25));
-      final synced = <String>[];
-      WebUrlSync.onSyncForTesting = synced.add;
+        final uriAfterVolSwitch = router.routeInformationProvider.value.uri;
+        expect(
+          uriAfterVolSwitch.path,
+          equals('/library/book/baltimore_catechism/no2'),
+        );
+        expect(uriAfterVolSwitch.queryParameters['section'], isNotNull);
+        expect(
+          uriAfterVolSwitch.queryParameters['section']!.isNotEmpty,
+          isTrue,
+        );
+        expect(router.canPop(), isTrue);
+      },
+    );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: MissalTab(
-              primaryLanguage: PrayerLanguage.english,
-              compareLanguage: null,
-              fontSize: 16,
+    testWidgets(
+      'ThematicQuoteBrowserScreen does not sync URL when embedded, and syncs/restores curated stream URL when standalone',
+      (tester) async {
+        final synced = <String>[];
+        WebUrlSync.onSyncForTesting = synced.add;
+
+        final curated = [
+          ThematicPassage(
+            bookId: 'scripture',
+            bookTitle: 'Acts of the Apostles',
+            author: 'St. Luke',
+            sectionId: 'acts_8',
+            sectionTitle: 'Acts 8:17',
+            itemIndex: 0,
+            primaryTheme: 'sacraments',
+            keyExcerpt:
+                'Then they laid their hands on them and they received the Holy Spirit.',
+            oneSentenceSummary: 'Laying on of hands in Confirmation.',
+            fullText:
+                'Then they laid their hands on them and they received the Holy Spirit.',
+            bibleLink: const BiblePassageLink(
+              bookName: 'Acts',
+              chapter: 8,
+              startVerse: 17,
             ),
           ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+        ];
 
-      // Tap next-day chevron in MissalCalendarGrid
-      final nextDayBtn = find.byTooltip('Next Day');
-      expect(nextDayBtn, findsOneWidget);
-      await tester.tap(nextDayBtn);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(synced, contains('/missal?date=2026-03-26'));
-    });
+        // 1. Embedded mode: switching themes must NOT trigger WebUrlSync.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ThematicQuoteBrowserScreen(
+                embedded: true,
+                initialThemeId: 'sacraments',
+                curatedPassages: curated,
+                customStreamTitle: 'Confirmation Quotes',
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        await tester.tap(find.byKey(const Key('thematic_stream_selector')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('theme_picker_all_passages')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(synced, isEmpty);
+
+        // 2. Standalone pushed mode syncs URL on theme change and restores curated theme URL when returning.
+        final router = createAppRouter(initialLocation: AppRoutes.library);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        router.push(
+          AppRoutes.libraryThemePath('sacraments'),
+          extra: ThematicBrowserRouteExtra(
+            curatedPassages: curated,
+            customStreamTitle: 'Confirmation Quotes',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byType(ThematicQuoteBrowserScreen), findsOneWidget);
+        expect(router.canPop(), isTrue);
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          equals('/library/themes/sacraments'),
+        );
+
+        // Switch away to All Passages -> URL updates to /library/themes/all while keeping HomeScreen underneath.
+        await tester.tap(find.byKey(const Key('thematic_stream_selector')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.tap(find.byKey(const Key('theme_picker_all_passages')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          equals('/library/themes/all'),
+        );
+        expect(router.canPop(), isTrue);
+
+        // Switch back to curated stream -> URL MUST restore to /library/themes/sacraments!
+        await tester.tap(find.byKey(const Key('thematic_stream_selector')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.tap(find.byKey(const Key('theme_picker_curated_stream')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          equals('/library/themes/sacraments'),
+        );
+        expect(router.canPop(), isTrue);
+      },
+    );
   });
 }

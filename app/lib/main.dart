@@ -12,16 +12,17 @@ import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 
-/// Enables click-and-drag scrolling with mouse and trackpad devices on Web
-/// alongside touch and stylus input so horizontal carousels, bookshelves, and
-/// quote streams are usable on desktop browsers.
+/// App-wide scroll behavior enabling touch, trackpad, and stylus dragging while
+/// intentionally excluding [PointerDeviceKind.mouse] globally so click-and-drag
+/// text selection inside [SelectableText] and [TextField] works natively on
+/// desktop Web. Horizontal carousels, shelves, brackets, and swipe streams opt
+/// in locally via `MouseDragScrollConfiguration`.
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
 
   @override
   Set<PointerDeviceKind> get dragDevices => const {
     PointerDeviceKind.touch,
-    PointerDeviceKind.mouse,
     PointerDeviceKind.stylus,
     PointerDeviceKind.invertedStylus,
     PointerDeviceKind.trackpad,

@@ -156,9 +156,16 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void didUpdateWidget(covariant SearchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final queryChanged = widget.initialQuery != oldWidget.initialQuery;
-    final corpusChanged = widget.initialCorpus != oldWidget.initialCorpus;
-    final bookChanged = widget.bookIdFilter != oldWidget.bookIdFilter;
+    final incomingQuery = (widget.initialQuery ?? '').trim();
+    final queryChanged =
+        widget.initialQuery != oldWidget.initialQuery &&
+        incomingQuery != _searchController.text.trim();
+    final corpusChanged =
+        widget.initialCorpus != oldWidget.initialCorpus &&
+        widget.initialCorpus != _selectedCorpus;
+    final bookChanged =
+        widget.bookIdFilter != oldWidget.bookIdFilter &&
+        widget.bookIdFilter != _activeBookIdFilter;
     if (queryChanged || corpusChanged || bookChanged) {
       setState(() {
         if (corpusChanged) _selectedCorpus = widget.initialCorpus;
@@ -167,7 +174,7 @@ class _SearchScreenState extends State<SearchScreen> {
           _activeBookTitleFilter = widget.bookTitleFilter;
         }
         if (queryChanged) {
-          _searchController.text = (widget.initialQuery ?? '').trim();
+          _searchController.text = incomingQuery;
         }
       });
       if (_searchController.text.trim().isNotEmpty) {
@@ -240,13 +247,24 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _syncSearchBrowserUrl(String query) {
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    WebUrlSync.replaceLocation(
+    if (!mounted) return;
+    final trimmed = query.trim();
+    WebUrlSync.syncRouteLocation(
+      context,
       AppRoutes.searchPath(
-        query: query,
+        query: trimmed,
         corpus: _selectedCorpus,
         bookId: _activeBookIdFilter,
         bookTitle: _activeBookTitleFilter,
+      ),
+      extra: SearchRouteExtra(
+        initialQuery: trimmed.isNotEmpty ? trimmed : null,
+        initialCorpus: _selectedCorpus,
+        bookIdFilter: _activeBookIdFilter,
+        bookTitleFilter: _activeBookTitleFilter,
+        onSelectBibleResult: widget.onSelectBibleResult,
+        onSelectLibraryResult: widget.onSelectLibraryResult,
+        onSelectPrayerResult: widget.onSelectPrayerResult,
       ),
     );
   }

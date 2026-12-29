@@ -334,8 +334,44 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     );
   }
 
+  void _syncLibraryBrowserUrl({String? sectionId}) {
+    if (!mounted) return;
+    final sections = _bookData?.sections;
+    final resolvedSectionId =
+        sectionId ??
+        ((sections != null &&
+                _currentSectionIndex >= 0 &&
+                _currentSectionIndex < sections.length)
+            ? sections[_currentSectionIndex].id
+            : null);
+    WebUrlSync.syncRouteLocation(
+      context,
+      AppRoutes.libraryBookPath(
+        widget.bookItem.id,
+        volumeKey: widget.bookItem.isSeries ? _currentVolumeKey : null,
+        sectionId: resolvedSectionId,
+      ),
+      extra: LibraryReaderRouteExtra(
+        bookItem: widget.bookItem,
+        initialAssetPath: _currentAssetPath.isNotEmpty
+            ? _currentAssetPath
+            : widget.initialAssetPath,
+        initialVolumeKey: _currentVolumeKey,
+        initialSectionId: resolvedSectionId,
+        initialSectionIndex: _currentSectionIndex,
+        initialQuestionNumber: widget.initialQuestionNumber,
+        initialItemIndex: widget.initialItemIndex,
+        initialSubIndex: widget.initialSubIndex,
+        initialHighlightText: widget.initialHighlightText,
+        navigationSessionId: widget.navigationSessionId,
+        onFavoriteSaved: widget.onFavoriteSaved,
+      ),
+    );
+  }
+
   Future<void> _loadBookData({
     bool isInitialLoad = false,
+    bool syncUrlAfterLoad = false,
     int initialSectionIndex = 0,
     String? targetSectionId,
     int? targetQuestionNumber,
@@ -426,6 +462,9 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       _scheduleDisposeController(oldController);
 
       _saveReadingPosition(resolvedIndex);
+      if (syncUrlAfterLoad) {
+        _syncLibraryBrowserUrl();
+      }
       if (targetItemIndex != null ||
           targetQuestionNumber != null ||
           (targetHighlightText != null &&
@@ -507,18 +546,10 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       );
       _selectionController.clear(clearTemporaryHighlight: true);
     });
-    if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-      WebUrlSync.replaceLocation(
-        AppRoutes.libraryBookPath(
-          widget.bookItem.id,
-          volumeKey: vol.volumeKey,
-          sectionId: targetSectionId,
-        ),
-      );
-    }
     _loadComments();
     _loadBookmarks();
     _loadBookData(
+      syncUrlAfterLoad: true,
       initialSectionIndex: initialSectionIndex,
       targetSectionId: targetSectionId,
       targetQuestionNumber: targetQuestionNumber,
@@ -1187,20 +1218,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
           _selectionController.clear(clearTemporaryHighlight: true);
         });
         _saveReadingPosition(index);
-        if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-          final sections = _bookData?.sections;
-          final sectionId =
-              (sections != null && index >= 0 && index < sections.length)
-              ? sections[index].id
-              : null;
-          WebUrlSync.replaceLocation(
-            AppRoutes.libraryBookPath(
-              widget.bookItem.id,
-              volumeKey: widget.bookItem.isSeries ? _currentVolumeKey : null,
-              sectionId: sectionId,
-            ),
-          );
-        }
+        _syncLibraryBrowserUrl();
       },
       onItemLongPress: _onItemLongPress,
       onItemTap: _onItemTap,

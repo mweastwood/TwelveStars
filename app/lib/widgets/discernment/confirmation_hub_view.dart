@@ -6,6 +6,7 @@ import 'package:twelve_stars/logic/thematic_models.dart';
 import 'package:twelve_stars/theme/app_theme_tokens.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_god_arguments_card.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_sacrament_section.dart';
+import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
 import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 
@@ -258,53 +259,55 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                 ),
               ),
               child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  key: const Key('confirmation_jump_bar'),
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: (constraints.maxWidth - 32).clamp(
-                        0.0,
-                        double.infinity,
-                      ),
+                builder: (context, constraints) => MouseDragScrollConfiguration(
+                  child: SingleChildScrollView(
+                    key: const Key('confirmation_jump_bar'),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
-                    child: Center(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < _jumpSections.length; i++) ...[
-                            if (i > 0) const SizedBox(width: 8),
-                            KeyedSubtree(
-                              key: _jumpChipKeys[i],
-                              child: ChoiceChip(
-                                key: Key(
-                                  'confirmation_jump_${_jumpSections[i].id}',
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: (constraints.maxWidth - 32).clamp(
+                          0.0,
+                          double.infinity,
+                        ),
+                      ),
+                      child: Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < _jumpSections.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 8),
+                              KeyedSubtree(
+                                key: _jumpChipKeys[i],
+                                child: ChoiceChip(
+                                  key: Key(
+                                    'confirmation_jump_${_jumpSections[i].id}',
+                                  ),
+                                  showCheckmark: false,
+                                  visualDensity: const VisualDensity(
+                                    horizontal: -1,
+                                    vertical: -2,
+                                  ),
+                                  label: Text(_jumpSections[i].label),
+                                  selected: _activeJumpIndex == i,
+                                  selectedColor: crimson.withValues(
+                                    alpha: isDark ? 0.25 : 0.14,
+                                  ),
+                                  side: BorderSide(
+                                    color: _activeJumpIndex == i
+                                        ? crimson.withValues(alpha: 0.55)
+                                        : theme.colorScheme.outlineVariant
+                                              .withValues(alpha: 0.45),
+                                  ),
+                                  onSelected: (_) => _scrollToSection(i),
                                 ),
-                                showCheckmark: false,
-                                visualDensity: const VisualDensity(
-                                  horizontal: -1,
-                                  vertical: -2,
-                                ),
-                                label: Text(_jumpSections[i].label),
-                                selected: _activeJumpIndex == i,
-                                selectedColor: crimson.withValues(
-                                  alpha: isDark ? 0.25 : 0.14,
-                                ),
-                                side: BorderSide(
-                                  color: _activeJumpIndex == i
-                                      ? crimson.withValues(alpha: 0.55)
-                                      : theme.colorScheme.outlineVariant
-                                            .withValues(alpha: 0.45),
-                                ),
-                                onSelected: (_) => _scrollToSection(i),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),

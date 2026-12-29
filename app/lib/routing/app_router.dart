@@ -758,13 +758,11 @@ GoRouter createAppRouter({
         path: '${AppRoutes.libraryBook}/:bookId',
         redirect: _redirectLibraryBook,
         builder: (context, state) => _buildLibraryReaderFromState(state),
-        routes: [
-          GoRoute(
-            path: ':volumeKey',
-            redirect: _redirectLibraryBook,
-            builder: (context, state) => _buildLibraryReaderFromState(state),
-          ),
-        ],
+      ),
+      GoRoute(
+        path: '${AppRoutes.libraryBook}/:bookId/:volumeKey',
+        redirect: _redirectLibraryBook,
+        builder: (context, state) => _buildLibraryReaderFromState(state),
       ),
       GoRoute(
         path: AppRoutes.libraryThemes,
@@ -780,7 +778,7 @@ GoRouter createAppRouter({
               : null;
           return ThematicQuoteBrowserScreen(
             key: ValueKey(
-              '$themeId|${browserExtra?.curatedPassagesOnly ?? false}|${browserExtra?.customStreamTitle ?? ''}',
+              '${browserExtra?.curatedPassagesOnly ?? false}|${browserExtra?.customStreamTitle ?? ''}',
             ),
             initialThemeId: themeId,
             initialPassage: browserExtra?.initialPassage,

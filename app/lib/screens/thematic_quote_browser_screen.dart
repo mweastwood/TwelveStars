@@ -14,6 +14,7 @@ import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/library/library_book_detail_sheet.dart';
+import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 import 'package:twelve_stars/widgets/thematic_quote_card.dart';
 import 'package:twelve_stars/widgets/thematic_theme_picker_sheet.dart';
@@ -89,11 +90,14 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     }
   }
 
+  late String _curatedThemeId;
+
   @override
   void initState() {
     super.initState();
     _selectedThemeId =
         widget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
+    _curatedThemeId = _selectedThemeId;
     _isOnCuratedStream = _hasCuratedPassages;
     _fontSize = sanitizeReaderFontSize(currentSettings.fontSize);
     _pageController = PageController();
@@ -108,6 +112,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
         widget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
     final oldTheme =
         oldWidget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
+    final themeChanged = nextTheme != oldTheme && nextTheme != _selectedThemeId;
     final passageChanged =
         (widget.initialPassage == null) != (oldWidget.initialPassage == null) ||
         (widget.initialPassage != null &&
@@ -116,8 +121,11 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     final curatedChanged =
         widget.curatedPassagesOnly != oldWidget.curatedPassagesOnly ||
         !_samePassageList(widget.curatedPassages, oldWidget.curatedPassages);
-    if (nextTheme != oldTheme || passageChanged || curatedChanged) {
+    if (themeChanged || passageChanged || curatedChanged) {
       _selectedThemeId = nextTheme;
+      if (curatedChanged) {
+        _curatedThemeId = nextTheme;
+      }
       _isOnCuratedStream = _hasCuratedPassages;
       _hasPinnedInitialPassage = false;
       _loadThemeData(reshuffle: true, pinInitialPassage: true);
@@ -291,14 +299,29 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     }
   }
 
+  void _syncThemeBrowserUrl(String themeId) {
+    if (widget.embedded || !mounted) return;
+    WebUrlSync.syncRouteLocation(
+      context,
+      AppRoutes.libraryThemePath(themeId),
+      extra: ThematicBrowserRouteExtra(
+        initialPassage: widget.initialPassage,
+        curatedPassages: widget.curatedPassages,
+        curatedPassagesOnly: widget.curatedPassagesOnly,
+        customStreamTitle: widget.customStreamTitle,
+        onOpenBibleLink: widget.onOpenBibleLink,
+      ),
+    );
+  }
+
   void _selectTheme(String themeId) {
     if (themeId == ThematicHelper.curatedStreamId && _hasCuratedPassages) {
       if (_isOnCuratedStream) return;
       setState(() {
-        _selectedThemeId =
-            widget.initialThemeId ?? ThematicHelper.allPassagesStreamId;
+        _selectedThemeId = _curatedThemeId;
         _isOnCuratedStream = true;
       });
+      _syncThemeBrowserUrl(_curatedThemeId);
       _loadThemeData(reshuffle: true, pinInitialPassage: true);
       return;
     }
@@ -307,9 +330,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
       _selectedThemeId = themeId;
       _isOnCuratedStream = false;
     });
-    if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-      WebUrlSync.replaceLocation(AppRoutes.libraryThemePath(themeId));
-    }
+    _syncThemeBrowserUrl(themeId);
     _loadThemeData(reshuffle: true, pinInitialPassage: false);
   }
 
@@ -708,67 +729,69 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
         ? const Center(child: CircularProgressIndicator())
         : _passages.isEmpty
         ? _buildEmptyState(theme)
-        : PageView.builder(
-            controller: _pageController,
-            scrollDirection: Axis.vertical,
-            itemCount: _passages.length,
-            onPageChanged: (idx) {
-              setState(() => _currentIndex = idx);
-            },
-            itemBuilder: (context, index) {
-              final passage = _passages[index];
-              final isScripture = passage.isScripturePassage;
-              final target = isScripture
-                  ? null
-                  : ThematicBookmarkHelper.resolveReaderLaunchTarget(
-                      passage,
-                      fallbackIfMissing: true,
-                    );
-              final resolvedBook = target?.bookItem;
-              final isBookmarked = isScripture
-                  ? false
-                  : ThematicBookmarkHelper.isPassageBookmarked(
-                      passage,
-                      _bookmarks,
-                    );
-              final passageComments = isScripture
-                  ? const <UserComment>[]
-                  : ThematicBookmarkHelper.commentsForPassage(
-                      passage,
-                      _comments,
-                    );
-              final isOnDesk =
-                  resolvedBook != null &&
-                  _deskBookIds.contains(resolvedBook.id);
-              final progress = _passages.length > 1
-                  ? (index + 1) / _passages.length
-                  : null;
+        : MouseDragScrollConfiguration(
+            child: PageView.builder(
+              controller: _pageController,
+              scrollDirection: Axis.vertical,
+              itemCount: _passages.length,
+              onPageChanged: (idx) {
+                setState(() => _currentIndex = idx);
+              },
+              itemBuilder: (context, index) {
+                final passage = _passages[index];
+                final isScripture = passage.isScripturePassage;
+                final target = isScripture
+                    ? null
+                    : ThematicBookmarkHelper.resolveReaderLaunchTarget(
+                        passage,
+                        fallbackIfMissing: true,
+                      );
+                final resolvedBook = target?.bookItem;
+                final isBookmarked = isScripture
+                    ? false
+                    : ThematicBookmarkHelper.isPassageBookmarked(
+                        passage,
+                        _bookmarks,
+                      );
+                final passageComments = isScripture
+                    ? const <UserComment>[]
+                    : ThematicBookmarkHelper.commentsForPassage(
+                        passage,
+                        _comments,
+                      );
+                final isOnDesk =
+                    resolvedBook != null &&
+                    _deskBookIds.contains(resolvedBook.id);
+                final progress = _passages.length > 1
+                    ? (index + 1) / _passages.length
+                    : null;
 
-              return ThematicQuoteCard(
-                passage: passage,
-                resolvedBook: resolvedBook,
-                isBookmarked: isBookmarked,
-                isOnDesk: isOnDesk,
-                noteCount: passageComments.length,
-                fontSize: _fontSize,
-                progressFraction: progress,
-                onToggleBookmark: () {
-                  if (!isScripture) {
-                    _toggleBookmark(passage);
-                  }
-                },
-                onOpenReaderContext: () => _openReaderContext(passage),
-                onShowSaintDetails: isScripture ? null : _showSaintSheet,
-                onOpenBookSheet: isScripture
-                    ? null
-                    : () => _openBookDetailSheet(passage),
-                onOpenNotes: isScripture
-                    ? null
-                    : () => _openPassageNotesSheet(passage),
-                onShare: () => _copyPassage(passage),
-                onSelectTheme: _selectTheme,
-              );
-            },
+                return ThematicQuoteCard(
+                  passage: passage,
+                  resolvedBook: resolvedBook,
+                  isBookmarked: isBookmarked,
+                  isOnDesk: isOnDesk,
+                  noteCount: passageComments.length,
+                  fontSize: _fontSize,
+                  progressFraction: progress,
+                  onToggleBookmark: () {
+                    if (!isScripture) {
+                      _toggleBookmark(passage);
+                    }
+                  },
+                  onOpenReaderContext: () => _openReaderContext(passage),
+                  onShowSaintDetails: isScripture ? null : _showSaintSheet,
+                  onOpenBookSheet: isScripture
+                      ? null
+                      : () => _openBookDetailSheet(passage),
+                  onOpenNotes: isScripture
+                      ? null
+                      : () => _openPassageNotesSheet(passage),
+                  onShare: () => _copyPassage(passage),
+                  onSelectTheme: _selectTheme,
+                );
+              },
+            ),
           );
 
     if (widget.embedded) {
