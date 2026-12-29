@@ -1670,6 +1670,11 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'The official national Catholic catechism of the United States from 1885 to the late 20th century. Features 4 progressive editions for all age levels.',
     volumes: kBaltimoreVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation:
+          'Third Plenary Council of Baltimore / Rev. Thomas L. Kinkead (1885–1891)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'council_of_trent',
@@ -1677,12 +1682,17 @@ const List<LibraryBookItem> kLibraryCatalog = [
     subtitle: 'The Roman Catechism (St. Pius V, 1566)',
     category: 'Catechisms',
     author:
-        'Council of Trent / Commission of St. Pius V (Trans. Rev. J. Donovan)',
+        'Council of Trent / Commission of St. Pius V (Trans. McHugh & Callan)',
     authorSaintId: 'pius-v',
     era: '1566 AD',
     description:
         'Promulgated by Pope St. Pius V in 1566. The authoritative Roman Catechism expounding Catholic doctrine, sacraments, commandments, and prayer.',
     defaultAssetPath: 'assets/catechism/json/council_of_trent.json',
+    editionInfo: LibraryEditionInfo(
+      translation:
+          'Trans. Rev. John A. McHugh, O.P. & Charles J. Callan, O.P. (1923)',
+      rightsStatus: 'Public Domain (US)',
+    ),
   ),
   LibraryBookItem(
     id: 'ccc_usccb',
@@ -1696,6 +1706,14 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'The authoritative modern exposition of Catholic doctrine, liturgy, sacraments, morality, and prayer, promulgated by Pope St. John Paul II. Hosted online by the USCCB and Vatican.va.',
     webUrl:
         'https://www.usccb.org/beliefs-and-teachings/what-we-believe/catechism/catechism-of-the-catholic-church',
+    editionInfo: LibraryEditionInfo(
+      translation:
+          'Second Edition English Text (Libreria Editrice Vaticana / USCCB, 1997)',
+      rightsStatus: 'Official Web Edition (USCCB / Vatican.va)',
+      rightsType: LibraryRightsType.officialWebEdition,
+      editorialNote:
+          'Opens on the official USCCB website; reverse Bible citations indexed.',
+    ),
   ),
   LibraryBookItem(
     id: 'seven_ecumenical_councils',
@@ -1708,6 +1726,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'The foundational Creeds, dogmatic definitions, synodal letters, and canons of the First Seven Ecumenical Councils defining the Holy Trinity, the Incarnation, the Theotokos, and the veneration of sacred icons.',
     volumes: kSevenEcumenicalCouncilsVolumes,
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Henry R. Percival (NPNF II/14, 1900)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'council_of_trent_canons',
@@ -1719,6 +1741,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'The complete dogmatic decrees and canons of the Nineteenth Ecumenical Council defining Sacred Scripture and Tradition, Original Sin, Justification, the Seven Sacraments, the Sacrifice of the Mass, and Purgatory.',
     defaultAssetPath: 'assets/catechism/json/council_of_trent_canons.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Rev. James Waterworth (1848)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'vatican_i_constitutions',
@@ -1730,6 +1756,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'The two dogmatic constitutions of Vatican I: Dei Filius on God, Revelation, Faith, and Reason, and Pastor Aeternus defining the primacy and ex cathedra infallibility of the Roman Pontiff.',
     defaultAssetPath: 'assets/catechism/json/vatican_i_constitutions.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Henry Edward Cardinal Manning (1871)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'vatican_ii_documents',
@@ -1745,6 +1775,13 @@ const List<LibraryBookItem> kLibraryCatalog = [
     volumes: kVaticanIIDocumentsVolumes,
     webUrl:
         'https://www.vatican.va/archive/hist_councils/ii_vatican_council/index.htm',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Official English Editions of all 16 Documents (1962–1965)',
+      rightsStatus: 'Official Web Edition (Vatican.va)',
+      rightsType: LibraryRightsType.officialWebEdition,
+      editorialNote:
+          'Opens directly on Vatican.va; reverse Bible citations indexed.',
+    ),
   ),
   LibraryBookItem(
     id: 'classic_papal_encyclicals',
@@ -1757,6 +1794,11 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Seven landmark public-domain encyclicals offline: Aeterni Patris, Rerum Novarum, Providentissimus Deus, Satis Cognitum, Pascendi Dominici Gregis, Quas Primas, and Casti Connubii.',
     volumes: kClassicEncyclicalsVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation:
+          'Official English Translations of Leo XIII, St. Pius X & Pius XI (1879–1930)',
+      rightsStatus: 'Public Domain (US)',
+    ),
   ),
   LibraryBookItem(
     id: 'modern_papal_encyclicals',
@@ -1769,6 +1811,14 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Fifteen cornerstone modern encyclicals—including Veritatis Splendor, Fides et Ratio, Evangelium Vitae, Deus Caritas Est, Humanae Vitae, and Laudato Si\'—linked directly to the official texts on Vatican.va.',
     volumes: kModernEncyclicalsVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation:
+          'Official English Editions of Popes Pius XII to Francis (1943–2024)',
+      rightsStatus: 'Official Web Edition (Vatican.va)',
+      rightsType: LibraryRightsType.officialWebEdition,
+      editorialNote:
+          'Opens directly on Vatican.va; reverse Bible citations indexed.',
+    ),
   ),
   LibraryBookItem(
     id: 'code_of_canon_law',
@@ -1782,6 +1832,13 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'The official universal ecclesiastical law of the Latin Church covering general norms, the People of God, the teaching and sanctifying offices, sacraments, and temporal goods. Hosted online on Vatican.va.',
     webUrl:
         'https://www.vatican.va/archive/cod-iuris-canonici/cic_index_en.html',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Codex Iuris Canonici — Official English Translation (1983)',
+      rightsStatus: 'Official Web Edition (Vatican.va)',
+      rightsType: LibraryRightsType.officialWebEdition,
+      editorialNote:
+          'Opens directly on Vatican.va; reverse Bible citations indexed.',
+    ),
   ),
   LibraryBookItem(
     id: 'didache_lightfoot',
@@ -1794,6 +1851,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'The earliest surviving non-canonical Christian treatise (c. 1st century), presenting the doctrine of the Two Ways, early liturgical rites for Baptism and the Eucharist, and instructions on church order.',
     defaultAssetPath: 'assets/catechism/json/didache_lightfoot.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. J. B. Lightfoot (The Apostolic Fathers, 1891)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'first_clement_lightfoot',
@@ -1807,6 +1868,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written c. 96 AD from the Church of Rome to Corinth to restore order following a rebellion against the presbyters. An invaluable early witness to apostolic succession, Christian charity, and liturgical order.',
     defaultAssetPath: 'assets/catechism/json/first_clement_lightfoot.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. J. B. Lightfoot (The Apostolic Fathers, 1891)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'second_clement_lightfoot',
@@ -1818,6 +1883,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'The earliest surviving complete Christian sermon/homily outside the New Testament (c. 100–140 AD), exhorting believers to purity of life, repentance, and steadfast hope in the resurrection.',
     defaultAssetPath: 'assets/catechism/json/second_clement_lightfoot.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. J. B. Lightfoot (The Apostolic Fathers, 1891)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'ignatius_epistles',
@@ -1830,6 +1899,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written c. 107–110 AD on his way to martyrdom in Rome. The seven authentic letters provide an irreplaceable early witness to the hierarchy of the Church, the Holy Eucharist, the Catholic Church, and Christian martyrdom.',
     volumes: kIgnatiusVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. J. B. Lightfoot (The Apostolic Fathers, 1891)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'polycarp_writings',
@@ -1844,6 +1917,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Writings related to St. Polycarp of Smyrna (c. 69–156 AD), Bishop of Smyrna and disciple of St. John the Apostle. Includes his pastoral Epistle to the Philippians and the Martyrdom of Polycarp, the earliest surviving authentic account of Christian martyrdom outside the New Testament.',
     volumes: kPolycarpVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. J. B. Lightfoot (The Apostolic Fathers, 1891)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'diognetus_lightfoot',
@@ -1855,6 +1932,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'An early Christian apologetic work (c. 130–200 AD) addressed to Diognetus, defending Christianity against paganism and Judaism, and offering a profound exposition of the Christian life in the world ("what the soul is in the body, that the Christians are in the world") and the Incarnation.',
     defaultAssetPath: 'assets/catechism/json/diognetus_lightfoot.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. J. B. Lightfoot (The Apostolic Fathers, 1891)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'justin_martyr_apologies',
@@ -1867,6 +1948,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written c. 150–155 AD to Emperor Antoninus Pius and the Roman Senate. Famous early defenses of Christian doctrine and morality, featuring the earliest detailed accounts of the Sunday Eucharistic Liturgy and Baptism.',
     volumes: kJustinVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Marcus Dods (ANF Vol. 1, 1885)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'justin_dialogue_trypho',
@@ -1881,6 +1966,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written c. 155–160 AD. The most extensive 2nd-century patristic dialogue exploring Old Testament typology, Messianic prophecies, the divinity of Christ the Logos, the abrogation of the Old Law, and the Church as the new spiritual Israel.',
     defaultAssetPath: 'assets/catechism/json/justin_dialogue_trypho_dods.json',
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Marcus Dods & George Reith (ANF Vol. 1, 1885)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'irenaeus_against_heresies',
@@ -1893,6 +1982,11 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written c. 180 AD by the Bishop of Lyons. The monumental 5-book refutation of Gnosticism establishing Apostolic Succession, the authority of the Roman Church, the fourfold Gospel canon, and the resurrection of the body.',
     volumes: kIrenaeusVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation:
+          'Trans. Alexander Roberts & W. H. Rambaut (ANF Vol. 1, 1885)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'athanasius_on_the_incarnation',
@@ -1907,18 +2001,27 @@ const List<LibraryBookItem> kLibraryCatalog = [
     defaultAssetPath:
         'assets/catechism/json/athanasius_on_the_incarnation.json',
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Archibald Robertson (NPNF II/4, 1892)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'athanasius_life_of_anthony',
     title: 'Life of St. Anthony',
-    subtitle: 'Vita Antonii (Trans. Archibald Robertson, 1892)',
+    subtitle: 'Vita Antonii (Trans. H. Ellershaw, 1892)',
     category: 'Church Fathers',
-    author: 'St. Athanasius of Alexandria (Trans. Archibald Robertson)',
+    author: 'St. Athanasius of Alexandria (Trans. H. Ellershaw)',
     authorSaintId: 'athanasius-of-alexandria',
     era: 'c. 357 AD',
     description:
         'Written c. 357 AD by the Patriarch of Alexandria shortly after the death of St. Anthony the Great. The foundational spiritual biography that sparked the Christian monastic movement across the East and West and inspired the conversion of St. Augustine.',
     defaultAssetPath: 'assets/catechism/json/athanasius_life_of_anthony.json',
+    editionInfo: LibraryEditionInfo(
+      translation:
+          'Trans. H. Ellershaw, ed. Archibald Robertson (NPNF II/4, 1892)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'augustine_confessions',
@@ -1932,6 +2035,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written c. 397–400 AD. The world\'s first spiritual autobiography tracing Augustine\'s journey from sinful youth and Manichaeism to his conversion at Milan ("Tolle, lege"), the life and death of St. Monica, and profound reflections on memory, time, and creation.',
     volumes: kConfessionsVolumes,
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Edward Bouverie Pusey (1838)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'augustine_city_of_god',
@@ -1945,11 +2052,15 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written c. 413–426 AD following the sack of Rome. Augustine\'s magnum opus in 22 books contrasting the City of God (founded on the love of God) with the City of Man (founded on the love of self), expounding providence, Christian history, true peace, and eternal beatitude.',
     volumes: kCityOfGodVolumes,
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Marcus Dods (1871)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'cyril_catechetical_lectures',
     title: 'Catechetical Lectures',
-    subtitle: 'Catecheses (Trans. Edwin Hamilton Gifford, 1893)',
+    subtitle: 'Catecheses (Trans. Edwin Hamilton Gifford, 1894)',
     category: 'Church Fathers',
     author: 'St. Cyril of Jerusalem (Trans. E. H. Gifford)',
     authorSaintId: 'cyril-of-jerusalem',
@@ -1957,6 +2068,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Delivered c. 348–350 AD in the Church of the Holy Sepulchre. St. Cyril\'s 24 lectures form the Church\'s classic manual of baptismal catechesis, expounding the Jerusalem Creed, Christian moral life, and the Mystagogical rites of Baptism, Chrism, and the Holy Eucharist.',
     volumes: kCyrilVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Edwin Hamilton Gifford (NPNF II/7, 1894)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'basil_on_the_holy_spirit',
@@ -1969,6 +2084,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written c. 375 AD to St. Amphilochius of Iconium. The classic patristic treatise defending the consubstantial divinity and co-equal worship of the Holy Spirit with the Father and the Son, expounding the doxology, baptismal formula, and unwritten Apostolic Tradition.',
     defaultAssetPath: 'assets/catechism/json/basil_on_the_holy_spirit.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Blomfield Jackson (NPNF II/8, 1895)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'gregory_theological_orations',
@@ -1981,6 +2100,11 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Delivered c. 380 AD in Constantinople by "Gregory the Theologian." The definitive patristic exposition and defense of the Holy Trinity, the eternal divinity of the Son, and the consubstantial deity and procession of the Holy Spirit.',
     volumes: kGregoryVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation:
+          'Trans. Charles Gordon Browne & James Edward Swallow (NPNF II/7, 1894)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'chrysostom_on_the_priesthood',
@@ -1994,6 +2118,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written c. 386–390 AD. The classic patristic masterwork on the sacred dignity, moral gravity, perils, and pastoral duties of the Catholic priesthood, expounding the Eucharistic Sacrifice, spiritual warfare, and the ministry of preaching.',
     volumes: kChrysostomOnThePriesthoodVolumes,
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. W. R. W. Stephens (NPNF I/9, 1889)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'ambrose_mysteries_and_sacraments',
@@ -2006,6 +2134,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Delivered c. 387–390 AD by the Bishop of Milan and Doctor of the Church. Foundational mystagogical works of the Western Church expounding Christian initiation: Baptism, Confirmation (the spiritual seal), the Lord\'s Prayer, and the Real Presence and Sacrifice in the Holy Eucharist.',
     volumes: kAmbroseVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. T. Thompson & J. H. Srawley (SPCK, 1919)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'vincent_commonitory',
@@ -2019,6 +2151,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written c. 434 AD on the island of Lérins. The classic patristic masterwork establishing the Vincentian Canon on Sacred Tradition ("quod ubique, quod semper, quod ab omnibus creditum est") and formulating the orthodox standard for the legitimate organic development of Christian doctrine.',
     defaultAssetPath: 'assets/catechism/json/vincent_commonitory.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. C. A. Heurtley (NPNF II/11, 1894)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'leo_great_tome_and_sermons',
@@ -2032,6 +2168,12 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written in the 5th century by the Pope and Doctor of the Church. Features the definitive dogmatic Tome to Flavian acclaimed at Chalcedon alongside celebrated sermons on the Incarnation and Petrine primacy.',
     volumes: kLeoGreatVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Charles L. Feltoe (NPNF II/12, 1895)',
+      rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study selections based on Feltoe (NPNF II/12, 1895).',
+    ),
   ),
   LibraryBookItem(
     id: 'gregory_pastoral_rule',
@@ -2045,6 +2187,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written c. 590 AD by Pope St. Gregory the Great upon his accession to the Papacy. The premier 4-book guide for bishops, priests, and spiritual directors on pastoral care, discretionary preaching to diverse souls, and the preservation of humility.',
     volumes: kGregoryPastoralRuleVolumes,
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. James Barmby (NPNF II/12, 1895)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'cyprian_unity_of_church',
@@ -2059,6 +2205,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written in 251 AD by the Bishop and Martyr of Carthage. The foundational early patristic treatise on the unity of the Church and the Chair of Peter, together with his commentary on the Lord\'s Prayer.',
     volumes: kCyprianVolumes,
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Robert Ernest Wallis (ANF Vol. 5, 1886)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'john_damascene_orthodox_faith',
@@ -2071,6 +2221,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written in the 8th century by the last of the Eastern Fathers and Doctor of the Church. The monumental systematic summa of Christian dogma covering the Trinity, Creation, Christology, Sacraments, and Holy Icons.',
     volumes: kDamasceneOrthodoxFaithVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. S. D. F. Salmond (NPNF II/9, 1898)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'anselm_proslogion',
@@ -2084,6 +2238,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written c. 1077–1078 AD. The classic philosophical and devotional masterpiece formulating the ontological argument for the existence of God ("that than which nothing greater can be conceived") and exploring the divine attributes through prayer and reason.',
     defaultAssetPath: 'assets/catechism/json/anselm_proslogion.json',
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Sidney Norton Deane (1903)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'anselm_cur_deus_homo',
@@ -2096,6 +2254,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written c. 1098 AD. The foundational scholastic treatise in soteriology, structured as a dialogue between Anselm and Boso, developing the satisfaction theory of the Atonement and explaining the necessity of the Incarnation.',
     volumes: kAnselmCurDeusHomoVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Sidney Norton Deane (1903)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'john_cross_ascent_mount_carmel',
@@ -2111,6 +2273,12 @@ const List<LibraryBookItem> kLibraryCatalog = [
     defaultAssetPath:
         'assets/catechism/json/john_cross_ascent_mount_carmel.json',
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. David Lewis, rev. Benedict Zimmerman, O.C.D. (1906)',
+      rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study edition based on Lewis / Zimmerman (1906).',
+    ),
   ),
   LibraryBookItem(
     id: 'john_cross_dark_night_soul',
@@ -2125,6 +2293,12 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'c. 1584–1586. The companion masterpiece on passive purification of the sensory and spiritual appetites, guiding the soul through dark contemplation and the ten steps of the ladder of divine love into mystical union with God.',
     defaultAssetPath: 'assets/catechism/json/john_cross_dark_night_soul.json',
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. David Lewis, rev. Benedict Zimmerman, O.C.D. (1905)',
+      rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study edition based on Lewis / Zimmerman (1905).',
+    ),
   ),
   LibraryBookItem(
     id: 'summa_theologiae',
@@ -2138,6 +2312,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written 1265–1274 by the Angelic Doctor. The monumental five-part synthesis of Catholic theology (Prima Pars, Prima Secundae, Secunda Secundae, Tertia Pars, and Supplementum) spanning 611 questions and 3,123 scholastic articles on God, Creation, Grace, Virtue, Christ, and the Sacraments.',
     volumes: kSummaTheologiaeVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Fathers of the English Dominican Province (1920)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'summa_contra_gentiles',
@@ -2151,6 +2329,11 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written 1259–1265 as a philosophical and theological defense of the Catholic faith. Books I–III establish the truths of God, Creation, and Providence by natural reason, culminating in Book IV on the revealed mysteries of the Trinity, Incarnation, and Sacraments.',
     volumes: kSummaContraGentilesVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Fr. Joseph Rickaby, S.J. (1905)',
+      rightsStatus: 'Public Domain',
+      editorialNote: 'Classic abridged translation (379 of 464 chapters).',
+    ),
   ),
   LibraryBookItem(
     id: 'aquinas_compendium_of_theology',
@@ -2163,6 +2346,12 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written c. 1273 by the Angelic Doctor. A concise, systematic handbook of Catholic theology organized around the Theological Virtues (Faith and Hope), presenting the essence of the Summa Theologiae.',
     volumes: kAquinasCompendiumVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Cyril Vollert, S.J. (1947)',
+      rightsStatus: 'Public Domain (US)',
+      editorialNote:
+          'Condensed study edition based on Vollert (1947); unrenewed pre-1964 US public domain.',
+    ),
   ),
   LibraryBookItem(
     id: 'aquinas_catechetical_instructions',
@@ -2176,6 +2365,12 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Lenten sermon-conferences delivered in 1273 at Naples. Accessible, profound expositions of the Apostles\' Creed, the Seven Sacraments, the Ten Commandments, the Lord\'s Prayer, and the Hail Mary.',
     volumes: kAquinasCatecheticalVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Rev. Joseph B. Collins (1939)',
+      rightsStatus: 'Public Domain (US)',
+      editorialNote:
+          'Condensed study edition based on Collins (1939); unrenewed pre-1964 US public domain.',
+    ),
   ),
   LibraryBookItem(
     id: 'montfort_true_devotion',
@@ -2189,6 +2384,11 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written 1712 (first published 1843). St. Louis de Montfort\'s crowning Catholic spiritual classic on Total Consecration to Jesus through Mary ("Holy Slavery of Love"), presenting the shortest, easiest, most secure, and most perfect path to total transformation in Christ.',
     defaultAssetPath: 'assets/catechism/json/montfort_true_devotion.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Fr. Frederick William Faber (1862)',
+      rightsStatus: 'Public Domain',
+      editorialNote: 'Condensed topical study edition based on Faber (1862).',
+    ),
   ),
   LibraryBookItem(
     id: 'benedict_rule',
@@ -2203,18 +2403,26 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written c. 516–530 AD at Monte Cassino. The foundational charter of Western monasticism and European Christian culture, establishing the rhythm of prayer, work, and community life ("Ora et Labora").',
     defaultAssetPath: 'assets/catechism/json/benedict_rule.json',
     verseSystem: 'dual',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Rev. Boniface Verheyen, O.S.B. (1928)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'francis_de_sales_devout_life',
     title: 'Introduction to the Devout Life',
-    subtitle: 'Introduction à la vie dévote (Trans. Allan Ross / Rivingtons)',
+    subtitle: 'Introduction à la vie dévote (Trans. H. L. Sidney Lear, 1875)',
     category: 'Spiritual Classics',
-    author: 'St. Francis de Sales (Trans. Allan Ross)',
+    author: 'St. Francis de Sales (Trans. H. L. Sidney Lear)',
     authorSaintId: 'francis-de-sales',
     era: '1609 AD',
     description:
         'Written in 1609 by the Bishop of Geneva and Doctor of the Church. The universal spiritual classic showing that authentic holiness is attainable and necessary for persons in every state of life.',
     volumes: kDevoutLifeVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. H. L. Sidney Lear (Rivingtons, 1875)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'francis_de_sales_love_of_god',
@@ -2227,6 +2435,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written in 1616 by the Doctor of Charity. An exhaustive and sublime treatise on the origin, progress, nature, and sovereign perfection of divine love in the soul.',
     volumes: kSalesLoveOfGodVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Dom Henry Benedict Mackey, O.S.B. (1884)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'teresa_interior_castle',
@@ -2241,6 +2453,12 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written in 1577 by the Doctor of the Church. St. Teresa\'s definitive masterpiece on the interior journey through the Seven Mansions of the soul, from vocal prayer and purification to spiritual betrothal, transforming union, and the indwelling of the Most Holy Trinity.',
     defaultAssetPath: 'assets/catechism/json/teresa_interior_castle.json',
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Benedictines of Stanbrook (1906)',
+      rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study edition based on the Benedictines of Stanbrook (1906).',
+    ),
   ),
   LibraryBookItem(
     id: 'teresa_way_of_perfection',
@@ -2253,12 +2471,17 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Written in 1566 by the Great Reformer of Carmel and Doctor of the Church. A masterwork on the practice of prayer, detachment, and love of neighbor, concluding with an exposition of the Our Father.',
     volumes: kTeresaWayOfPerfectionVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Benedictines of Stanbrook (1911)',
+      rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study edition based on the Benedictines of Stanbrook (1911).',
+    ),
   ),
   LibraryBookItem(
     id: 'kempis_imitation_of_christ',
     title: 'The Imitation of Christ',
-    subtitle:
-        'De Imitatione Christi (Trans. Richard Challoner / William Benham)',
+    subtitle: 'De Imitatione Christi (Trans. Rev. William Benham, 1874 / 1886)',
     category: 'Spiritual Classics',
     author: 'Thomas à Kempis',
     era: 'c. 1418–1427 AD',
@@ -2266,6 +2489,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written c. 1418–1427. The most widely read devotional classic in Christian history after Sacred Scripture, providing profound guidance on spiritual interiority, peace in trials, humility, the Royal Road of the Cross, and devout preparation for the Holy Eucharist.',
     defaultAssetPath: 'assets/catechism/json/kempis_imitation_of_christ.json',
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Rev. William Benham (1874 / 1886)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'therese_story_of_a_soul',
@@ -2278,6 +2505,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'The beloved spiritual autobiography of the Little Flower and Doctor of the Church, presenting her "Little Way" of childlike confidence, abandonment to Merciful Love, and holiness in ordinary hidden deeds, accompanied by her counsels, letters, and prayers.',
     volumes: kStoryOfASoulVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Fr. Thomas N. Taylor (1912)',
+      rightsStatus: 'Public Domain (US)',
+    ),
   ),
   LibraryBookItem(
     id: 'catherine_dialogue',
@@ -2291,6 +2522,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Dictated in ecstasy in 1378 by the Seraphic Virgin and Doctor of the Church. Four sublime treatises—Divine Providence, Discretion, Prayer, and Obedience—unfolding a conversation between the soul and the Eternal Father on Christ the Bridge and the mystical life.',
     volumes: kCatherineDialogueVolumes,
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Algar Thorold (1896)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'ignatius_spiritual_exercises',
@@ -2303,12 +2538,16 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Approved by Pope Paul III in 1548. The classic four-week Ignatian retreat manual guiding the soul from the Principle and Foundation through the life, Passion, and Resurrection of Christ, complete with the Contemplation to Gain Love and the Rules for the Discernment of Spirits.',
     defaultAssetPath: 'assets/catechism/json/ignatius_spiritual_exercises.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. Fr. Elder Mullan, S.J. (1914)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'scupoli_spiritual_combat',
     title: 'The Spiritual Combat',
     subtitle:
-        'Il Combattimento Spirituale & Interior Peace (Trans. Rivingtons, 1875)',
+        'Il Combattimento Spirituale & Interior Peace (Rivingtons Edition, 1875)',
     category: 'Spiritual Classics',
     author: 'Dom Lorenzo Scupoli',
     era: '1589 AD',
@@ -2316,6 +2555,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Published in 1589 and carried daily by St. Francis de Sales for eighteen years. A practical, battle-tested handbook of spiritual warfare grounded in distrust of self, unbounded trust in God, disciplined combat, and prayer, paired with Scupoli\'s treatise On Interior Peace.',
     volumes: kSpiritualCombatVolumes,
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Anonymous (Rivingtons Edition, 1875)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'chesterton_orthodoxy',
@@ -2327,6 +2570,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Published in 1908. Chesterton\'s dazzling intellectual autobiography tracing how modern philosophies collapse into self-contradiction while historic Christian orthodoxy proves the thrilling key to sanity, wonder, liberty, and joy.',
     defaultAssetPath: 'assets/catechism/json/chesterton_orthodoxy.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Original English Edition (John Lane, 1908)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'chesterton_everlasting_man',
@@ -2338,6 +2585,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
     description:
         'Published in 1925 and instrumental in the conversion of C. S. Lewis. A sweeping philosophical defense of the uniqueness of humanity ("The Creature Called Man") and the unrepeatable mystery of Jesus Christ ("The Man Called Christ") and His enduring Church.',
     defaultAssetPath: 'assets/catechism/json/chesterton_everlasting_man.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Original English Edition (Hodder & Stoughton, 1925)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'bonaventure_minds_road_to_god',
@@ -2351,6 +2602,12 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written 1259 AD on Mount La Verna. The Seraphic Doctor\'s mystical and philosophical masterpiece charting the soul\'s ascent to God through six progressive stages of contemplation—from the vestiges in the universe and sensory world, through the divine image in the mind\'s natural faculties and renewed by grace, to the contemplation of divine unity (Being) and the Trinity (Goodness), culminating in ecstatic union and mystical rest in God.',
     defaultAssetPath:
         'assets/catechism/json/bonaventure_minds_road_to_god.json',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. George Boas (1953)',
+      rightsStatus: 'Public Domain (US)',
+      editorialNote:
+          'Condensed study edition based on Boas (1953); unrenewed pre-1964 US public domain.',
+    ),
   ),
   LibraryBookItem(
     id: 'josephus_antiquities',
@@ -2363,6 +2620,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written in Rome c. 93–94 AD by the 1st-century Romano-Jewish historian Flavius Josephus. Chronicles Jewish history from Creation to the eve of the First Jewish-Roman War, including independent historical witnesses to John the Baptist (Book XVIII.5), Jesus Christ under Pontius Pilate (Book XVIII.3), and James the brother of Jesus (Book XX.9).',
     volumes: kJosephusAntiquitiesVolumes,
     verseSystem: 'modern',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Trans. William Whiston (1737)',
+      rightsStatus: 'Public Domain',
+    ),
   ),
   LibraryBookItem(
     id: 'dead_sea_scrolls',
@@ -2375,5 +2636,12 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Over 900 ancient Hebrew, Aramaic, and Greek manuscripts discovered at Qumran beginning in 1947 — including pre-Christian copies of Isaiah and the Psalms predating Christ by more than a century. Linked directly to the official Israel Antiquities Authority digital archive.',
     volumes: kDeadSeaScrollsVolumes,
     webUrl: 'https://www.deadseascrolls.org.il/featured-scrolls',
+    editionInfo: LibraryEditionInfo(
+      translation: 'Leon Levy Dead Sea Scrolls Digital Library',
+      rightsStatus: 'Official Digital Archive (Israel Antiquities Authority)',
+      rightsType: LibraryRightsType.officialWebEdition,
+      editorialNote:
+          'Official manuscript archive; modern scholarly English translations remain under copyright.',
+    ),
   ),
 ];

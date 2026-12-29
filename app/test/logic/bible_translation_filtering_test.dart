@@ -185,7 +185,12 @@ void main() {
           final byShortName = BibleTranslationInfo.filterTranslations(
             query: 'Torres Amat',
           );
-          expect(byShortName.map((t) => t.code).toList(), equals(['JUN']));
+          expect(byShortName.map((t) => t.code).toList(), equals(['TAM']));
+
+          final byJunemann = BibleTranslationInfo.filterTranslations(
+            query: 'Jünemann',
+          );
+          expect(byJunemann.map((t) => t.code).toList(), equals(['JUN']));
         });
 
         test(
@@ -210,7 +215,10 @@ void main() {
           expect(aramaic.map((t) => t.code).toList(), equals(['ORIG']));
 
           final greek = BibleTranslationInfo.filterTranslations(query: 'Greek');
-          expect(greek.map((t) => t.code).toList(), equals(['LXX', 'ORIG']));
+          expect(
+            greek.map((t) => t.code).toList(),
+            equals(['JUN', 'LXX', 'ORIG']),
+          );
         });
 
         test('combines search query and tag filter', () {

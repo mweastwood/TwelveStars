@@ -129,11 +129,11 @@ void main() {
 
         final jun = BibleTranslationInfo.getByCode('JUN');
         expect(jun.code, equals('JUN'));
-        expect(jun.shortName, equals('Torres Amat'));
+        expect(jun.shortName, equals('Jünemann'));
 
         final tam = BibleTranslationInfo.getByCode('TAM');
         expect(tam.code, equals('TAM'));
-        expect(tam.shortName, equals('Scío de San Miguel'));
+        expect(tam.shortName, equals('Torres Amat'));
 
         final cpdv = BibleTranslationInfo.getByCode('CPDV');
         expect(cpdv.code, equals('CPDV'));
