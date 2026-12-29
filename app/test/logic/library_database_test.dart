@@ -842,5 +842,67 @@ void main() {
         }
       },
     );
+
+    test(
+      'every catalog book has structured editionInfo aligned with offline/web status and trademark policy',
+      () {
+        final catalog = LibraryCatalog.getCatalog();
+        expect(catalog, hasLength(57));
+
+        for (final book in catalog) {
+          final edition = book.editionInfo;
+          expect(
+            edition,
+            isNotNull,
+            reason: 'Missing editionInfo on ${book.id}',
+          );
+          expect(
+            edition!.translation.trim(),
+            isNotEmpty,
+            reason: 'Empty translation credit on ${book.id}',
+          );
+          expect(
+            edition.rightsStatus.trim(),
+            isNotEmpty,
+            reason: 'Empty rightsStatus on ${book.id}',
+          );
+          expect(
+            edition.isOfficialWeb,
+            equals(book.isWeb),
+            reason:
+                'editionInfo.rightsType must match book.isWeb for ${book.id}',
+          );
+          expect(
+            edition.isPublicDomain,
+            equals(!book.isWeb),
+            reason:
+                'Offline works must be Public Domain and web works must be officialWebEdition (${book.id})',
+          );
+
+          // Project Gutenberg trademark rule: stripped texts must not bear the
+          // "Project Gutenberg" trademark in user-facing metadata.
+          final combined = [
+            book.title,
+            book.subtitle,
+            book.author,
+            book.description,
+            edition.translation,
+            edition.rightsStatus,
+            edition.editorialNote ?? '',
+          ].join(' ').toLowerCase();
+          expect(
+            combined,
+            isNot(contains('project gutenberg')),
+            reason: 'Do not include Project Gutenberg trademark in ${book.id}',
+          );
+        }
+
+        // Verify Council of Trent Catechism matches bundled 1923 McHugh & Callan JSON.
+        final trent = LibraryCatalog.findBookById('council_of_trent')!;
+        expect(trent.author, contains('McHugh & Callan'));
+        expect(trent.editionInfo!.translation, contains('McHugh'));
+        expect(trent.editionInfo!.translation, contains('1923'));
+      },
+    );
   });
 }

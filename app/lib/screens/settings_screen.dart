@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:twelve_stars/logic/bible_translation_info.dart';
+import 'package:twelve_stars/logic/catalog/library_catalog.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/notification_service.dart';
+import 'package:twelve_stars/screens/text_sources_screen.dart';
 import 'package:twelve_stars/widgets/easter_eggs/settings_hidden_gems_section.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/main.dart';
@@ -413,6 +416,34 @@ class _SettingsScreenState extends State<SettingsScreen>
                   minute: _settings!.novenaReminderMinute,
                   onEnabledChanged: _updateNovenaEnabled,
                   onTimeChanged: _updateNovenaTime,
+                ),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    'About',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  key: const Key('settings_text_sources_tile'),
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: const Text('Text Sources & Translations'),
+                  subtitle: Text(
+                    '${BibleTranslationInfo.allTranslations.length} Bible editions · ${LibraryCatalog.getCatalog().length} Library works',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TextSourcesScreen(),
+                      ),
+                    );
+                  },
                 ),
                 const SettingsHiddenGemsSection(),
               ],

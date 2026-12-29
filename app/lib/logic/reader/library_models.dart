@@ -131,6 +131,37 @@ class BaltimoreVolume {
   bool get isWeb => webUrl != null && webUrl!.isNotEmpty;
 }
 
+enum LibraryRightsType { publicDomain, officialWebEdition }
+
+/// Structured bibliographic translation, edition, and provenance metadata for a
+/// [LibraryBookItem].
+class LibraryEditionInfo {
+  /// Human-readable translation or edition credit
+  /// (e.g., `'Trans. William Whiston (1737)'`).
+  final String translation;
+
+  /// Concise copyright or institutional provenance label
+  /// (e.g., `'Public Domain'`, `'Public Domain (US)'`,
+  /// `'Official Web Edition (Vatican.va)'`).
+  final String rightsStatus;
+
+  /// Categorized provenance type used for filtering and badges.
+  final LibraryRightsType rightsType;
+
+  /// Optional book-specific editorial or provenance note.
+  final String? editorialNote;
+
+  const LibraryEditionInfo({
+    required this.translation,
+    required this.rightsStatus,
+    this.rightsType = LibraryRightsType.publicDomain,
+    this.editorialNote,
+  });
+
+  bool get isPublicDomain => rightsType == LibraryRightsType.publicDomain;
+  bool get isOfficialWeb => rightsType == LibraryRightsType.officialWebEdition;
+}
+
 class LibraryBookItem {
   final String id;
   final String title;
@@ -144,6 +175,7 @@ class LibraryBookItem {
   final List<BaltimoreVolume>? volumes;
   final String verseSystem;
   final String? webUrl;
+  final LibraryEditionInfo? editionInfo;
 
   const LibraryBookItem({
     required this.id,
@@ -158,6 +190,7 @@ class LibraryBookItem {
     this.volumes,
     this.verseSystem = 'vulgate',
     this.webUrl,
+    this.editionInfo,
   });
 
   bool get isWeb =>

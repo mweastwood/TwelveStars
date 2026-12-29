@@ -690,6 +690,11 @@ class LibraryBookDetailSheet {
                           }).toList(),
                         ),
                       ],
+
+                      if (bookItem.editionInfo != null) ...[
+                        const SizedBox(height: 16),
+                        _EditionColophonCard(edition: bookItem.editionInfo!),
+                      ],
                     ],
                   ),
                 ),
@@ -698,6 +703,94 @@ class LibraryBookDetailSheet {
           },
         );
       },
+    );
+  }
+}
+
+class _EditionColophonCard extends StatelessWidget {
+  final LibraryEditionInfo edition;
+
+  const _EditionColophonCard({required this.edition});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final badgeBg = edition.isOfficialWeb
+        ? scheme.primaryContainer
+        : scheme.secondaryContainer;
+    final badgeFg = edition.isOfficialWeb
+        ? scheme.onPrimaryContainer
+        : scheme.onSecondaryContainer;
+
+    return Container(
+      key: const Key('book_sheet_edition_info'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    edition.isOfficialWeb
+                        ? Icons.public_rounded
+                        : Icons.history_edu_outlined,
+                    size: 15,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'EDITION & SOURCE',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.8,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              _MetaPill(
+                label: edition.rightsStatus,
+                bgColor: badgeBg,
+                fgColor: badgeFg,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            edition.translation,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+            ),
+          ),
+          if (edition.editorialNote != null &&
+              edition.editorialNote!.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              edition.editorialNote!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
