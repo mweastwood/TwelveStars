@@ -717,10 +717,10 @@ class _EditionColophonCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final badgeBg = edition.isOfficialWeb
-        ? scheme.primaryContainer
+        ? scheme.tertiaryContainer
         : scheme.secondaryContainer;
     final badgeFg = edition.isOfficialWeb
-        ? scheme.onPrimaryContainer
+        ? scheme.onTertiaryContainer
         : scheme.onSecondaryContainer;
 
     return Container(
@@ -752,12 +752,14 @@ class _EditionColophonCard extends StatelessWidget {
                     color: scheme.primary,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    'EDITION & SOURCE',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
-                      color: scheme.onSurfaceVariant,
+                  Flexible(
+                    child: Text(
+                      'EDITION & SOURCE',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.8,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],

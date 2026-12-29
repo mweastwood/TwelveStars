@@ -121,7 +121,7 @@ void main() {
         expect(swapButton.onPressed, isNull);
 
         // Select JUN as secondary first
-        await tester.tap(find.text('Biblia Torres Amat'));
+        await tester.tap(find.text('Biblia de Guillermo Jünemann'));
         await tester.pumpAndSettle();
         expect(primary, equals('VUL'));
         expect(compare, equals('JUN'));

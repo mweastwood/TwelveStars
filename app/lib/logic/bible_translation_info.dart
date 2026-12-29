@@ -317,31 +317,31 @@ class BibleTranslationInfo {
     ),
     BibleTranslationInfo(
       code: 'JUN',
+      name: 'Biblia de Guillermo Jünemann',
+      shortName: 'Jünemann',
+      languages: ['Spanish'],
+      primaryLanguageCode: 'es',
+      publicationDate: '1928',
+      publicDomainStatus: 'Public Domain (Historic)',
+      approvalStatus: BibleApprovalStatus.imprimatur,
+      originDescription:
+          'Translated directly from the Greek Septuagint (Old Testament) and Greek New Testament into Spanish by Fr. Guillermo Jünemann in Chile (1928).',
+      churchUsage:
+          'The first Catholic Bible translated in the Americas directly from the Greek Septuagint, valued for its literal fidelity to the ancient Greek text.',
+    ),
+    BibleTranslationInfo(
+      code: 'TAM',
       name: 'Biblia Torres Amat',
       shortName: 'Torres Amat',
       languages: ['Spanish'],
       primaryLanguageCode: 'es',
-      publicationDate: '1825',
+      publicationDate: '1825 (1836 ed.)',
       publicDomainStatus: 'Public Domain (Historic)',
       approvalStatus: BibleApprovalStatus.imprimatur,
       originDescription:
-          'Translated directly from the Latin Vulgate into Spanish by Fr. José Miguel Petisco and Bp. Félix Torres Amat.',
+          'Translated directly from the Latin Vulgate into Spanish by Fr. José Miguel Petisco and Bp. Félix Torres Amat (1825; 1836 edition).',
       churchUsage:
           'The most famous historic Spanish Catholic Bible translation, revered throughout Spain and Latin America.',
-    ),
-    BibleTranslationInfo(
-      code: 'TAM',
-      name: 'Biblia de Scío de San Miguel',
-      shortName: 'Scío de San Miguel',
-      languages: ['Spanish'],
-      primaryLanguageCode: 'es',
-      publicationDate: '1790–1793',
-      publicDomainStatus: 'Public Domain (Historic)',
-      approvalStatus: BibleApprovalStatus.imprimatur,
-      originDescription:
-          'The first complete Spanish Bible translated from the Latin Vulgate by Bp. Felipe Scío de San Miguel under Royal Decree of King Charles III.',
-      churchUsage:
-          'Historic standard for Spanish Catholic biblical study in the 18th and 19th centuries.',
     ),
     BibleTranslationInfo(
       code: 'CPDV',

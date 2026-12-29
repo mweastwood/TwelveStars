@@ -897,11 +897,85 @@ void main() {
           );
         }
 
-        // Verify Council of Trent Catechism matches bundled 1923 McHugh & Callan JSON.
+        // Verify corrected translator attributions against bundled texts.
         final trent = LibraryCatalog.findBookById('council_of_trent')!;
         expect(trent.author, contains('McHugh & Callan'));
         expect(trent.editionInfo!.translation, contains('McHugh'));
         expect(trent.editionInfo!.translation, contains('1923'));
+        expect(trent.editionInfo!.rightsStatus, equals('Public Domain (US)'));
+
+        final devoutLife = LibraryCatalog.findBookById(
+          'francis_de_sales_devout_life',
+        )!;
+        expect(devoutLife.author, contains('H. L. Sidney Lear'));
+        expect(devoutLife.editionInfo!.translation, contains('Sidney Lear'));
+        expect(
+          devoutLife.editionInfo!.translation,
+          isNot(contains('Allan Ross')),
+        );
+
+        final kempis = LibraryCatalog.findBookById(
+          'kempis_imitation_of_christ',
+        )!;
+        expect(kempis.editionInfo!.translation, contains('William Benham'));
+        expect(kempis.editionInfo!.translation, isNot(contains('Challoner')));
+
+        final lifeOfAnthony = LibraryCatalog.findBookById(
+          'athanasius_life_of_anthony',
+        )!;
+        expect(lifeOfAnthony.author, contains('H. Ellershaw'));
+        expect(lifeOfAnthony.editionInfo!.translation, contains('Ellershaw'));
+
+        final scupoli = LibraryCatalog.findBookById(
+          'scupoli_spiritual_combat',
+        )!;
+        expect(
+          scupoli.editionInfo!.translation,
+          isNot(startsWith('Trans. Rivingtons')),
+        );
+
+        // Verify NPNF volume-year consistency.
+        expect(
+          LibraryCatalog.findBookById(
+            'cyril_catechetical_lectures',
+          )!.editionInfo!.translation,
+          contains('NPNF II/7, 1894'),
+        );
+        expect(
+          LibraryCatalog.findBookById(
+            'leo_great_tome_and_sermons',
+          )!.editionInfo!.translation,
+          contains('NPNF II/12, 1895'),
+        );
+
+        // Verify condensed/abridged editions transparently disclose their scope.
+        for (final abridgedId in const [
+          'summa_contra_gentiles',
+          'aquinas_compendium_of_theology',
+          'aquinas_catechetical_instructions',
+          'john_cross_ascent_mount_carmel',
+          'john_cross_dark_night_soul',
+          'teresa_interior_castle',
+          'teresa_way_of_perfection',
+          'montfort_true_devotion',
+          'leo_great_tome_and_sermons',
+          'bonaventure_minds_road_to_god',
+        ]) {
+          final note = LibraryCatalog.findBookById(
+            abridgedId,
+          )!.editionInfo!.editorialNote;
+          expect(
+            note,
+            isNotNull,
+            reason:
+                'Expected abridgment/condensed editorialNote on $abridgedId',
+          );
+          expect(
+            note!.toLowerCase(),
+            anyOf(contains('condensed'), contains('abridged')),
+            reason: 'Editorial note on $abridgedId must disclose scope',
+          );
+        }
       },
     );
   });

@@ -25,15 +25,25 @@ class _TextSourcesScreenState extends State<TextSourcesScreen> {
     super.dispose();
   }
 
+  /// Token-based cross-field search so multi-word queries such as
+  /// `"Josephus 1737"` or `"Augustine Pusey"` match across separate fields.
   bool _matchesQuery(Iterable<String?> fields) {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    for (final field in fields) {
-      if (field != null && field.toLowerCase().contains(q)) {
-        return true;
-      }
+    final trimmed = _query.trim().toLowerCase();
+    if (trimmed.isEmpty) return true;
+    final tokens = trimmed
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty) return true;
+    final haystack = fields
+        .whereType<String>()
+        .where((s) => s.isNotEmpty)
+        .join(' ')
+        .toLowerCase();
+    for (final token in tokens) {
+      if (!haystack.contains(token)) return false;
     }
-    return false;
+    return true;
   }
 
   void _resetFilters() {
@@ -42,6 +52,78 @@ class _TextSourcesScreenState extends State<TextSourcesScreen> {
       _filter = _SourceFilter.all;
       _query = '';
     });
+  }
+
+  List<Widget> _buildResultEntries({
+    required ThemeData theme,
+    required ColorScheme scheme,
+    required List<BibleTranslationInfo> filteredBibles,
+    required Map<String, List<LibraryBookItem>> groupedBooks,
+    required int totalFilteredBooks,
+  }) {
+    final entries = <Widget>[];
+    if (filteredBibles.isNotEmpty) {
+      entries.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _SectionHeader(
+            title: 'Holy Scripture',
+            count: filteredBibles.length,
+            icon: Icons.auto_stories_outlined,
+          ),
+        ),
+      );
+      for (final translation in filteredBibles) {
+        entries.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _BibleSourceCard(translation: translation),
+          ),
+        );
+      }
+      if (totalFilteredBooks > 0) {
+        entries.add(const SizedBox(height: 12));
+      }
+    }
+    if (totalFilteredBooks > 0) {
+      entries.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _SectionHeader(
+            title: 'Catholic Library',
+            count: totalFilteredBooks,
+            icon: Icons.local_library_outlined,
+          ),
+        ),
+      );
+      for (final entry in groupedBooks.entries) {
+        entries.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 6),
+            child: Semantics(
+              header: true,
+              child: Text(
+                '${entry.key.toUpperCase()} (${entry.value.length})',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.9,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        );
+        for (final book in entry.value) {
+          entries.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _LibrarySourceCard(book: book),
+            ),
+          );
+        }
+      }
+    }
+    return entries;
   }
 
   @override
@@ -54,45 +136,56 @@ class _TextSourcesScreenState extends State<TextSourcesScreen> {
     final publicDomainBookCount = allBooks.where((b) => !b.isWeb).length;
     final officialWebBookCount = allBooks.where((b) => b.isWeb).length;
 
-    final showBibles =
-        _filter == _SourceFilter.all || _filter == _SourceFilter.bible;
-    final showLibrary = _filter != _SourceFilter.bible;
+    // Apply search query first so chip counts dynamically reflect active search.
+    final queryMatchedBibles = allBibles.where((t) {
+      return _matchesQuery([
+        t.code,
+        t.name,
+        t.shortName,
+        t.publicationDate,
+        t.publicDomainStatus,
+        t.originDescription,
+        t.languages.join(' '),
+      ]);
+    }).toList();
 
-    final filteredBibles = showBibles
-        ? allBibles.where((t) {
-            return _matchesQuery([
-              t.code,
-              t.name,
-              t.shortName,
-              t.publicationDate,
-              t.publicDomainStatus,
-              t.originDescription,
-              t.languages.join(' '),
-            ]);
-          }).toList()
+    final queryMatchedBooks = allBooks.where((book) {
+      final edition = book.editionInfo;
+      final volumes = book.volumes;
+      return _matchesQuery([
+        book.title,
+        book.subtitle,
+        book.author,
+        book.category,
+        book.era,
+        book.description,
+        edition?.translation,
+        edition?.rightsStatus,
+        edition?.editorialNote,
+        if (volumes != null) ...volumes.map((v) => v.name),
+        if (volumes != null) ...volumes.map((v) => v.shortName),
+      ]);
+    }).toList();
+
+    final matchedPdCount = queryMatchedBooks.where((b) => !b.isWeb).length;
+    final matchedWebCount = queryMatchedBooks.where((b) => b.isWeb).length;
+
+    final filteredBibles =
+        (_filter == _SourceFilter.all || _filter == _SourceFilter.bible)
+        ? queryMatchedBibles
         : const <BibleTranslationInfo>[];
 
-    final filteredBooks = showLibrary
-        ? allBooks.where((book) {
+    final filteredBooks = _filter == _SourceFilter.bible
+        ? const <LibraryBookItem>[]
+        : queryMatchedBooks.where((book) {
             if (_filter == _SourceFilter.publicDomainLibrary && book.isWeb) {
               return false;
             }
             if (_filter == _SourceFilter.officialWeb && !book.isWeb) {
               return false;
             }
-            final edition = book.editionInfo;
-            return _matchesQuery([
-              book.title,
-              book.subtitle,
-              book.author,
-              book.category,
-              book.era,
-              edition?.translation,
-              edition?.rightsStatus,
-              edition?.editorialNote,
-            ]);
-          }).toList()
-        : const <LibraryBookItem>[];
+            return true;
+          }).toList();
 
     // Preserve catalog category order while grouping filtered library works.
     final groupedBooks = <String, List<LibraryBookItem>>{};
@@ -102,138 +195,137 @@ class _TextSourcesScreenState extends State<TextSourcesScreen> {
           .add(book);
     }
 
-    final hasResults = filteredBibles.isNotEmpty || filteredBooks.isNotEmpty;
+    final resultEntries = _buildResultEntries(
+      theme: theme,
+      scheme: scheme,
+      filteredBibles: filteredBibles,
+      groupedBooks: groupedBooks,
+      totalFilteredBooks: filteredBooks.length,
+    );
+    final hasResults = resultEntries.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Text Sources & Translations')),
       body: SafeArea(
         top: false,
-        child: ListView(
+        child: CustomScrollView(
           key: const Key('text_sources_list'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-            _EditorialProvenanceCard(
-              bibleCount: allBibles.length,
-              publicDomainCount: publicDomainBookCount,
-              officialWebCount: officialWebBookCount,
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              key: const Key('text_sources_search_field'),
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Filter by title, translator, or source...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _query.isNotEmpty
-                    ? IconButton(
-                        key: const Key('text_sources_search_clear'),
-                        icon: const Icon(Icons.close_rounded),
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: scheme.surfaceContainerLow,
-                isDense: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(
-                    color: scheme.outlineVariant.withValues(alpha: 0.5),
-                  ),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(
-                    color: scheme.outlineVariant.withValues(alpha: 0.5),
-                  ),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _EditorialProvenanceCard(
+                      bibleCount: allBibles.length,
+                      publicDomainCount: publicDomainBookCount,
+                      officialWebCount: officialWebBookCount,
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      key: const Key('text_sources_search_field'),
+                      controller: _searchController,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Filter by title, translator, or source...',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _query.isNotEmpty
+                            ? IconButton(
+                                key: const Key('text_sources_search_clear'),
+                                icon: const Icon(Icons.close_rounded),
+                                tooltip: 'Clear search',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: scheme.surfaceContainerLow,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: scheme.outlineVariant.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: scheme.outlineVariant.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ),
+                      onChanged: (value) => setState(() => _query = value),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        ChoiceChip(
+                          key: const Key('text_sources_filter_all'),
+                          label: Text(
+                            'All (${queryMatchedBibles.length + queryMatchedBooks.length})',
+                          ),
+                          selected: _filter == _SourceFilter.all,
+                          onSelected: (_) =>
+                              setState(() => _filter = _SourceFilter.all),
+                        ),
+                        ChoiceChip(
+                          key: const Key('text_sources_filter_bible'),
+                          label: Text('Bible (${queryMatchedBibles.length})'),
+                          selected: _filter == _SourceFilter.bible,
+                          onSelected: (selected) => setState(
+                            () => _filter = selected
+                                ? _SourceFilter.bible
+                                : _SourceFilter.all,
+                          ),
+                        ),
+                        ChoiceChip(
+                          key: const Key('text_sources_filter_pd'),
+                          label: Text('Public Domain ($matchedPdCount)'),
+                          selected:
+                              _filter == _SourceFilter.publicDomainLibrary,
+                          onSelected: (selected) => setState(
+                            () => _filter = selected
+                                ? _SourceFilter.publicDomainLibrary
+                                : _SourceFilter.all,
+                          ),
+                        ),
+                        ChoiceChip(
+                          key: const Key('text_sources_filter_web'),
+                          label: Text('Official Web ($matchedWebCount)'),
+                          selected: _filter == _SourceFilter.officialWeb,
+                          onSelected: (selected) => setState(
+                            () => _filter = selected
+                                ? _SourceFilter.officialWeb
+                                : _SourceFilter.all,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              onChanged: (value) => setState(() => _query = value),
             ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                FilterChip(
-                  key: const Key('text_sources_filter_all'),
-                  label: Text('All (${allBibles.length + allBooks.length})'),
-                  selected: _filter == _SourceFilter.all,
-                  onSelected: (_) =>
-                      setState(() => _filter = _SourceFilter.all),
-                ),
-                FilterChip(
-                  key: const Key('text_sources_filter_bible'),
-                  label: Text('Bible (${allBibles.length})'),
-                  selected: _filter == _SourceFilter.bible,
-                  onSelected: (_) =>
-                      setState(() => _filter = _SourceFilter.bible),
-                ),
-                FilterChip(
-                  key: const Key('text_sources_filter_pd'),
-                  label: Text('Public Domain ($publicDomainBookCount)'),
-                  selected: _filter == _SourceFilter.publicDomainLibrary,
-                  onSelected: (_) => setState(
-                    () => _filter = _SourceFilter.publicDomainLibrary,
-                  ),
-                ),
-                FilterChip(
-                  key: const Key('text_sources_filter_web'),
-                  label: Text('Official Web ($officialWebBookCount)'),
-                  selected: _filter == _SourceFilter.officialWeb,
-                  onSelected: (_) =>
-                      setState(() => _filter = _SourceFilter.officialWeb),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
             if (!hasResults)
-              _EmptySourcesState(onReset: _resetFilters)
-            else ...[
-              if (filteredBibles.isNotEmpty) ...[
-                _SectionHeader(
-                  title: 'Holy Scripture',
-                  count: filteredBibles.length,
-                  icon: Icons.auto_stories_outlined,
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                sliver: SliverToBoxAdapter(
+                  child: _EmptySourcesState(onReset: _resetFilters),
                 ),
-                const SizedBox(height: 8),
-                for (final translation in filteredBibles) ...[
-                  _BibleSourceCard(translation: translation),
-                  const SizedBox(height: 8),
-                ],
-                if (filteredBooks.isNotEmpty) const SizedBox(height: 12),
-              ],
-              if (filteredBooks.isNotEmpty) ...[
-                _SectionHeader(
-                  title: 'Catholic Library',
-                  count: filteredBooks.length,
-                  icon: Icons.local_library_outlined,
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                sliver: SliverList.builder(
+                  itemCount: resultEntries.length,
+                  itemBuilder: (context, index) => resultEntries[index],
                 ),
-                const SizedBox(height: 8),
-                for (final entry in groupedBooks.entries) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 6),
-                    child: Text(
-                      '${entry.key.toUpperCase()} (${entry.value.length})',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.9,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  for (final book in entry.value) ...[
-                    _LibrarySourceCard(book: book),
-                    const SizedBox(height: 8),
-                  ],
-                ],
-              ],
-            ],
+              ),
           ],
         ),
       ),
@@ -285,7 +377,7 @@ class _EditorialProvenanceCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'All offline Scripture and Library volumes use historical public-domain editions formatted for mobile reading. Inline scholarly footnote markers are omitted for clarity, while Scripture references remain linked.',
+            'All offline Scripture and Library volumes use public-domain editions formatted for mobile reading. Inline scholarly footnote markers are omitted for clarity, while Scripture references remain linked.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
               height: 1.45,
@@ -342,26 +434,37 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: scheme.primary),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: scheme.primary,
+    return Semantics(
+      header: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(icon, size: 18, color: scheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  TextSpan(
+                    text: ' ($count)',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          '($count)',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -495,10 +598,10 @@ class _LibrarySourceCard extends StatelessWidget {
               _SummaryPill(
                 label: rightsStatus,
                 bgColor: isOfficialWeb
-                    ? scheme.primaryContainer
+                    ? scheme.tertiaryContainer
                     : scheme.secondaryContainer,
                 fgColor: isOfficialWeb
-                    ? scheme.onPrimaryContainer
+                    ? scheme.onTertiaryContainer
                     : scheme.onSecondaryContainer,
               ),
               if (book.volumes != null && book.volumes!.length > 1)

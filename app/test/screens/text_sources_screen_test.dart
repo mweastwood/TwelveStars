@@ -61,15 +61,27 @@ void main() {
         // Filter to Holy Scripture only
         await tester.tap(find.byKey(const Key('text_sources_filter_bible')));
         await tester.pumpAndSettle();
-        expect(find.text('Holy Scripture'), findsOneWidget);
-        expect(find.text('Catholic Library'), findsNothing);
+        expect(
+          find.textContaining('Holy Scripture', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Catholic Library', findRichText: true),
+          findsNothing,
+        );
         expect(find.byKey(const Key('text_source_bible_DRC')), findsOneWidget);
 
         // Filter to Official Web Archives only
         await tester.tap(find.byKey(const Key('text_sources_filter_web')));
         await tester.pumpAndSettle();
-        expect(find.text('Holy Scripture'), findsNothing);
-        expect(find.text('Catholic Library'), findsOneWidget);
+        expect(
+          find.textContaining('Holy Scripture', findRichText: true),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('Catholic Library', findRichText: true),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const Key('text_source_book_ccc_usccb')),
           findsOneWidget,
@@ -96,7 +108,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('text_sources_filter_pd')));
         await tester.pumpAndSettle();
-        expect(find.text('Holy Scripture'), findsNothing);
+        expect(
+          find.textContaining('Holy Scripture', findRichText: true),
+          findsNothing,
+        );
         expect(
           find.byKey(const Key('text_source_book_ccc_usccb')),
           findsNothing,
@@ -114,10 +129,10 @@ void main() {
         await tester.pumpWidget(const MaterialApp(home: TextSourcesScreen()));
         await tester.pumpAndSettle();
 
-        // Search by translator name (William Whiston -> Josephus)
+        // Search by cross-field multi-word query ("Josephus 1737")
         await tester.enterText(
           find.byKey(const Key('text_sources_search_field')),
-          'Whiston',
+          'Josephus 1737',
         );
         await tester.pumpAndSettle();
         expect(
@@ -126,6 +141,46 @@ void main() {
         );
         expect(find.text('Trans. William Whiston (1737)'), findsOneWidget);
         expect(find.byKey(const Key('text_source_bible_DRC')), findsNothing);
+        // Dynamic ChoiceChip counts update to reflect active search
+        expect(find.text('All (1)'), findsOneWidget);
+        expect(find.text('Bible (0)'), findsOneWidget);
+        expect(find.text('Public Domain (1)'), findsOneWidget);
+        expect(find.text('Official Web (0)'), findsOneWidget);
+
+        // Search inside multi-volume collections ("Lumen Gentium" -> Vatican II)
+        await tester.enterText(
+          find.byKey(const Key('text_sources_search_field')),
+          'Lumen Gentium',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('text_source_book_vatican_ii_documents')),
+          findsOneWidget,
+        );
+
+        // Search inside Classic Encyclicals ("Rerum Novarum")
+        await tester.enterText(
+          find.byKey(const Key('text_sources_search_field')),
+          'Rerum Novarum',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('text_source_book_classic_papal_encyclicals')),
+          findsOneWidget,
+        );
+
+        // Clear search via suffix clear icon button
+        await tester.tap(find.byKey(const Key('text_sources_search_clear')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('text_source_bible_DRC')), findsOneWidget);
+
+        // Whitespace-only query behaves like an empty query
+        await tester.enterText(
+          find.byKey(const Key('text_sources_search_field')),
+          '   ',
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('text_source_bible_DRC')), findsOneWidget);
 
         // Search unmatched query -> empty state + reset button
         await tester.enterText(
@@ -146,7 +201,60 @@ void main() {
     );
 
     testWidgets(
-      'SettingsScreen navigates to TextSourcesScreen from About section',
+      'ChoiceChip toggles back to All when re-tapped and renders overflow-free at 320x640, 2.0x textScale, and RTL',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 640),
+                  textScaler: TextScaler.linear(2.0),
+                ),
+                child: const TextSourcesScreen(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Scroll past editorial card to exercise _SectionHeader & _BibleSourceCard at 320px/2.0x
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('text_source_bible_DRC')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Scroll back to filter chips, tap Bible, then re-tap Bible to toggle back to All
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('text_sources_filter_bible')),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('text_sources_filter_bible')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Catholic Library'), findsNothing);
+
+        await tester.tap(find.byKey(const Key('text_sources_filter_bible')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final allChip = tester.widget<ChoiceChip>(
+          find.byKey(const Key('text_sources_filter_all')),
+        );
+        expect(allChip.selected, isTrue);
+      },
+    );
+
+    testWidgets(
+      'SettingsScreen navigates to TextSourcesScreen from About section without duplicate pushes on rapid double-tap',
       (tester) async {
         PrayerDatabase.mockSettings = UserSettings();
         addTearDown(() => PrayerDatabase.mockSettings = null);
@@ -165,10 +273,16 @@ void main() {
         expect(tile, findsOneWidget);
         expect(find.text('Text Sources & Translations'), findsOneWidget);
 
+        // Rapid double-tap should push only a single TextSourcesScreen route.
         await tester.tap(tile);
+        await tester.tap(tile, warnIfMissed: false);
         await tester.pumpAndSettle();
 
         expect(find.byType(TextSourcesScreen), findsOneWidget);
+        Navigator.of(tester.element(find.byType(TextSourcesScreen))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(TextSourcesScreen), findsNothing);
+        expect(find.byType(SettingsScreen), findsOneWidget);
       },
     );
   });
@@ -308,6 +422,67 @@ void main() {
 
       expect(find.byKey(const Key('book_sheet_edition_info')), findsNothing);
     });
+
+    testWidgets(
+      'renders edition colophon overflow-free at 320x640, 2.0x textScale, and RTL',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final dss = LibraryCatalog.findBookById('dead_sea_scrolls')!;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 640),
+                  textScaler: TextScaler.linear(2.0),
+                ),
+                child: Scaffold(
+                  body: Builder(
+                    builder: (ctx) => ElevatedButton(
+                      key: const Key('open_rtl_dss'),
+                      onPressed: () => LibraryBookDetailSheet.show(
+                        ctx,
+                        bookItem: dss,
+                        isOnDesk: false,
+                        onOpenReader:
+                            (
+                              _, {
+                              volumeKey,
+                              assetPath,
+                              sectionId,
+                              sectionIndex,
+                            }) {},
+                      ),
+                      child: const Text('Open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('open_rtl_dss')));
+        await tester.pumpAndSettle();
+
+        final colophon = find.byKey(const Key('book_sheet_edition_info'));
+        await tester.scrollUntilVisible(
+          colophon,
+          200,
+          scrollable: find.descendant(
+            of: find.byKey(const Key('library_book_detail_sheet')),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(colophon, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('TextSourcesScreen & BookDetailSheet Goldens', () {

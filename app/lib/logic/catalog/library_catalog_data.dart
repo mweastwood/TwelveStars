@@ -1691,7 +1691,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation:
           'Trans. Rev. John A. McHugh, O.P. & Charles J. Callan, O.P. (1923)',
-      rightsStatus: 'Public Domain',
+      rightsStatus: 'Public Domain (US)',
     ),
   ),
   LibraryBookItem(
@@ -1797,7 +1797,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation:
           'Official English Translations of Leo XIII, St. Pius X & Pius XI (1879–1930)',
-      rightsStatus: 'Public Domain',
+      rightsStatus: 'Public Domain (US)',
     ),
   ),
   LibraryBookItem(
@@ -2009,16 +2009,17 @@ const List<LibraryBookItem> kLibraryCatalog = [
   LibraryBookItem(
     id: 'athanasius_life_of_anthony',
     title: 'Life of St. Anthony',
-    subtitle: 'Vita Antonii (Trans. Archibald Robertson, 1892)',
+    subtitle: 'Vita Antonii (Trans. H. Ellershaw, 1892)',
     category: 'Church Fathers',
-    author: 'St. Athanasius of Alexandria (Trans. Archibald Robertson)',
+    author: 'St. Athanasius of Alexandria (Trans. H. Ellershaw)',
     authorSaintId: 'athanasius-of-alexandria',
     era: 'c. 357 AD',
     description:
         'Written c. 357 AD by the Patriarch of Alexandria shortly after the death of St. Anthony the Great. The foundational spiritual biography that sparked the Christian monastic movement across the East and West and inspired the conversion of St. Augustine.',
     defaultAssetPath: 'assets/catechism/json/athanasius_life_of_anthony.json',
     editionInfo: LibraryEditionInfo(
-      translation: 'Trans. Archibald Robertson (NPNF II/4, 1892)',
+      translation:
+          'Trans. H. Ellershaw, ed. Archibald Robertson (NPNF II/4, 1892)',
       rightsStatus: 'Public Domain',
     ),
   ),
@@ -2059,7 +2060,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
   LibraryBookItem(
     id: 'cyril_catechetical_lectures',
     title: 'Catechetical Lectures',
-    subtitle: 'Catecheses (Trans. Edwin Hamilton Gifford, 1893)',
+    subtitle: 'Catecheses (Trans. Edwin Hamilton Gifford, 1894)',
     category: 'Church Fathers',
     author: 'St. Cyril of Jerusalem (Trans. E. H. Gifford)',
     authorSaintId: 'cyril-of-jerusalem',
@@ -2068,7 +2069,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Delivered c. 348–350 AD in the Church of the Holy Sepulchre. St. Cyril\'s 24 lectures form the Church\'s classic manual of baptismal catechesis, expounding the Jerusalem Creed, Christian moral life, and the Mystagogical rites of Baptism, Chrism, and the Holy Eucharist.',
     volumes: kCyrilVolumes,
     editionInfo: LibraryEditionInfo(
-      translation: 'Trans. Edwin Hamilton Gifford (NPNF II/7, 1893)',
+      translation: 'Trans. Edwin Hamilton Gifford (NPNF II/7, 1894)',
       rightsStatus: 'Public Domain',
     ),
   ),
@@ -2168,8 +2169,10 @@ const List<LibraryBookItem> kLibraryCatalog = [
         'Written in the 5th century by the Pope and Doctor of the Church. Features the definitive dogmatic Tome to Flavian acclaimed at Chalcedon alongside celebrated sermons on the Incarnation and Petrine primacy.',
     volumes: kLeoGreatVolumes,
     editionInfo: LibraryEditionInfo(
-      translation: 'Trans. Charles L. Feltoe (NPNF II/12, 1894)',
+      translation: 'Trans. Charles L. Feltoe (NPNF II/12, 1895)',
       rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study selections based on Feltoe (NPNF II/12, 1895).',
     ),
   ),
   LibraryBookItem(
@@ -2273,6 +2276,8 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. David Lewis, rev. Benedict Zimmerman, O.C.D. (1906)',
       rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study edition based on Lewis / Zimmerman (1906).',
     ),
   ),
   LibraryBookItem(
@@ -2291,6 +2296,8 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. David Lewis, rev. Benedict Zimmerman, O.C.D. (1905)',
       rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study edition based on Lewis / Zimmerman (1905).',
     ),
   ),
   LibraryBookItem(
@@ -2325,6 +2332,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. Fr. Joseph Rickaby, S.J. (1905)',
       rightsStatus: 'Public Domain',
+      editorialNote: 'Classic abridged translation (379 of 464 chapters).',
     ),
   ),
   LibraryBookItem(
@@ -2341,7 +2349,8 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. Cyril Vollert, S.J. (1947)',
       rightsStatus: 'Public Domain (US)',
-      editorialNote: 'Unrenewed pre-1964 US public-domain edition.',
+      editorialNote:
+          'Condensed study edition based on Vollert (1947); unrenewed pre-1964 US public domain.',
     ),
   ),
   LibraryBookItem(
@@ -2359,7 +2368,8 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. Rev. Joseph B. Collins (1939)',
       rightsStatus: 'Public Domain (US)',
-      editorialNote: 'Unrenewed pre-1964 US public-domain edition.',
+      editorialNote:
+          'Condensed study edition based on Collins (1939); unrenewed pre-1964 US public domain.',
     ),
   ),
   LibraryBookItem(
@@ -2377,6 +2387,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. Fr. Frederick William Faber (1862)',
       rightsStatus: 'Public Domain',
+      editorialNote: 'Condensed topical study edition based on Faber (1862).',
     ),
   ),
   LibraryBookItem(
@@ -2400,16 +2411,16 @@ const List<LibraryBookItem> kLibraryCatalog = [
   LibraryBookItem(
     id: 'francis_de_sales_devout_life',
     title: 'Introduction to the Devout Life',
-    subtitle: 'Introduction à la vie dévote (Trans. Allan Ross / Rivingtons)',
+    subtitle: 'Introduction à la vie dévote (Trans. H. L. Sidney Lear, 1875)',
     category: 'Spiritual Classics',
-    author: 'St. Francis de Sales (Trans. Allan Ross)',
+    author: 'St. Francis de Sales (Trans. H. L. Sidney Lear)',
     authorSaintId: 'francis-de-sales',
     era: '1609 AD',
     description:
         'Written in 1609 by the Bishop of Geneva and Doctor of the Church. The universal spiritual classic showing that authentic holiness is attainable and necessary for persons in every state of life.',
     volumes: kDevoutLifeVolumes,
     editionInfo: LibraryEditionInfo(
-      translation: 'Trans. Allan Ross / Rivingtons Edition (1875–1924)',
+      translation: 'Trans. H. L. Sidney Lear (Rivingtons, 1875)',
       rightsStatus: 'Public Domain',
     ),
   ),
@@ -2445,6 +2456,8 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. Benedictines of Stanbrook (1906)',
       rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study edition based on the Benedictines of Stanbrook (1906).',
     ),
   ),
   LibraryBookItem(
@@ -2461,13 +2474,14 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. Benedictines of Stanbrook (1911)',
       rightsStatus: 'Public Domain',
+      editorialNote:
+          'Condensed study edition based on the Benedictines of Stanbrook (1911).',
     ),
   ),
   LibraryBookItem(
     id: 'kempis_imitation_of_christ',
     title: 'The Imitation of Christ',
-    subtitle:
-        'De Imitatione Christi (Trans. Richard Challoner / William Benham)',
+    subtitle: 'De Imitatione Christi (Trans. Rev. William Benham, 1874 / 1886)',
     category: 'Spiritual Classics',
     author: 'Thomas à Kempis',
     era: 'c. 1418–1427 AD',
@@ -2476,7 +2490,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     defaultAssetPath: 'assets/catechism/json/kempis_imitation_of_christ.json',
     verseSystem: 'modern',
     editionInfo: LibraryEditionInfo(
-      translation: 'Trans. Richard Challoner / William Benham (1886)',
+      translation: 'Trans. Rev. William Benham (1874 / 1886)',
       rightsStatus: 'Public Domain',
     ),
   ),
@@ -2493,7 +2507,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     volumes: kStoryOfASoulVolumes,
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. Fr. Thomas N. Taylor (1912)',
-      rightsStatus: 'Public Domain',
+      rightsStatus: 'Public Domain (US)',
     ),
   ),
   LibraryBookItem(
@@ -2533,7 +2547,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     id: 'scupoli_spiritual_combat',
     title: 'The Spiritual Combat',
     subtitle:
-        'Il Combattimento Spirituale & Interior Peace (Trans. Rivingtons, 1875)',
+        'Il Combattimento Spirituale & Interior Peace (Rivingtons Edition, 1875)',
     category: 'Spiritual Classics',
     author: 'Dom Lorenzo Scupoli',
     era: '1589 AD',
@@ -2542,7 +2556,7 @@ const List<LibraryBookItem> kLibraryCatalog = [
     volumes: kSpiritualCombatVolumes,
     verseSystem: 'modern',
     editionInfo: LibraryEditionInfo(
-      translation: 'Trans. Rivingtons Edition (1875)',
+      translation: 'Anonymous (Rivingtons Edition, 1875)',
       rightsStatus: 'Public Domain',
     ),
   ),
@@ -2591,7 +2605,8 @@ const List<LibraryBookItem> kLibraryCatalog = [
     editionInfo: LibraryEditionInfo(
       translation: 'Trans. George Boas (1953)',
       rightsStatus: 'Public Domain (US)',
-      editorialNote: 'Unrenewed pre-1964 US public-domain edition.',
+      editorialNote:
+          'Condensed study edition based on Boas (1953); unrenewed pre-1964 US public domain.',
     ),
   ),
   LibraryBookItem(
