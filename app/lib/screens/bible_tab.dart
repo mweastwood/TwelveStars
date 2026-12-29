@@ -544,6 +544,15 @@ class BibleTabState extends State<BibleTab>
     });
   }
 
+  String? _lastSelfSyncedTargetKey;
+
+  static String _bibleTargetSyncKey(
+    int bookNumber,
+    int chapter,
+    int? verse,
+    int? endVerse,
+  ) => '$bookNumber:$chapter:${verse ?? ''}:${endVerse ?? ''}';
+
   void _syncBibleBrowserUrl(BibleChapterRef ref) {
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final router = GoRouter.maybeOf(context);
@@ -564,15 +573,22 @@ class BibleTabState extends State<BibleTab>
             _highlightEndVerse! > verse)
         ? _highlightEndVerse
         : null;
-    WebUrlSync.syncTabLocation(
-      context,
-      AppRoutes.biblePath(
-        bookSlug: AppRoutes.bookSlug(ref.book),
-        chapter: ref.chapter,
-        verse: verse,
-        endVerse: endVerse,
-      ),
+    final targetPath = AppRoutes.biblePath(
+      bookSlug: AppRoutes.bookSlug(ref.book),
+      chapter: ref.chapter,
+      verse: verse,
+      endVerse: endVerse,
     );
+    if (router != null &&
+        router.routeInformationProvider.value.uri.toString() != targetPath) {
+      _lastSelfSyncedTargetKey = _bibleTargetSyncKey(
+        ref.book.bookNumber,
+        ref.chapter,
+        verse,
+        endVerse,
+      );
+    }
+    WebUrlSync.syncTabLocation(context, targetPath);
   }
 
   void _jumpToPageAndSync(int pageIndex) {
@@ -608,14 +624,40 @@ class BibleTabState extends State<BibleTab>
     int chapterNum, {
     int? verse,
     int? endVerse,
-  }) => _navigateToChapter(book, chapterNum, verse: verse, endVerse: endVerse);
+    bool fromRouterEcho = false,
+  }) => _navigateToChapter(
+    book,
+    chapterNum,
+    verse: verse,
+    endVerse: endVerse,
+    fromRouterEcho: fromRouterEcho,
+  );
 
   void _navigateToChapter(
     BibleBook book,
     int chapterNum, {
     int? verse,
     int? endVerse,
+    bool fromRouterEcho = false,
   }) {
+    final normalizedEnd =
+        (verse != null && endVerse != null && endVerse > verse)
+        ? endVerse
+        : null;
+    final targetKey = _bibleTargetSyncKey(
+      book.bookNumber,
+      chapterNum,
+      verse,
+      normalizedEnd,
+    );
+    if (fromRouterEcho && _lastSelfSyncedTargetKey == targetKey) {
+      _lastSelfSyncedTargetKey = null;
+      return;
+    }
+    if (!fromRouterEcho) {
+      _lastSelfSyncedTargetKey = null;
+    }
+
     final pageIndex = getCanonicalChapterIndex(book.bookNumber, chapterNum);
     if (pageIndex != -1) {
       final effectiveEnd =

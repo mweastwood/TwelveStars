@@ -133,6 +133,10 @@ class _SearchScreenState extends State<SearchScreen> {
   SearchResponse? _response;
   List<String> _recentSearches = const [];
   final Set<EasterEggId> _newlyDiscoveredEggIds = <EasterEggId>{};
+  bool _hasSyncedUrl = false;
+  String _lastSyncedQuery = '';
+  SearchCorpus? _lastSyncedCorpus;
+  String? _lastSyncedBookId;
 
   @override
   void initState() {
@@ -157,6 +161,14 @@ class _SearchScreenState extends State<SearchScreen> {
   void didUpdateWidget(covariant SearchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     final incomingQuery = (widget.initialQuery ?? '').trim();
+    // Ignore router echoes of our own debounced URL sync so characters typed
+    // or deleted while router.replace is in flight are never overwritten.
+    if (_hasSyncedUrl &&
+        incomingQuery == _lastSyncedQuery &&
+        widget.initialCorpus == _lastSyncedCorpus &&
+        widget.bookIdFilter == _lastSyncedBookId) {
+      return;
+    }
     final queryChanged =
         widget.initialQuery != oldWidget.initialQuery &&
         incomingQuery != _searchController.text.trim();
@@ -167,6 +179,7 @@ class _SearchScreenState extends State<SearchScreen> {
         widget.bookIdFilter != oldWidget.bookIdFilter &&
         widget.bookIdFilter != _activeBookIdFilter;
     if (queryChanged || corpusChanged || bookChanged) {
+      _hasSyncedUrl = false;
       setState(() {
         if (corpusChanged) _selectedCorpus = widget.initialCorpus;
         if (bookChanged) {
@@ -249,6 +262,10 @@ class _SearchScreenState extends State<SearchScreen> {
   void _syncSearchBrowserUrl(String query) {
     if (!mounted) return;
     final trimmed = query.trim();
+    _hasSyncedUrl = true;
+    _lastSyncedQuery = trimmed;
+    _lastSyncedCorpus = _selectedCorpus;
+    _lastSyncedBookId = _activeBookIdFilter;
     WebUrlSync.syncRouteLocation(
       context,
       AppRoutes.searchPath(

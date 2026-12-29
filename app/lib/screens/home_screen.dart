@@ -360,11 +360,13 @@ class _HomeScreenState extends State<HomeScreen>
         widget.initialBibleTarget != oldWidget.initialBibleTarget) {
       final target = widget.initialBibleTarget!;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.initialBibleTarget != target) return;
         _bibleTabKey.currentState?.navigateToChapter(
           target.book,
           target.chapter,
           verse: target.verse,
           endVerse: target.endVerse,
+          fromRouterEcho: true,
         );
       });
     }

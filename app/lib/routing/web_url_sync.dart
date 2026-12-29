@@ -14,6 +14,24 @@ class WebUrlSync {
   @visibleForTesting
   static void Function(String location)? onSyncForTesting;
 
+  /// Returns the top-most [ImperativeRouteMatch] in [matchList] (drilling
+  /// through any enclosing [ShellRouteMatch]), or `null` if the current top
+  /// route was not pushed imperatively.
+  static ImperativeRouteMatch? _topImperativeMatch(RouteMatchList matchList) {
+    RouteMatchBase? current = matchList.matches.isNotEmpty
+        ? matchList.matches.last
+        : null;
+    while (current != null) {
+      if (current is ImperativeRouteMatch) return current;
+      if (current is ShellRouteMatch && current.matches.isNotEmpty) {
+        current = current.matches.last;
+      } else {
+        return null;
+      }
+    }
+    return null;
+  }
+
   /// Replaces the browser URL for a top-level `ShellRoute` tab (`/missal`,
   /// `/bible/...`) via `Router.neglect(context, () => router.go(location))`.
   ///
@@ -43,6 +61,11 @@ class WebUrlSync {
   /// the screen's [State] (text focus, scroll controllers, page controllers) is
   /// preserved with zero remount animation while keeping underlying routes
   /// intact in `window.history.state`.
+  ///
+  /// Also bridges the replacement `Future` back to the replaced
+  /// [ImperativeRouteMatch.completer] so callers awaiting `router.push(...)`
+  /// (such as `LibraryTab` unlocking `_isOpeningPassages` or refreshing reading
+  /// progress on pop) still complete cleanly when the route is eventually popped.
   static void syncRouteLocation(
     BuildContext context,
     String location, {
@@ -61,8 +84,31 @@ class WebUrlSync {
     final current = router.routeInformationProvider.value.uri.toString();
     if (current == normalized) return;
 
+    final previousMatch = _topImperativeMatch(
+      router.routerDelegate.currentConfiguration,
+    );
     onSyncForTesting?.call(normalized);
-    Router.neglect(context, () => router.replace(normalized, extra: extra));
+
+    late final Future<Object?> replacementFuture;
+    Router.neglect(context, () {
+      replacementFuture = router.replace<Object?>(normalized, extra: extra);
+    });
+
+    if (previousMatch != null) {
+      final previousCompleter = previousMatch.completer;
+      replacementFuture.then(
+        (value) {
+          if (!previousCompleter.isCompleted) {
+            previousCompleter.complete(value);
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!previousCompleter.isCompleted) {
+            previousCompleter.completeError(error, stackTrace);
+          }
+        },
+      );
+    }
   }
 
   @visibleForTesting

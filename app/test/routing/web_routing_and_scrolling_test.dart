@@ -997,5 +997,199 @@ void main() {
         expect(router.canPop(), isTrue);
       },
     );
+
+    testWidgets(
+      'router.push Future completes cleanly on pop after multiple ThematicQuoteBrowserScreen theme switches and LibraryReaderScreen page/volume switches',
+      (tester) async {
+        final router = createAppRouter(initialLocation: AppRoutes.library);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        // 1. Push ThematicQuoteBrowserScreen, switch theme twice (2x router.replace), then pop.
+        bool thematicCompleted = false;
+        Object? thematicResult;
+        final thematicFuture = router
+            .push<Object?>(AppRoutes.libraryThemePath('sacraments'))
+            .then((val) {
+              thematicCompleted = true;
+              thematicResult = val;
+            });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        await tester.tap(find.byKey(const Key('thematic_stream_selector')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.tap(find.byKey(const Key('theme_picker_all_passages')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(thematicCompleted, isFalse);
+
+        router.pop('thematic_done');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await thematicFuture;
+        expect(thematicCompleted, isTrue);
+        expect(thematicResult, equals('thematic_done'));
+
+        // 2. Push LibraryReaderScreen, swipe section + switch volume (2x router.replace), then pop.
+        final baltimore = LibraryDatabase.findBookById('baltimore_catechism')!;
+        final vol2 = baltimore.volumes!.firstWhere((v) => v.volumeKey == 'no2');
+        bool readerCompleted = false;
+        Object? readerResult;
+        final readerFuture = router
+            .push<Object?>(
+              AppRoutes.libraryBookPath(baltimore.id, volumeKey: 'no1'),
+              extra: LibraryReaderRouteExtra(
+                bookItem: baltimore,
+                initialVolumeKey: 'no1',
+              ),
+            )
+            .then((val) {
+              readerCompleted = true;
+              readerResult = val;
+            });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        final pageView = tester.widget<PageView>(
+          find.descendant(
+            of: find.byType(LibraryReaderScreen),
+            matching: find.byType(PageView),
+          ),
+        );
+        pageView.controller!.jumpToPage(1);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.tap(find.text(vol2.shortName));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(readerCompleted, isFalse);
+
+        router.pop('reader_done');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await readerFuture;
+        expect(readerCompleted, isTrue);
+        expect(readerResult, equals('reader_done'));
+      },
+    );
+
+    testWidgets(
+      'SearchScreen continued typing during debounced router.replace is never overwritten by didUpdateWidget echo',
+      (tester) async {
+        final router = createAppRouter(initialLocation: AppRoutes.missal);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        router.push(AppRoutes.search);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        final textFieldFinder = find.byType(TextField).first;
+        await tester.enterText(textFieldFinder, 'grace');
+        // Advance just enough for the 180ms debounce to fire router.replace('/search?q=grace'),
+        // then immediately type 'graces' before settling.
+        await tester.pump(const Duration(milliseconds: 190));
+        await tester.enterText(textFieldFinder, 'graces');
+        await tester.pump();
+
+        final controller = tester
+            .widget<TextField>(textFieldFinder)
+            .controller!;
+        expect(controller.text, equals('graces'));
+
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(controller.text, equals('graces'));
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/search?q=graces'),
+        );
+      },
+    );
+
+    testWidgets(
+      'Cold deep link /library/book/:bookId for multi-volume series canonicalizes to /:volumeKey and preserves LibraryReaderScreen State on page turn',
+      (tester) async {
+        final router = createAppRouter(
+          initialLocation: '/library/book/baltimore_catechism',
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          equals('/library/book/baltimore_catechism/no1'),
+        );
+        final stateBefore = tester.state(find.byType(LibraryReaderScreen));
+
+        final pageView = tester.widget<PageView>(
+          find.descendant(
+            of: find.byType(LibraryReaderScreen),
+            matching: find.byType(PageView),
+          ),
+        );
+        pageView.controller!.jumpToPage(1);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        final stateAfter = tester.state(find.byType(LibraryReaderScreen));
+        expect(identical(stateBefore, stateAfter), isTrue);
+        expect(
+          router.routeInformationProvider.value.uri.queryParameters['section'],
+          isNotNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'BibleTab rapid consecutive chapter swipes do not snap backward and external navigation still works',
+      (tester) async {
+        final router = createAppRouter(initialLocation: '/bible/genesis/1');
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        final pageViewFinder = find.descendant(
+          of: find.byType(BibleTab),
+          matching: find.byType(PageView),
+        );
+        expect(pageViewFinder, findsOneWidget);
+        final controller = tester.widget<PageView>(pageViewFinder).controller!;
+
+        // Rapidly jump Genesis 1 -> Genesis 2 -> Genesis 3 before post-frame echoes settle.
+        controller.jumpToPage(1);
+        await tester.pump();
+        controller.jumpToPage(2);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(controller.page?.round(), equals(2));
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/bible/genesis/3'),
+        );
+
+        // External navigation back to Genesis 1 (e.g., Browser Back) must still work cleanly.
+        router.go('/bible/genesis/1');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(controller.page?.round(), equals(0));
+        expect(
+          router.routeInformationProvider.value.uri.toString(),
+          equals('/bible/genesis/1'),
+        );
+      },
+    );
   });
 }

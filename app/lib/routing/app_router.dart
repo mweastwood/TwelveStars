@@ -864,6 +864,25 @@ String? _redirectLibraryBook(BuildContext context, GoRouterState state) {
   if (webTarget != null) {
     return AppRoutes.libraryWebPath(webTarget.url, title: webTarget.title);
   }
+  final volumes = bookItem.volumes;
+  final resolvedVolumeKey =
+      target?.volumeKey ??
+      ((volumes != null && volumes.isNotEmpty)
+          ? volumes.first.volumeKey
+          : null);
+  if (bookItem.isSeries &&
+      (volumeKey == null || volumeKey.isEmpty) &&
+      resolvedVolumeKey != null &&
+      resolvedVolumeKey.isNotEmpty) {
+    return AppRoutes.libraryBookPath(
+      bookId,
+      volumeKey: resolvedVolumeKey,
+      sectionId: state.uri.queryParameters['section'],
+      questionNumber: int.tryParse(state.uri.queryParameters['q'] ?? ''),
+      itemIndex: int.tryParse(state.uri.queryParameters['item'] ?? ''),
+      subIndex: int.tryParse(state.uri.queryParameters['sub'] ?? ''),
+    );
+  }
   return null;
 }
 
