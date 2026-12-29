@@ -197,6 +197,7 @@ class BibleBottomNavigationPanel extends StatelessWidget {
                       children: [
                         // Tab 1: Book List grouped by Category
                         ListView(
+                          primary: false,
                           padding: const EdgeInsets.all(16.0),
                           children: [
                             _buildBookGroup(
@@ -255,6 +256,7 @@ class BibleBottomNavigationPanel extends StatelessWidget {
 
                         // Tab 2: Chapter Grid
                         GridView.builder(
+                          primary: false,
                           padding: const EdgeInsets.all(16.0),
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(

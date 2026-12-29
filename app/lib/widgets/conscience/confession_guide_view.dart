@@ -188,11 +188,19 @@ class _ConfessionGuideViewState extends State<ConfessionGuideView> {
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final horizontalPad = ((constraints.maxWidth - 688) / 2).clamp(
+              16.0,
+              double.infinity,
+            );
+            return ListView(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                12,
+                horizontalPad,
+                36,
+              ),
               children: [
                 _buildStep1Greeting(theme, isDark, violet),
                 const SizedBox(height: 16),
@@ -212,8 +220,8 @@ class _ConfessionGuideViewState extends State<ConfessionGuideView> {
                 const SizedBox(height: 16),
                 _buildStep6AfterConfession(theme, isDark, violet, gold),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

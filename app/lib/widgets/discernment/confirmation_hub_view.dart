@@ -257,63 +257,72 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
                   ),
                 ),
               ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: SingleChildScrollView(
-                    key: const Key('confirmation_jump_bar'),
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  key: const Key('confirmation_jump_bar'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: (constraints.maxWidth - 32).clamp(
+                        0.0,
+                        double.infinity,
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < _jumpSections.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 8),
-                          KeyedSubtree(
-                            key: _jumpChipKeys[i],
-                            child: ChoiceChip(
-                              key: Key(
-                                'confirmation_jump_${_jumpSections[i].id}',
+                    child: Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < _jumpSections.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            KeyedSubtree(
+                              key: _jumpChipKeys[i],
+                              child: ChoiceChip(
+                                key: Key(
+                                  'confirmation_jump_${_jumpSections[i].id}',
+                                ),
+                                showCheckmark: false,
+                                visualDensity: const VisualDensity(
+                                  horizontal: -1,
+                                  vertical: -2,
+                                ),
+                                label: Text(_jumpSections[i].label),
+                                selected: _activeJumpIndex == i,
+                                selectedColor: crimson.withValues(
+                                  alpha: isDark ? 0.25 : 0.14,
+                                ),
+                                side: BorderSide(
+                                  color: _activeJumpIndex == i
+                                      ? crimson.withValues(alpha: 0.55)
+                                      : theme.colorScheme.outlineVariant
+                                            .withValues(alpha: 0.45),
+                                ),
+                                onSelected: (_) => _scrollToSection(i),
                               ),
-                              showCheckmark: false,
-                              visualDensity: const VisualDensity(
-                                horizontal: -1,
-                                vertical: -2,
-                              ),
-                              label: Text(_jumpSections[i].label),
-                              selected: _activeJumpIndex == i,
-                              selectedColor: crimson.withValues(
-                                alpha: isDark ? 0.25 : 0.14,
-                              ),
-                              side: BorderSide(
-                                color: _activeJumpIndex == i
-                                    ? crimson.withValues(alpha: 0.55)
-                                    : theme.colorScheme.outlineVariant
-                                          .withValues(alpha: 0.45),
-                              ),
-                              onSelected: (_) => _scrollToSection(i),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
 
-            // Five-part numbered pilgrimage scroll
+            // Five-part numbered pilgrimage scroll (full-width scroll viewport so
+            // desktop scrollbars dock to the window edge and gutters scroll cleanly)
             Expanded(
               key: _scrollViewportKey,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: SingleChildScrollView(
-                    key: const Key('confirmation_hub_scroll'),
-                    controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+              child: SingleChildScrollView(
+                key: const Key('confirmation_hub_scroll'),
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

@@ -10,6 +10,7 @@ import 'package:twelve_stars/logic/reader/reader_selection_controller.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/user_settings_model.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/widgets/library/library_reader_modals.dart';
@@ -506,6 +507,15 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       );
       _selectionController.clear(clearTemporaryHighlight: true);
     });
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      WebUrlSync.replaceLocation(
+        AppRoutes.libraryBookPath(
+          widget.bookItem.id,
+          volumeKey: vol.volumeKey,
+          sectionId: targetSectionId,
+        ),
+      );
+    }
     _loadComments();
     _loadBookmarks();
     _loadBookData(
@@ -1177,6 +1187,20 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
           _selectionController.clear(clearTemporaryHighlight: true);
         });
         _saveReadingPosition(index);
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+          final sections = _bookData?.sections;
+          final sectionId =
+              (sections != null && index >= 0 && index < sections.length)
+              ? sections[index].id
+              : null;
+          WebUrlSync.replaceLocation(
+            AppRoutes.libraryBookPath(
+              widget.bookItem.id,
+              volumeKey: widget.bookItem.isSeries ? _currentVolumeKey : null,
+              sectionId: sectionId,
+            ),
+          );
+        }
       },
       onItemLongPress: _onItemLongPress,
       onItemTap: _onItemTap,

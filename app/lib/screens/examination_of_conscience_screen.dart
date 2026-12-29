@@ -201,58 +201,73 @@ class _ExaminationOfConscienceScreenState
     return Scaffold(
       appBar: AppBar(title: const Text('Go in Peace')),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              shrinkWrap: true,
-              children: [
-                Center(
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: gold.withValues(alpha: isDark ? 0.2 : 0.16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.verified_outlined,
-                      size: 38,
-                      color: isDark ? gold : const Color(0xFF7B5608),
-                    ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 48).clamp(
+                  0.0,
+                  double.infinity,
+                ),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 492),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: gold.withValues(alpha: isDark ? 0.2 : 0.16),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.verified_outlined,
+                            size: 38,
+                            color: isDark ? gold : const Color(0xFF7B5608),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Go in Peace',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Your examination responses and private notes have been completely erased from this device. Give thanks to the Lord, for He is good — His mercy endures forever.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.55,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        key: const Key(
+                          'examination_complete_return_hub_button',
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: violet,
+                          foregroundColor: isDark ? Colors.black : Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        onPressed: _returnToHub,
+                        child: const Text('Return to Examination Hub'),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                Text(
-                  'Go in Peace',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Your examination responses and private notes have been completely erased from this device. Give thanks to the Lord, for He is good — His mercy endures forever.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    height: 1.55,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  key: const Key('examination_complete_return_hub_button'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: violet,
-                    foregroundColor: isDark ? Colors.black : Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: _returnToHub,
-                  child: const Text('Return to Examination Hub'),
-                ),
-              ],
+              ),
             ),
           ),
         ),

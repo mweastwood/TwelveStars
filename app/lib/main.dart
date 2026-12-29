@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -10,6 +11,23 @@ import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+
+/// Enables click-and-drag scrolling with mouse and trackpad devices on Web
+/// alongside touch and stylus input so horizontal carousels, bookshelves, and
+/// quote streams are usable on desktop browsers.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.unknown,
+  };
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -130,6 +148,7 @@ class _TwelveStarsAppState extends State<TwelveStarsApp>
 
             return MaterialApp.router(
               title: 'Twelve Stars',
+              scrollBehavior: const AppScrollBehavior(),
               theme: ThemeData(colorScheme: lightScheme, useMaterial3: true),
               darkTheme: ThemeData(colorScheme: darkScheme, useMaterial3: true),
               routerConfig: _router,

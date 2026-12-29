@@ -10,6 +10,7 @@ import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/user_settings_model.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/library/library_book_detail_sheet.dart';
@@ -306,6 +307,9 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
       _selectedThemeId = themeId;
       _isOnCuratedStream = false;
     });
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      WebUrlSync.replaceLocation(AppRoutes.libraryThemePath(themeId));
+    }
     _loadThemeData(reshuffle: true, pinInitialPassage: false);
   }
 

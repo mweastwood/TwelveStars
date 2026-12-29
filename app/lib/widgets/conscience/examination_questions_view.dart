@@ -249,12 +249,18 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
             ),
             const Divider(height: 1),
             Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: ListView(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final horizontalPad = ((constraints.maxWidth - 688) / 2)
+                      .clamp(16.0, double.infinity);
+                  return ListView(
                     controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalPad,
+                      16,
+                      horizontalPad,
+                      24,
+                    ),
                     children: [
                       _buildSectionHeader(theme, isDark, violet, section),
                       const SizedBox(height: 14),
@@ -267,8 +273,8 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
                         _buildCustomItemsCard(theme, isDark, violet),
                       ],
                     ],
-                  ),
-                ),
+                  );
+                },
               ),
             ),
             _buildBottomNavBar(

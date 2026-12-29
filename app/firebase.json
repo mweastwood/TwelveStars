@@ -28,7 +28,7 @@
         ]
       },
       {
-        "regex": "^(/|/(privacy|missal|prayers|bible|notes|library|search|saints|discernment|settings)(/.*)?)$",
+        "regex": "^(/|/(privacy|missal|prayers|bible|notes|library|search|saints|examination|discernment|confirmation|settings)(/.*)?)$",
         "headers": [
           {
             "key": "Cache-Control",

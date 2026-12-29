@@ -14,6 +14,7 @@ import 'package:twelve_stars/logic/reader/paged_scroll_controller_pool.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/widgets/bible_chapter_view.dart';
 import 'package:twelve_stars/widgets/bible_translation_selector_card.dart';
@@ -909,7 +910,8 @@ class BibleTabState extends State<BibleTab>
             itemCount: _allChapters.length,
             onPageChanged: (index) {
               _hasExplicitNavigation = true;
-              final book = _allChapters[index].book;
+              final ref = _allChapters[index];
+              final book = ref.book;
               _currentPageIndex = index;
               _selectedBookForPicker = book;
               _selectedBookForPickerNotifier.value = book;
@@ -920,6 +922,20 @@ class BibleTabState extends State<BibleTab>
               }
               _saveReadingPosition(index);
               _prefetchSurroundingChapters(index);
+              if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+                final router = GoRouter.maybeOf(context);
+                if (router == null ||
+                    router.routeInformationProvider.value.uri.path.startsWith(
+                      AppRoutes.bible,
+                    )) {
+                  WebUrlSync.replaceLocation(
+                    AppRoutes.biblePath(
+                      bookSlug: AppRoutes.bookSlug(book),
+                      chapter: ref.chapter,
+                    ),
+                  );
+                }
+              }
             },
             itemBuilder: (context, index) {
               final ref = _allChapters[index];

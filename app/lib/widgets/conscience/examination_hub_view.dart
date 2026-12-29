@@ -61,11 +61,19 @@ class _ExaminationHubViewState extends State<ExaminationHubView> {
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final horizontalPad = ((constraints.maxWidth - 688) / 2).clamp(
+              16.0,
+              double.infinity,
+            );
+            return ListView(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                12,
+                horizontalPad,
+                32,
+              ),
               children: [
                 _buildHeroCard(theme, isDark, violet, gold),
                 if (draft.hasAnyActivity) ...[
@@ -81,8 +89,8 @@ class _ExaminationHubViewState extends State<ExaminationHubView> {
                 const SizedBox(height: 18),
                 _buildOpeningPrayerCard(theme, isDark, violet),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

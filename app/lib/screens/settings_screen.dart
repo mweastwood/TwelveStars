@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_translation_info.dart';
 import 'package:twelve_stars/logic/catalog/library_catalog.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/notification_service.dart';
+import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/text_sources_screen.dart';
 import 'package:twelve_stars/widgets/easter_eggs/settings_hidden_gems_section.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
@@ -441,11 +443,16 @@ class _SettingsScreenState extends State<SettingsScreen>
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const TextSourcesScreen(),
-                      ),
-                    );
+                    final router = GoRouter.maybeOf(context);
+                    if (router != null) {
+                      router.push(AppRoutes.textSources);
+                    } else {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const TextSourcesScreen(),
+                        ),
+                      );
+                    }
                   },
                 ),
                 const SettingsHiddenGemsSection(),

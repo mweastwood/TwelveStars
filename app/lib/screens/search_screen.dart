@@ -16,6 +16,7 @@ import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/bible_passage_screen.dart';
 import 'package:twelve_stars/screens/focused_prayer_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
@@ -144,7 +145,11 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     _loadRecentSearches();
     if (_searchController.text.isNotEmpty) {
-      _executeSearch(_searchController.text, recordRecent: false);
+      _executeSearch(
+        _searchController.text,
+        recordRecent: false,
+        syncUrl: false,
+      );
     }
   }
 
@@ -166,7 +171,11 @@ class _SearchScreenState extends State<SearchScreen> {
         }
       });
       if (_searchController.text.trim().isNotEmpty) {
-        _executeSearch(_searchController.text, recordRecent: false);
+        _executeSearch(
+          _searchController.text,
+          recordRecent: false,
+          syncUrl: false,
+        );
       } else {
         setState(() => _response = null);
       }
@@ -203,6 +212,7 @@ class _SearchScreenState extends State<SearchScreen> {
         _isSearching = false;
         _response = null;
       });
+      _syncSearchBrowserUrl('');
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 180), () {
@@ -223,18 +233,35 @@ class _SearchScreenState extends State<SearchScreen> {
         _isSearching = false;
         _response = null;
       });
+      _syncSearchBrowserUrl('');
       return;
     }
     _executeSearch(trimmed, recordRecent: recordRecent);
   }
 
+  void _syncSearchBrowserUrl(String query) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    WebUrlSync.replaceLocation(
+      AppRoutes.searchPath(
+        query: query,
+        corpus: _selectedCorpus,
+        bookId: _activeBookIdFilter,
+        bookTitle: _activeBookTitleFilter,
+      ),
+    );
+  }
+
   Future<void> _executeSearch(
     String rawQuery, {
     required bool recordRecent,
+    bool syncUrl = true,
   }) async {
     final trimmed = rawQuery.trim();
     if (trimmed.isEmpty) return;
 
+    if (syncUrl) {
+      _syncSearchBrowserUrl(trimmed);
+    }
     final gen = ++_searchGeneration;
     setState(() => _isSearching = true);
 
@@ -709,6 +736,8 @@ class _SearchScreenState extends State<SearchScreen> {
     });
     if (_searchController.text.trim().isNotEmpty) {
       _executeSearch(_searchController.text, recordRecent: false);
+    } else {
+      _syncSearchBrowserUrl('');
     }
   }
 
@@ -742,6 +771,8 @@ class _SearchScreenState extends State<SearchScreen> {
     });
     if (_searchController.text.trim().isNotEmpty) {
       _executeSearch(_searchController.text, recordRecent: false);
+    } else {
+      _syncSearchBrowserUrl('');
     }
   }
 

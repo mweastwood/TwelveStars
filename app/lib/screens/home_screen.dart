@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/widgets/home_language_selector_card.dart';
 import 'package:twelve_stars/widgets/collapsible_selector_bar.dart';
 import 'package:twelve_stars/widgets/reader/reader_text_options_sheet.dart';
@@ -35,6 +37,10 @@ class HomeScreen extends StatefulWidget {
   final int? selectedTab;
   final BibleDeepLinkTarget? initialBibleTarget;
   final String? initialPrayerId;
+
+  /// Test-only override to simulate Web browser tab-history delegation in VM tests.
+  @visibleForTesting
+  static bool? useWebHistoryOverrideForTesting;
 
   const HomeScreen({
     super.key,
@@ -72,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _recordTabTransition(int previousTab, int nextTab) {
     if (previousTab == nextTab) return;
+    WebUrlSync.clearLastSynced();
     _tabHistory.remove(previousTab);
     _tabHistory.add(previousTab);
     _tabHistory.remove(nextTab);
@@ -97,6 +104,11 @@ class _HomeScreenState extends State<HomeScreen>
         _focusedPrayerId != null &&
         _focusedPrayerId!.isNotEmpty) {
       return true;
+    }
+    // On Web, let the browser's own Back/Forward history stack govern tab
+    // navigation instead of intercepting and pushing a new `router.go` entry.
+    if (HomeScreen.useWebHistoryOverrideForTesting ?? kIsWeb) {
+      return false;
     }
     return _tabHistory.any((t) => t != _currentTab) || _currentTab != 0;
   }

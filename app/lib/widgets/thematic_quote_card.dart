@@ -397,6 +397,7 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                             child: LayoutBuilder(
                               builder: (context, constraints) {
                                 return SingleChildScrollView(
+                                  primary: false,
                                   physics: const BouncingScrollPhysics(),
                                   child: ConstrainedBox(
                                     constraints: BoxConstraints(
@@ -474,6 +475,7 @@ class _ThematicQuoteCardState extends State<ThematicQuoteCard>
                             child: LayoutBuilder(
                               builder: (railCtx, railConstraints) {
                                 return SingleChildScrollView(
+                                  primary: false,
                                   physics: const BouncingScrollPhysics(),
                                   child: ConstrainedBox(
                                     constraints: BoxConstraints(
