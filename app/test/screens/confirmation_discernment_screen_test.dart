@@ -114,7 +114,10 @@ void main() {
           find.text('Prayer for Confirmation Discernment'),
           findsOneWidget,
         );
-        expect(find.text('Arguments for the Existence of God'), findsOneWidget);
+        expect(
+          find.text('Why Believe? (God, Christ & Church)'),
+          findsOneWidget,
+        );
         expect(find.text('The Gifts of Confirmation'), findsOneWidget);
         expect(find.text('Selecting a Patron Saint'), findsOneWidget);
 
@@ -1426,6 +1429,357 @@ void main() {
           equals('https://www.vatican.va/archive/ENG0015/__P3Q.HTM'),
         );
         expect(viewer.scrollToParagraph, equals('1286'));
+      },
+    );
+
+    testWidgets(
+      'Section 3 3-step apologetic ladder walks from God Exists -> Why Christianity (Josephus, Dead Sea Scrolls) -> Why Catholicism (Peter, Miracles: Fatima, Lourdes, Lanciano, Padre Pio) with Saint sheets & preserved stage state',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        BiblePassageLink? openedBibleLink;
+        ConfirmationLibraryLink? openedLibraryLink;
+        await tester.pumpWidget(
+          buildTestableWidget(
+            child: ConfirmationDiscernmentScreen(
+              onOpenBibleLink: (link) => openedBibleLink = link,
+              onOpenLibraryLink: (link) => openedLibraryLink = link,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Jump straight to Section 3 (Faith & Reason)
+        await tester.tap(find.byKey(const Key('confirmation_jump_god')));
+        await tester.pumpAndSettle();
+        expect(find.text('Step 1: Does God Exist?'), findsOneWidget);
+
+        // Advance Step 1 -> Step 2 via Next Step button
+        final nextStepBtn = find.byKey(
+          const Key('confirmation_apologetics_next_step'),
+        );
+        await tester.scrollUntilVisible(
+          nextStepBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(nextStepBtn);
+        await tester.tap(nextStepBtn);
+        await tester.pumpAndSettle();
+
+        // Step 2 default pillar: Josephus & Tacitus
+        expect(find.text('Step 2: Why Is Christianity True?'), findsOneWidget);
+        expect(
+          find.text(
+            'Independent 1st-Century Historians Confirm the Gospel Core',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('HISTORICAL & PATRISTIC WITNESS'), findsOneWidget);
+
+        final josephusBible = find.byKey(
+          const Key(
+            'confirmation_apologetics_entry_bible_christ_josephus_tacitus',
+          ),
+        );
+        await tester.scrollUntilVisible(
+          josephusBible,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(josephusBible);
+        await tester.tap(josephusBible);
+        await tester.pumpAndSettle();
+        expect(openedBibleLink?.bookName, equals('Luke'));
+        expect(openedBibleLink?.chapter, equals(3));
+
+        final josephusLibrary = find.byKey(
+          const Key('confirmation_god_read_christ_josephus_tacitus'),
+        );
+        await tester.ensureVisible(josephusLibrary);
+        await tester.tap(josephusLibrary);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('josephus_antiquities'));
+        expect(openedLibraryLink?.volumeKey, equals('book18'));
+        expect(
+          openedLibraryLink?.sectionId,
+          equals('sec_josephus_antiquities_b18_3'),
+        );
+        expect(openedLibraryLink?.itemIndex, equals(2));
+
+        // Switch Step 2 pillar to Dead Sea Scrolls
+        final thinkerBar = find.byKey(
+          const Key('confirmation_god_thinker_bar'),
+        );
+        await tester.scrollUntilVisible(
+          thinkerBar,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        final dssChip = find.byKey(
+          const Key('confirmation_god_thinker_dead_sea_scrolls'),
+        );
+        await tester.ensureVisible(dssChip);
+        await tester.tap(dssChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Dead Sea Scrolls Prove Prophecy Predates Christ'),
+          findsOneWidget,
+        );
+
+        final dssBible = find.byKey(
+          const Key(
+            'confirmation_apologetics_entry_bible_christ_dead_sea_scrolls',
+          ),
+        );
+        await tester.scrollUntilVisible(
+          dssBible,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(dssBible);
+        await tester.tap(dssBible);
+        await tester.pumpAndSettle();
+        expect(openedBibleLink?.bookName, equals('Isaiah'));
+        expect(openedBibleLink?.chapter, equals(53));
+
+        // Advance Step 2 -> Step 3 via Next Step button
+        await tester.scrollUntilVisible(
+          nextStepBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(nextStepBtn);
+        await tester.tap(nextStepBtn);
+        await tester.pumpAndSettle();
+
+        // Step 3 default pillar: Founded on Peter
+        expect(find.text('Step 3: Why the Catholic Church?'), findsOneWidget);
+        expect(find.text('One Visible Church Built on Peter'), findsOneWidget);
+        expect(find.text('EARLY CHURCH WITNESS'), findsOneWidget);
+        expect(
+          find.byKey(const Key('confirmation_apologetics_complete_banner')),
+          findsOneWidget,
+        );
+
+        final clementBtn = find.byKey(
+          const Key('confirmation_god_read_catholic_peter_keys'),
+        );
+        await tester.scrollUntilVisible(
+          clementBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(clementBtn);
+        await tester.tap(clementBtn);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('first_clement_lightfoot'));
+        expect(openedLibraryLink?.sectionId, equals('sec_first_clement_42'));
+
+        // Switch Step 3 pillar to Miracles & Signs
+        await tester.scrollUntilVisible(
+          thinkerBar,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        final miraclesChip = find.byKey(
+          const Key('confirmation_god_thinker_miracles_and_signs'),
+        );
+        await tester.scrollUntilVisible(
+          miraclesChip,
+          150,
+          scrollable: thinkerBarScrollable(),
+        );
+        await tester.ensureVisible(miraclesChip);
+        await tester.tap(miraclesChip);
+        await tester.pumpAndSettle();
+
+        // 1. Fatima (default sub-chip)
+        expect(find.text('FOUR DOCUMENTED MIRACLES'), findsOneWidget);
+        expect(find.text('CHURCH DISCERNMENT & WITNESS'), findsOneWidget);
+        expect(
+          find.text('Our Lady of Fatima & the Miracle of the Sun'),
+          findsOneWidget,
+        );
+
+        // 2. Lourdes + Meet St. Bernadette -> opens SaintDetailsSheet
+        final lourdesChip = find.byKey(
+          const Key('confirmation_god_way_miracle_lourdes'),
+        );
+        await tester.ensureVisible(lourdesChip);
+        await tester.tap(lourdesChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Lourdes & 70+ Scientifically Certified Cures'),
+          findsOneWidget,
+        );
+
+        final bernadetteBtn = find.byKey(
+          const Key('confirmation_apologetics_saint_miracle_lourdes'),
+        );
+        await tester.scrollUntilVisible(
+          bernadetteBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(bernadetteBtn);
+        await tester.tap(bernadetteBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(SaintDetailsSheet), findsOneWidget);
+        expect(find.textContaining('Bernadette'), findsWidgets);
+        Navigator.of(tester.element(find.byType(SaintDetailsSheet))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(SaintDetailsSheet), findsNothing);
+
+        // 3. Lanciano -> opens Summa III q.75
+        final lancianoChip = find.byKey(
+          const Key('confirmation_god_way_miracle_lanciano'),
+        );
+        await tester.scrollUntilVisible(
+          lancianoChip,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(lancianoChip);
+        await tester.tap(lancianoChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Eucharistic Miracle of Lanciano'),
+          findsOneWidget,
+        );
+
+        final summaQ75Btn = find.byKey(
+          const Key('confirmation_god_read_miracle_lanciano'),
+        );
+        await tester.scrollUntilVisible(
+          summaQ75Btn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(summaQ75Btn);
+        await tester.tap(summaQ75Btn);
+        await tester.pumpAndSettle();
+        expect(openedLibraryLink?.bookId, equals('summa_theologiae'));
+        expect(openedLibraryLink?.volumeKey, equals('tertia_pars'));
+        expect(openedLibraryLink?.sectionId, equals('q_75'));
+
+        // 4. Padre Pio + Meet St. Padre Pio -> opens SaintDetailsSheet
+        final padrePioChip = find.byKey(
+          const Key('confirmation_god_way_miracle_padre_pio'),
+        );
+        await tester.scrollUntilVisible(
+          padrePioChip,
+          -200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(padrePioChip);
+        await tester.tap(padrePioChip);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('St. Padre Pio: Stigmata, Confession & Healing'),
+          findsOneWidget,
+        );
+
+        final padrePioBtn = find.byKey(
+          const Key('confirmation_apologetics_saint_miracle_padre_pio'),
+        );
+        await tester.scrollUntilVisible(
+          padrePioBtn,
+          200,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(padrePioBtn);
+        await tester.tap(padrePioBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(SaintDetailsSheet), findsOneWidget);
+        expect(find.textContaining('Pio'), findsWidgets);
+        Navigator.of(tester.element(find.byType(SaintDetailsSheet))).pop();
+        await tester.pumpAndSettle();
+
+        // Tapping back to Step 2 preserves Dead Sea Scrolls selection
+        final step2Segment = find.byKey(
+          const Key('confirmation_apologetics_step_whyChristianity'),
+        );
+        await tester.scrollUntilVisible(
+          step2Segment,
+          -250,
+          scrollable: hubScrollable(),
+        );
+        await tester.ensureVisible(step2Segment);
+        await tester.tap(step2Segment);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The Dead Sea Scrolls Prove Prophecy Predates Christ'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Section 3 Steps 1, 2, and 3 (including Miracles) render without overflow at 320px/2.0x textScale in RTL',
+      (tester) async {
+        await tester.runAsync(() async {
+          await SaintDatabase.loadSaints();
+        });
+
+        const size = Size(320, 720);
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: MediaQuery(
+                data: const MediaQueryData(
+                  size: size,
+                  textScaler: TextScaler.linear(2.0),
+                ),
+                child: const ConfirmationDiscernmentScreen(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Jump to Section 3 and exercise all 3 steps at 320px / 2.0x RTL
+        final jumpGod = find.byKey(const Key('confirmation_jump_god'));
+        await tester.ensureVisible(jumpGod);
+        await tester.pumpAndSettle();
+        await tester.tap(jumpGod);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final step2 = find.byKey(
+          const Key('confirmation_apologetics_step_whyChristianity'),
+        );
+        await tester.ensureVisible(step2);
+        await tester.tap(step2);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final step3 = find.byKey(
+          const Key('confirmation_apologetics_step_whyCatholicism'),
+        );
+        await tester.ensureVisible(step3);
+        await tester.tap(step3);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final miraclesChip = find.byKey(
+          const Key('confirmation_god_thinker_miracles_and_signs'),
+        );
+        await tester.scrollUntilVisible(
+          miraclesChip,
+          150,
+          scrollable: thinkerBarScrollable(),
+        );
+        await tester.ensureVisible(miraclesChip);
+        await tester.tap(miraclesChip);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       },
     );
   });

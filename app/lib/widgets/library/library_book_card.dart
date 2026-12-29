@@ -10,6 +10,7 @@ class LibraryCategoryIcons {
   static IconData forCategory(String category) {
     switch (category) {
       case 'Apostolic Fathers':
+      case 'Historical Sources':
         return Icons.history_edu_rounded;
       case 'Early Apologists':
       case 'Catholic Apologetics':

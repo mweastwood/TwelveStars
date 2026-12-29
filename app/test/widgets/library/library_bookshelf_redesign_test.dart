@@ -40,11 +40,11 @@ void main() {
   });
 
   group('LibraryShelf & LibraryBookStyles', () {
-    test('maps all 55 catalog books cleanly onto 5 consolidated shelves', () {
+    test('maps all 57 catalog books cleanly onto 5 consolidated shelves', () {
       final catalog = LibraryHelper.getCatalog();
       final grouped = LibraryShelf.groupCatalog(catalog);
 
-      expect(catalog.length, equals(55));
+      expect(catalog.length, equals(57));
       expect(grouped.keys, containsAll(LibraryShelf.values));
       final totalMapped = grouped.values.fold<int>(
         0,
@@ -92,6 +92,8 @@ void main() {
           'justin_martyr_apologies',
           'augustine_confessions',
           'cyprian_unity_of_church',
+          'josephus_antiquities',
+          'dead_sea_scrolls',
         ]),
       );
       expect(

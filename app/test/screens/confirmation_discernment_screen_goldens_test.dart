@@ -348,6 +348,124 @@ void main() {
     );
 
     testGoldens(
+      'renders Section 3 Step 2 (Why Christianity — Dead Sea Scrolls) in light & dark',
+      (tester) async {
+        for (final entry in const [
+          (
+            brightness: Brightness.light,
+            name: 'confirmation_discernment_step2_christianity_light_golden',
+          ),
+          (
+            brightness: Brightness.dark,
+            name: 'confirmation_discernment_step2_christianity_dark_golden',
+          ),
+        ]) {
+          await tester.pumpWidgetBuilder(
+            ConfirmationDiscernmentScreen(
+              key: ValueKey('step2_${entry.brightness}'),
+            ),
+            wrapper: materialAppWrapper(
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: const Color(0xFF1E3A8A),
+                  brightness: entry.brightness,
+                ),
+                useMaterial3: true,
+              ),
+            ),
+            surfaceSize: const Size(420, 960),
+          );
+          await tester.pump();
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('confirmation_jump_god')));
+          await tester.pumpAndSettle();
+
+          await tester.tap(
+            find.byKey(
+              const Key('confirmation_apologetics_step_whyChristianity'),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(
+            find.byKey(const Key('confirmation_god_thinker_dead_sea_scrolls')),
+          );
+          await tester.pumpAndSettle();
+
+          await screenMatchesGolden(tester, entry.name);
+        }
+      },
+    );
+
+    testGoldens(
+      'renders Section 3 Step 3 (Why Catholicism — Miracles & Signs: Lourdes) in light & dark',
+      (tester) async {
+        for (final entry in const [
+          (
+            brightness: Brightness.light,
+            name: 'confirmation_discernment_step3_catholicism_light_golden',
+          ),
+          (
+            brightness: Brightness.dark,
+            name: 'confirmation_discernment_step3_catholicism_dark_golden',
+          ),
+        ]) {
+          await tester.pumpWidgetBuilder(
+            ConfirmationDiscernmentScreen(
+              key: ValueKey('step3_${entry.brightness}'),
+            ),
+            wrapper: materialAppWrapper(
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: const Color(0xFF1E3A8A),
+                  brightness: entry.brightness,
+                ),
+                useMaterial3: true,
+              ),
+            ),
+            surfaceSize: const Size(420, 960),
+          );
+          await tester.pump();
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('confirmation_jump_god')));
+          await tester.pumpAndSettle();
+
+          await tester.tap(
+            find.byKey(
+              const Key('confirmation_apologetics_step_whyCatholicism'),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final thinkerBarScrollable = find.descendant(
+            of: find.byKey(const Key('confirmation_god_thinker_bar')),
+            matching: find.byType(Scrollable),
+          );
+          final miraclesChip = find.byKey(
+            const Key('confirmation_god_thinker_miracles_and_signs'),
+          );
+          await tester.scrollUntilVisible(
+            miraclesChip,
+            150,
+            scrollable: thinkerBarScrollable,
+          );
+          await tester.ensureVisible(miraclesChip);
+          await tester.tap(miraclesChip);
+          await tester.pumpAndSettle();
+
+          await tester.tap(
+            find.byKey(const Key('confirmation_god_way_miracle_lourdes')),
+          );
+          await tester.pumpAndSettle();
+
+          await screenMatchesGolden(tester, entry.name);
+        }
+      },
+    );
+
+    testGoldens(
       'renders Quiz Stage — Question 1 (light theme, no answer selected)',
       (tester) async {
         final mockQuestions = [

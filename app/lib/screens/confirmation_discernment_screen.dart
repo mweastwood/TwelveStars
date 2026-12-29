@@ -15,13 +15,14 @@ import 'package:twelve_stars/widgets/discernment/confirmation_champion_view.dart
 import 'package:twelve_stars/widgets/discernment/confirmation_hub_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_quiz_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_tournament_view.dart';
+import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 
 enum DiscernmentStage { hub, quiz, tournament, champion }
 
 /// Cohesive 5-part Confirmation Discernment experience combining:
 /// 1. What Is Confirmation (catechesis, Mass mechanics, Bible & Library texts)
 /// 2. Prayer for Confirmation Discernment
-/// 3. Arguments for the Existence of God (Aquinas, Anselm, Augustine, etc.)
+/// 3. Faith & Reason (3-step case: God Exists -> Why Christ -> Why Catholic)
 /// 4. The Seven Gifts of Confirmation
 /// 5. Selecting a Patron Saint (14-question profile quiz & 16-saint tournament)
 class ConfirmationDiscernmentScreen extends StatefulWidget {
@@ -311,6 +312,19 @@ class _ConfirmationDiscernmentScreenState
     }
   }
 
+  Future<void> _openSaintById(String saintId) async {
+    Saint? saint;
+    for (final s in _allSaints) {
+      if (s.id == saintId) {
+        saint = s;
+        break;
+      }
+    }
+    saint ??= await SaintDatabase.getSaintById(saintId);
+    if (!mounted || saint == null) return;
+    await SaintDetailsSheet.show(context, saint);
+  }
+
   Widget _buildHubView() {
     return ConfirmationHubView(
       saintCount: _allSaints.length,
@@ -325,6 +339,7 @@ class _ConfirmationDiscernmentScreenState
       onOpenQuoteReader: _openQuoteReader,
       onOpenBibleLink: _openBibleLink,
       onOpenLibraryLink: _openLibraryLink,
+      onOpenSaintById: _openSaintById,
       onBrowseSaints: _openSaintsScreen,
     );
   }

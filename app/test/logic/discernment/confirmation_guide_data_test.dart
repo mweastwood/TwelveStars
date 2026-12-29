@@ -134,6 +134,7 @@ void main() {
         }
 
         const expectedAnchorKeywords = <String, String>{
+          // Step 1: Does God Exist?
           'aquinas_motion': 'first',
           'aquinas_cause': 'second',
           'aquinas_contingency': 'third',
@@ -144,51 +145,153 @@ void main() {
           'gregory_lute': 'lute',
           'vatican_i_natural_reason': 'natural light of human reason',
           'chesterton_humanity': 'signature of man',
+          // Step 2: Why Is Christianity True?
+          'christ_josephus_tacitus': 'now there was about this time jesus',
+          'christ_resurrection': 'death',
+          'christ_trilemma': 'before abraham was, i am',
+          'christ_incarnation_cross': 'god-man',
+          'christ_world_converted': 'countless multitude',
+          // Step 3: Why the Catholic Church?
+          'catholic_peter_keys': 'bishops and deacons',
+          'catholic_irenaeus_succession': 'rome',
+          'catholic_four_marks': 'universal church',
+          'catholic_real_presence': 'eucharist',
+          'catholic_scripture_tradition': 'everywhere',
+          'miracle_lanciano': 'since he is the truth, he lieth not',
         };
-        var totalArguments = 0;
-        final thinkerIds = <String>{};
+
+        final saintsRaw =
+            jsonDecode(File('assets/saints.json').readAsStringSync())
+                as List<dynamic>;
+        final validSaintIds = {
+          for (final item in saintsRaw.cast<Map<String, dynamic>>())
+            item['id'] as String,
+        };
+
+        // Verify all 3 stages have distinct group/argument/library IDs,
+        // verbatim primary quotes, exact on-disk Library targets, web URLs,
+        // and Saint IDs.
+        final groupIds = <String>{};
         final argumentIds = <String>{};
         final libraryLinkIds = <String>{};
-        for (final thinker in thinkers) {
-          expect(
-            thinkerIds.add(thinker.id),
-            isTrue,
-            reason: 'Duplicate thinker.id: ${thinker.id}',
-          );
-          expect(thinker.tabLabel.trim(), isNotEmpty);
-          expect(thinker.author.trim(), isNotEmpty);
-          expect(thinker.workTitle.trim(), isNotEmpty);
-          expect(thinker.arguments, isNotEmpty);
-          for (final arg in thinker.arguments) {
-            totalArguments++;
+        final stageArgCounts = <ConfirmationApologeticStage, int>{};
+
+        for (final stage in ConfirmationApologeticStage.values) {
+          final groups = ConfirmationGuideData.apologeticGroupsForStage(stage);
+          expect(groups, isNotEmpty);
+          var stageArgs = 0;
+
+          for (final group in groups) {
             expect(
-              argumentIds.add(arg.id),
+              groupIds.add(group.id),
               isTrue,
-              reason: 'Duplicate arg.id: ${arg.id}',
+              reason:
+                  'Duplicate apologetic group.id across stages: ${group.id}',
             );
-            expect(
-              libraryLinkIds.add(arg.libraryLink.id),
-              isTrue,
-              reason: 'Duplicate libraryLink.id: ${arg.libraryLink.id}',
-            );
-            expect(arg.shortLabel.trim(), isNotEmpty);
-            expect(arg.title.trim(), isNotEmpty);
-            expect(arg.summary.trim(), isNotEmpty);
-            expect(arg.whatWeLearn.trim(), isNotEmpty);
-            final anchoredText = verifyLibraryLink(arg.libraryLink);
-            final expectedKeyword = expectedAnchorKeywords[arg.id];
-            if (expectedKeyword != null) {
+            expect(group.tabLabel.trim(), isNotEmpty);
+            expect(group.author.trim(), isNotEmpty);
+            expect(group.workTitle.trim(), isNotEmpty);
+            expect(group.arguments, isNotEmpty);
+
+            for (final arg in group.arguments) {
+              stageArgs++;
               expect(
-                anchoredText?.toLowerCase(),
-                contains(expectedKeyword),
-                reason:
-                    'Argument ${arg.id} itemIndex ${arg.libraryLink.itemIndex} '
-                    'should land directly on "$expectedKeyword"',
+                argumentIds.add(arg.id),
+                isTrue,
+                reason: 'Duplicate arg.id across stages: ${arg.id}',
               );
+              expect(
+                libraryLinkIds.add(arg.libraryLink.id),
+                isTrue,
+                reason:
+                    'Duplicate libraryLink.id across stages: ${arg.libraryLink.id}',
+              );
+              expect(arg.shortLabel.trim(), isNotEmpty);
+              expect(arg.title.trim(), isNotEmpty);
+              expect(
+                arg.primaryQuote?.trim(),
+                isNotEmpty,
+                reason: 'Missing primaryQuote on ${arg.id}',
+              );
+              expect(
+                arg.primaryQuoteAttribution?.trim(),
+                isNotEmpty,
+                reason: 'Missing primaryQuoteAttribution on ${arg.id}',
+              );
+              expect(arg.summary.trim(), isNotEmpty);
+              expect(arg.whatWeLearn.trim(), isNotEmpty);
+              if (arg.bibleLink != null) {
+                expect(
+                  arg.bibleLabel?.trim(),
+                  isNotEmpty,
+                  reason: 'Missing bibleLabel for ${arg.id}',
+                );
+              }
+              if (arg.saintId != null) {
+                expect(
+                  validSaintIds,
+                  contains(arg.saintId),
+                  reason:
+                      'Unknown saintId "${arg.saintId}" on ${arg.id} (not in assets/saints.json)',
+                );
+                expect(
+                  arg.saintActionLabel?.trim(),
+                  isNotEmpty,
+                  reason: 'Missing saintActionLabel for ${arg.id}',
+                );
+              }
+              if (arg.libraryLink.webUrl != null) {
+                expect(arg.libraryLink.webUrl, startsWith('https://'));
+                expect(arg.libraryLink.webParagraph?.trim(), isNotEmpty);
+              }
+
+              final anchoredText = verifyLibraryLink(arg.libraryLink);
+              final expectedKeyword = expectedAnchorKeywords[arg.id];
+              if (expectedKeyword != null) {
+                expect(
+                  anchoredText?.toLowerCase(),
+                  contains(expectedKeyword),
+                  reason:
+                      'Argument ${arg.id} itemIndex ${arg.libraryLink.itemIndex} '
+                      'should land directly on "$expectedKeyword"',
+                );
+              }
             }
           }
+          stageArgCounts[stage] = stageArgs;
         }
-        expect(totalArguments, equals(15));
+
+        expect(
+          stageArgCounts[ConfirmationApologeticStage.godExists],
+          equals(15),
+        );
+        expect(ConfirmationGuideData.christianityPillars.length, equals(6));
+        expect(
+          stageArgCounts[ConfirmationApologeticStage.whyChristianity],
+          equals(6),
+        );
+        expect(ConfirmationGuideData.catholicismPillars.length, equals(7));
+        expect(
+          stageArgCounts[ConfirmationApologeticStage.whyCatholicism],
+          equals(10),
+        );
+
+        // Explicitly confirm key user-requested topics are present
+        expect(
+          ConfirmationGuideData.christianityPillars.map((g) => g.id),
+          containsAll(['josephus_tacitus', 'dead_sea_scrolls', 'resurrection']),
+        );
+        final miraclesGroup = ConfirmationGuideData.catholicismPillars
+            .firstWhere((g) => g.id == 'miracles_and_signs');
+        expect(
+          miraclesGroup.arguments.map((a) => a.id).toList(),
+          equals([
+            'miracle_fatima',
+            'miracle_lourdes',
+            'miracle_lanciano',
+            'miracle_padre_pio',
+          ]),
+        );
       },
     );
 
@@ -226,8 +329,23 @@ void main() {
         for (final item in ConfirmationGuideData.sacramentBibleLinks) {
           verifyLink(item.link);
         }
-        for (final item in ConfirmationGuideData.godExistenceBibleLinks) {
-          verifyLink(item.link);
+        for (final stage in ConfirmationApologeticStage.values) {
+          final stageLinks = ConfirmationGuideData.apologeticBibleLinksForStage(
+            stage,
+          );
+          expect(stageLinks, isNotEmpty);
+          for (final item in stageLinks) {
+            verifyLink(item.link);
+          }
+          for (final group in ConfirmationGuideData.apologeticGroupsForStage(
+            stage,
+          )) {
+            for (final arg in group.arguments) {
+              if (arg.bibleLink != null) {
+                verifyLink(arg.bibleLink!);
+              }
+            }
+          }
         }
         for (final p in ConfirmationGuideData.scripturePassages) {
           expect(p.isScripturePassage, isTrue);
