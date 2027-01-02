@@ -1,6 +1,5 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -203,11 +202,10 @@ void main() {
       },
     );
 
-    testWidgets('includes AppThemeMode.system option on TargetPlatform.iOS', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      try {
+    testWidgets(
+      'hides AppThemeMode.system on TargetPlatform.iOS and falls back persisted system setting to Marian Blue',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
         PrayerDatabase.mockSettings = UserSettings(appThemeModeCode: 'system');
 
         await tester.pumpWidget(
@@ -215,17 +213,36 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Both subtitle and dropdown fall back consistently to Marian Blue.
+        final themeTile = find.byKey(const Key('settings_theme_tile'));
+        expect(
+          find.descendant(of: themeTile, matching: find.text('System Theme')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: themeTile, matching: find.text('Marian Blue')),
+          findsWidgets,
+        );
+
         await tester.tap(find.byKey(const Key('settings_theme_dropdown')));
         await tester.pumpAndSettle();
 
         expect(
           find.byKey(const Key('settings_theme_option_system')),
-          findsWidgets,
+          findsNothing,
         );
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
+
+        // User can still switch to another supported theme mode.
+        await tester.tap(
+          find.byKey(const Key('settings_theme_option_liturgical')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          PrayerDatabase.mockSettings!.appThemeMode,
+          AppThemeMode.liturgical,
+        );
+      },
+    );
   });
 
   group('HomeScreen Drawer Bible Notes navigation clears focused prayer', () {

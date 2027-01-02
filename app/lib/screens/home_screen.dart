@@ -743,7 +743,6 @@ class _HomeScreenState extends State<HomeScreen>
           icon: Icon(Icons.church_outlined),
           selectedIcon: Icon(Icons.church),
           cupertinoIcon: Icon(CupertinoIcons.calendar_today),
-          cupertinoSelectedIcon: Icon(CupertinoIcons.calendar_today),
           label: 'Missal',
         ),
         AppNavigationDestination(

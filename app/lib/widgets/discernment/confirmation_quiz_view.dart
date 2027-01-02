@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
 
@@ -44,11 +46,11 @@ class _ConfirmationQuizViewState extends State<ConfirmationQuizView> {
     widget.onRestart();
   }
 
-  Widget? _buildLeadingBackButton() {
+  Widget? _buildLeadingBackButton(BuildContext context) {
     if (widget.onBackToHub == null) return null;
     return IconButton(
       key: const Key('discernment_back_to_hub_button'),
-      icon: const Icon(Icons.arrow_back),
+      icon: Icon(AppAdaptiveIcons.back(context)),
       tooltip: 'Back to Confirmation Hub',
       onPressed: widget.onBackToHub,
     );
@@ -60,7 +62,7 @@ class _ConfirmationQuizViewState extends State<ConfirmationQuizView> {
     if (widget.questions.isEmpty) {
       return Scaffold(
         appBar: AppBar(
-          leading: _buildLeadingBackButton(),
+          leading: _buildLeadingBackButton(context),
           title: const Text('Confirmation Discernment'),
           actions: [
             TextButton.icon(
@@ -85,7 +87,7 @@ class _ConfirmationQuizViewState extends State<ConfirmationQuizView> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: _buildLeadingBackButton(),
+        leading: _buildLeadingBackButton(context),
         title: const Text('Confirmation Discernment'),
         actions: [
           TextButton.icon(
@@ -179,7 +181,7 @@ class _ConfirmationQuizViewState extends State<ConfirmationQuizView> {
                 children: [
                   if (safeIndex > 0)
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.arrow_back),
+                      icon: Icon(AppAdaptiveIcons.back(context)),
                       label: const Text('Back'),
                       onPressed: () {
                         setState(() {
@@ -191,7 +193,11 @@ class _ConfirmationQuizViewState extends State<ConfirmationQuizView> {
                   FilledButton.icon(
                     key: const Key('discernment_next_button'),
                     icon: Icon(
-                      isLastQuestion ? Icons.emoji_events : Icons.arrow_forward,
+                      isLastQuestion
+                          ? Icons.emoji_events
+                          : FundamentalsStyle.isCupertino(context)
+                          ? CupertinoIcons.forward
+                          : Icons.arrow_forward,
                     ),
                     label: Text(
                       isLastQuestion ? 'Start Tournament' : 'Next Question',

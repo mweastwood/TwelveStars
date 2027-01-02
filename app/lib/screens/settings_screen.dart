@@ -216,6 +216,10 @@ class _SettingsScreenState extends State<SettingsScreen>
   @override
   Widget build(BuildContext context) {
     final availableModes = _availableThemeModes;
+    final effectiveThemeMode =
+        _settings != null && availableModes.contains(_settings!.appThemeMode)
+        ? _settings!.appThemeMode
+        : AppThemeMode.marianBlue;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -227,12 +231,10 @@ class _SettingsScreenState extends State<SettingsScreen>
                   key: const Key('settings_theme_tile'),
                   leading: const Icon(Icons.palette),
                   title: const Text('Theme'),
-                  subtitle: Text(_settings!.appThemeMode.label),
+                  subtitle: Text(effectiveThemeMode.label),
                   trailing: DropdownButton<AppThemeMode>(
                     key: const Key('settings_theme_dropdown'),
-                    value: availableModes.contains(_settings!.appThemeMode)
-                        ? _settings!.appThemeMode
-                        : AppThemeMode.marianBlue,
+                    value: effectiveThemeMode,
                     items: availableModes.map((mode) {
                       return DropdownMenuItem<AppThemeMode>(
                         key: Key('settings_theme_option_${mode.code}'),

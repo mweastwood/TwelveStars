@@ -2,8 +2,6 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:drift/native.dart';
-import 'package:flutter/foundation.dart'
-    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +13,8 @@ import 'package:twelve_stars/logic/liturgical_calendar.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
+import 'package:twelve_stars/logic/search/recent_searches_store.dart';
+import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/main.dart';
@@ -47,9 +47,13 @@ void main() {
     testWidgets(
       'TwelveStarsApp wires DynamicThemeBuilder across Marian Blue, Liturgical, and System modes',
       (tester) async {
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings();
         addTearDown(() {
           TwelveStarsApp.themeNotifier.value = AppThemeMode.marianBlue;
           TimeHelper.setCustomTime(null);
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
         });
 
         TimeHelper.setCustomTime(DateTime(2026, 7, 6, 12, 0));
@@ -239,12 +243,11 @@ void main() {
 
       testWidgets(
         'HomeScreen renders iOS Liquid Glass pill tab bar with Cupertino icons on TargetPlatform.iOS',
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
         (tester) async {
-          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
           tester.view.physicalSize = const Size(560, 800);
           tester.view.devicePixelRatio = 1.0;
           addTearDown(() {
-            debugDefaultTargetPlatformOverride = null;
             tester.view.resetPhysicalSize();
             tester.view.resetDevicePixelRatio();
           });
@@ -260,21 +263,41 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
 
-          expect(
-            find.byKey(const Key('cupertino_glass_tab_bar')),
-            findsOneWidget,
-          );
+          final glassBar = find.byKey(const Key('cupertino_glass_tab_bar'));
+          expect(glassBar, findsOneWidget);
           expect(find.byType(NavigationBar), findsNothing);
           expect(find.byIcon(CupertinoIcons.calendar_today), findsOneWidget);
           expect(find.byIcon(CupertinoIcons.heart), findsOneWidget);
           expect(find.byIcon(CupertinoIcons.book), findsOneWidget);
           expect(find.byIcon(CupertinoIcons.collections), findsOneWidget);
 
-          // Switching tabs updates to the filled Cupertino icon.
-          await tester.tap(find.text('Bible'));
+          // Switching to Prayers updates to filled heart icon.
+          await tester.tap(
+            find.descendant(of: glassBar, matching: find.text('Prayers')),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byIcon(CupertinoIcons.heart_fill), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.heart), findsNothing);
+
+          // Switching to Bible updates to filled book icon and restores heart outline.
+          await tester.tap(
+            find.descendant(of: glassBar, matching: find.text('Bible')),
+          );
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
           expect(find.byIcon(CupertinoIcons.book_fill), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.book), findsNothing);
+          expect(find.byIcon(CupertinoIcons.heart), findsOneWidget);
+
+          // Switching to Library updates to filled collections icon.
+          await tester.tap(
+            find.descendant(of: glassBar, matching: find.text('Library')),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byIcon(CupertinoIcons.collections_solid), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.collections), findsNothing);
         },
       );
     });
@@ -323,6 +346,13 @@ void main() {
     testWidgets(
       'Custom-handle and compact-header modal sheets disable Material showDragHandle under FundamentalsTheme',
       (tester) async {
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings();
+        addTearDown(() {
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
+        });
+
         final prayer = Prayer(
           prayerId: 'anima_christi',
           defaultTitle: 'Anima Christi',
@@ -439,20 +469,16 @@ void main() {
     );
 
     testWidgets(
-      'SettingsScreen hides System dynamic color option on TargetPlatform.iOS via DynamicThemeBuilder.isSupportedPlatform',
+      'SettingsScreen hides System dynamic color on iOS and falls back persisted system setting cleanly',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       (tester) async {
         UserSettingsController.instance.resetForTesting();
-        PrayerDatabase.mockSettings = UserSettings(
-          appThemeModeCode: 'marian_blue',
-        );
+        PrayerDatabase.mockSettings = UserSettings(appThemeModeCode: 'system');
         addTearDown(() {
-          debugDefaultTargetPlatformOverride = null;
           PrayerDatabase.mockSettings = null;
           UserSettingsController.instance.resetForTesting();
         });
 
-        // iOS does not support Material You system dynamic colors.
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
         await tester.pumpWidget(
           MaterialApp(
             theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
@@ -461,24 +487,40 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        final themeTile = find.byKey(const Key('settings_theme_tile'));
+        expect(
+          find.descendant(of: themeTile, matching: find.text('System Theme')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: themeTile, matching: find.text('Marian Blue')),
+          findsWidgets,
+        );
+
         await tester.tap(find.byKey(const Key('settings_theme_dropdown')));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('settings_theme_option_system')),
           findsNothing,
         );
+      },
+    );
 
-        // Close dropdown before switching platform.
-        Navigator.of(
-          tester.element(find.byKey(const Key('settings_theme_dropdown'))),
-        ).pop();
-        await tester.pumpAndSettle();
+    testWidgets(
+      'SettingsScreen offers System dynamic color option on Android',
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+      (tester) async {
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings(
+          appThemeModeCode: 'marian_blue',
+        );
+        addTearDown(() {
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
+        });
 
-        // Android supports Material You system dynamic colors.
-        debugDefaultTargetPlatformOverride = TargetPlatform.android;
         await tester.pumpWidget(
           MaterialApp(
-            key: const ValueKey('android_settings'),
             theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
             home: const SettingsScreen(),
           ),
@@ -495,23 +537,72 @@ void main() {
     );
 
     testWidgets(
-      'SearchScreen uses KeyboardDismissScope and ConfirmationTournamentView renders Cupertino back chevron on iOS',
+      'SearchScreen KeyboardDismissScope dismisses focus on background tap while preserving clear button taps',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        RecentSearchesStore.setTestOverride(const []);
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings();
         addTearDown(() {
-          debugDefaultTargetPlatformOverride = null;
+          RecentSearchesStore.setTestOverride(null);
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
         });
 
         await tester.pumpWidget(
           MaterialApp(
             theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
-            home: const SearchScreen(autofocus: false),
+            home: SearchScreen(
+              autofocus: false,
+              searchRunnerOverride:
+                  ({
+                    required String query,
+                    SearchCorpus? corpusFilter,
+                    SearchEra? eraFilter,
+                    String? bookIdFilter,
+                    SearchSortMode sortMode = SearchSortMode.relevance,
+                    String activeBibleTranslation = 'cpdv',
+                    String activePrayerLanguage = 'english',
+                    String verseSystem = 'vulgate',
+                    bool includePersonalNotes = true,
+                  }) async => SearchResponse(query: query),
+            ),
           ),
         );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.byType(KeyboardDismissScope), findsOneWidget);
 
+        // Focus search field and verify interactive clear button still works.
+        final searchField = find.byKey(const Key('unified_search_field'));
+        await tester.tap(searchField);
+        await tester.enterText(searchField, 'faith');
+        await tester.pump(const Duration(milliseconds: 220));
+        await tester.pump();
+        expect(FocusManager.instance.primaryFocus?.hasPrimaryFocus, isTrue);
+
+        await tester.tap(find.byKey(const Key('unified_search_clear_button')));
+        await tester.pump();
+        expect(tester.widget<TextField>(searchField).controller?.text, isEmpty);
+
+        // Tap outside on zero-query body background to dismiss keyboard focus.
+        await tester.tapAt(const Offset(20, 400));
+        await tester.pump();
+        expect(
+          FocusManager.instance.primaryFocus is FocusScopeNode ||
+              FocusManager.instance.primaryFocus == null,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'ConfirmationTournamentView uses adaptive back chevron on iOS and Material arrow on Android',
+      variant: TargetPlatformVariant(const {
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+      (tester) async {
         const saintA = Saint(
           id: 'st_thomas',
           name: 'St. Thomas Aquinas',
@@ -562,8 +653,18 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(CupertinoIcons.back), findsOneWidget);
-        expect(find.byIcon(Icons.arrow_back), findsNothing);
+        final isCupertino =
+            Theme.of(
+              tester.element(find.byType(ConfirmationTournamentView)),
+            ).platform ==
+            TargetPlatform.iOS;
+        if (isCupertino) {
+          expect(find.byIcon(CupertinoIcons.back), findsOneWidget);
+          expect(find.byIcon(Icons.arrow_back), findsNothing);
+        } else {
+          expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.back), findsNothing);
+        }
       },
     );
   });
