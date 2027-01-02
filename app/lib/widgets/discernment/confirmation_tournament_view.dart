@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
 import 'package:twelve_stars/widgets/confirmation_bracket_view.dart';
@@ -30,7 +31,7 @@ class ConfirmationTournamentView extends StatelessWidget {
         leading: onBackToHub != null
             ? IconButton(
                 key: const Key('discernment_back_to_hub_button'),
-                icon: const Icon(Icons.arrow_back),
+                icon: Icon(AppAdaptiveIcons.back(context)),
                 tooltip: 'Back to Confirmation Hub',
                 onPressed: onBackToHub,
               )

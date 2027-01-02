@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_translation_info.dart';
@@ -47,14 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
-  bool get _isSystemThemeSupported {
-    if (kIsWeb) return false;
-    return defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux;
-  }
+  bool get _isSystemThemeSupported => DynamicThemeBuilder.isSupportedPlatform;
 
   List<AppThemeMode> get _availableThemeModes {
     if (_isSystemThemeSupported) {

@@ -186,7 +186,7 @@ packages:
     source: hosted
     version: "2.0.0"
   cupertino_ui:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: cupertino_ui
       sha256: "2137c0d41f3b62cc4d3d2495e6c354bd6b6133cd21c6bb155736cc31dbd49a11"
@@ -307,11 +307,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.1.0"
-      resolved-ref: "72892a98b86adece1f6706253676d09b4bfbd085"
+      ref: "v0.2.0"
+      resolved-ref: "0477722b9ead0faa7fe2ba370bc7632ec014aba6"
       url: "https://github.com/mweastwood/flutter-app-fundamentals.git"
     source: git
-    version: "0.1.0"
+    version: "0.2.0"
   flutter_launcher_icons:
     dependency: "direct dev"
     description:
