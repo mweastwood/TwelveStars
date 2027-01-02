@@ -1135,7 +1135,14 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
                 child: _isLoading
                     ? const AppLoadingState()
                     : _error != null
-                    ? AppErrorState(message: 'Error loading book: $_error')
+                    ? AppErrorState(
+                        message: 'Error loading book: $_error',
+                        onRetry: _currentAssetPath.isEmpty
+                            ? null
+                            : () => _loadBookData(
+                                initialSectionIndex: _currentSectionIndex,
+                              ),
+                      )
                     : _isSearching
                     ? LibrarySearchResultsView(
                         searchQuery: _searchQuery,

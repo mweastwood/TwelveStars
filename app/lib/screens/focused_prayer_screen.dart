@@ -217,7 +217,10 @@ class _FocusedPrayerScreenState extends State<FocusedPrayerScreen>
     if (_loading) {
       body = const AppLoadingState();
     } else if (_error != null) {
-      body = AppErrorState(message: 'Error loading prayer: $_error');
+      body = AppErrorState(
+        message: 'Error loading prayer: $_error',
+        onRetry: _loadData,
+      );
     } else if (_prayer == null) {
       body = const AppEmptyState(
         icon: Icons.volunteer_activism_outlined,

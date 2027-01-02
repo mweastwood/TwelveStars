@@ -298,18 +298,22 @@ class _CoreReaderShellState extends State<CoreReaderShell> {
                         if (snapshot.hasError &&
                             snapshot.connectionState !=
                                 ConnectionState.waiting) {
-                          return AppErrorState(
-                            message: 'Failed to load section.',
-                            onRetry: () {
-                              setState(() {
-                                _sectionFutures.remove(pageIndex);
-                              });
-                            },
+                          return PrimaryScrollController.none(
+                            child: AppErrorState(
+                              message: 'Failed to load section.',
+                              onRetry: () {
+                                setState(() {
+                                  _sectionFutures.remove(pageIndex);
+                                });
+                              },
+                            ),
                           );
                         }
                         if (!snapshot.hasData ||
                             !_loadedSections.containsKey(pageIndex)) {
-                          return const AppLoadingState();
+                          return const PrimaryScrollController.none(
+                            child: AppLoadingState(),
+                          );
                         }
                         final section = _loadedSections[pageIndex]!;
                         final isCurrentPage = pageIndex == _currentSectionIndex;

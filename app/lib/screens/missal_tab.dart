@@ -257,7 +257,13 @@ class MissalTabState extends State<MissalTab>
     }
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({bool showLoading = false}) async {
+    if (showLoading && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final prayers = await PrayerDatabase.loadPrayers();
       final settings = await ensureUserSettingsLoaded();
@@ -272,6 +278,7 @@ class MissalTabState extends State<MissalTab>
           _feastDayMap = SaintDatabase.buildFeastDayMap(saints);
           _primaryLanguage = settings.primaryLanguage;
           _compareLanguage = settings.compareLanguage;
+          _error = null;
           _loading = false;
         });
       }
@@ -469,7 +476,10 @@ class MissalTabState extends State<MissalTab>
     }
 
     if (_error != null) {
-      return AppErrorState(message: 'Error loading missal data: $_error');
+      return AppErrorState(
+        message: 'Error loading missal data: $_error',
+        onRetry: () => _loadData(showLoading: true),
+      );
     }
 
     final currentDay = LiturgicalCalendar.computeDay(_selectedDate);

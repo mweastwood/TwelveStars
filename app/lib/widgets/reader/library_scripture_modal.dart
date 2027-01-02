@@ -137,7 +137,19 @@ Future<void> showLibraryScriptureModal({
             future: versesFuture,
             builder: (bCtx, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoadingState();
+                return CustomScrollView(
+                  controller: scrollController,
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Semantics(
+                        liveRegion: true,
+                        label: 'Loading',
+                        child: const Center(child: AppProgressIndicator()),
+                      ),
+                    ),
+                  ],
+                );
               }
 
               final verses = snapshot.data ?? [];

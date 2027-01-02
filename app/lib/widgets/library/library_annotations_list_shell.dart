@@ -104,16 +104,76 @@ class _LibraryAnnotationsListShellState<T>
     final theme = Theme.of(context);
 
     if (widget.isLoading) {
-      return const AppLoadingState();
+      if (widget.scrollController != null) {
+        return CustomScrollView(
+          controller: widget.scrollController,
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Semantics(
+                liveRegion: true,
+                label: 'Loading',
+                child: const Center(child: AppProgressIndicator()),
+              ),
+            ),
+          ],
+        );
+      }
+      return const PrimaryScrollController.none(child: AppLoadingState());
     }
     if (widget.items.isEmpty) {
-      return AppEmptyState(
-        icon: widget.emptyIcon,
-        iconSize: 48,
-        iconColor: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-        title: widget.emptyTitle,
-        subtitle: widget.emptySubtitle,
-        padding: const EdgeInsets.all(24.0),
+      if (widget.scrollController != null) {
+        return CustomScrollView(
+          controller: widget.scrollController,
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        widget.emptyIcon,
+                        size: 48,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        widget.emptyTitle,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        widget.emptySubtitle,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+      return PrimaryScrollController.none(
+        child: AppEmptyState(
+          icon: widget.emptyIcon,
+          iconSize: 48,
+          iconColor: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+          title: widget.emptyTitle,
+          subtitle: widget.emptySubtitle,
+          padding: const EdgeInsets.all(24.0),
+        ),
       );
     }
 

@@ -398,7 +398,13 @@ class _HomeScreenState extends State<HomeScreen>
     setState(() {});
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({bool showLoading = false}) async {
+    if (showLoading && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final prayers = await PrayerDatabase.loadPrayers();
       final settings = await ensureUserSettingsLoaded();
@@ -578,7 +584,10 @@ class _HomeScreenState extends State<HomeScreen>
           return const AppLoadingState();
         }
         if (_error != null) {
-          return AppErrorState(message: 'Error loading prayers: $_error');
+          return AppErrorState(
+            message: 'Error loading prayers: $_error',
+            onRetry: () => _loadData(showLoading: true),
+          );
         }
         return PrayersTab(
           prayers: _prayers,

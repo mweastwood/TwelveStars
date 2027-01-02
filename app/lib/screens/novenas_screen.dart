@@ -61,7 +61,13 @@ class _NovenasScreenState extends State<NovenasScreen>
     super.dispose();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({bool showLoading = false}) async {
+    if (showLoading && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final results = await Future.wait<Object?>([
         NovenaDatabase.loadNovenas(),
@@ -285,7 +291,10 @@ class _NovenasScreenState extends State<NovenasScreen>
       body: _loading
           ? const AppLoadingState()
           : _error != null
-          ? AppErrorState(message: _error!)
+          ? AppErrorState(
+              message: _error!,
+              onRetry: () => _loadData(showLoading: true),
+            )
           : ValueListenableBuilder<Map<String, NovenaProgress>>(
               valueListenable: NovenaTrackerController.instance.trackers,
               builder: (context, trackersMap, _) {

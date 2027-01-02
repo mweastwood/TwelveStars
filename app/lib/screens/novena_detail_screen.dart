@@ -1193,7 +1193,7 @@ class _NovenaWebDayScreenState extends State<NovenaWebDayScreen> {
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: Text('Novena · Day ${widget.day}')),
-        body: const Center(child: AppProgressIndicator()),
+        body: const AppLoadingState(),
       );
     }
 
