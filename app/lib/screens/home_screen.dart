@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -741,29 +742,32 @@ class _HomeScreenState extends State<HomeScreen>
         AppNavigationDestination(
           icon: Icon(Icons.church_outlined),
           selectedIcon: Icon(Icons.church),
+          cupertinoIcon: Icon(CupertinoIcons.calendar_today),
           label: 'Missal',
         ),
         AppNavigationDestination(
           icon: Icon(Icons.volunteer_activism_outlined),
           selectedIcon: Icon(Icons.volunteer_activism),
+          cupertinoIcon: Icon(CupertinoIcons.heart),
+          cupertinoSelectedIcon: Icon(CupertinoIcons.heart_fill),
           label: 'Prayers',
         ),
         AppNavigationDestination(
           icon: Icon(Icons.menu_book_outlined),
           selectedIcon: Icon(Icons.menu_book),
+          cupertinoIcon: Icon(CupertinoIcons.book),
+          cupertinoSelectedIcon: Icon(CupertinoIcons.book_fill),
           label: 'Bible',
         ),
         AppNavigationDestination(
           icon: Icon(Icons.library_books_outlined),
           selectedIcon: Icon(Icons.library_books),
+          cupertinoIcon: Icon(CupertinoIcons.collections),
+          cupertinoSelectedIcon: Icon(CupertinoIcons.collections_solid),
           label: 'Library',
         ),
       ],
-      body: SafeArea(
-        left: !isWide || Directionality.of(context) == TextDirection.rtl,
-        right: !isWide || Directionality.of(context) != TextDirection.rtl,
-        child: content,
-      ),
+      body: SafeArea(child: content),
       floatingActionButton: _currentTab == 1
           ? DevotionsSpeedDialFab(
               key: _devotionsFabKey,

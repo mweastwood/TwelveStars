@@ -1,22 +1,30 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
+import 'package:twelve_stars/logic/confirmation_discernment.dart';
 import 'package:twelve_stars/logic/conscience/examination_models.dart';
 import 'package:twelve_stars/logic/liturgical_calendar.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
+import 'package:twelve_stars/logic/search/recent_searches_store.dart';
+import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
+import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/main.dart';
 import 'package:twelve_stars/screens/home_screen.dart';
+import 'package:twelve_stars/screens/search_screen.dart';
+import 'package:twelve_stars/screens/settings_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/anima_christi_sheet.dart';
 import 'package:twelve_stars/widgets/conscience/examination_hub_view.dart';
+import 'package:twelve_stars/widgets/discernment/confirmation_tournament_view.dart';
 import 'package:twelve_stars/widgets/saints/saints_sort_sheet.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -39,9 +47,13 @@ void main() {
     testWidgets(
       'TwelveStarsApp wires DynamicThemeBuilder across Marian Blue, Liturgical, and System modes',
       (tester) async {
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings();
         addTearDown(() {
           TwelveStarsApp.themeNotifier.value = AppThemeMode.marianBlue;
           TimeHelper.setCustomTime(null);
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
         });
 
         TimeHelper.setCustomTime(DateTime(2026, 7, 6, 12, 0));
@@ -67,6 +79,16 @@ void main() {
         );
         expect(app.theme?.extension<SemanticColors>(), isNotNull);
         expect(app.darkTheme?.extension<SemanticColors>(), isNotNull);
+        expect(
+          app.theme?.extension<FundamentalsStyle>()?.platformStyle,
+          FundamentalsPlatformStyle.adaptive,
+        );
+        expect(
+          app.darkTheme?.extension<FundamentalsStyle>()?.platformStyle,
+          FundamentalsPlatformStyle.adaptive,
+        );
+        expect(app.theme?.cupertinoOverrideTheme, isNotNull);
+        expect(app.darkTheme?.cupertinoOverrideTheme, isNotNull);
         expect(app.theme?.bottomSheetTheme.showDragHandle, isTrue);
 
         // Switching to liturgical mode resolves the seed color from LiturgicalCalendar.
@@ -108,11 +130,13 @@ void main() {
         PrayerDatabase.mockPrayers = null;
         PrayerDatabase.mockSettings = null;
         PrayerDatabase.resetCache();
+        UserSettingsController.instance.resetForTesting();
+        BibleDatabaseHelper.db = null;
         await testDb.close();
       });
 
       testWidgets(
-        'HomeScreen uses AdaptiveNavigationScaffold, AppNavigationDrawer, and avoids double horizontal SafeArea inset on wide cutout viewports',
+        'HomeScreen uses AdaptiveNavigationScaffold, AppNavigationDrawer, and strips rail-edge display cutout padding automatically on wide viewports',
         (tester) async {
           addTearDown(() {
             tester.view.resetPhysicalSize();
@@ -179,9 +203,11 @@ void main() {
           final ltrScaffold = tester.widget<AdaptiveNavigationScaffold>(
             find.byType(AdaptiveNavigationScaffold),
           );
-          final ltrSafeArea = ltrScaffold.body as SafeArea;
-          expect(ltrSafeArea.left, isFalse);
-          expect(ltrSafeArea.right, isTrue);
+          final ltrBodyPadding = MediaQuery.paddingOf(
+            tester.element(find.byWidget(ltrScaffold.body)),
+          );
+          expect(ltrBodyPadding.left, 0.0);
+          expect(ltrBodyPadding.right, 59.0);
 
           // RTL mirrors the rail-occupied edge to the right.
           await tester.pumpWidget(
@@ -207,9 +233,71 @@ void main() {
           final rtlScaffold = tester.widget<AdaptiveNavigationScaffold>(
             find.byType(AdaptiveNavigationScaffold),
           );
-          final rtlSafeArea = rtlScaffold.body as SafeArea;
-          expect(rtlSafeArea.left, isTrue);
-          expect(rtlSafeArea.right, isFalse);
+          final rtlBodyPadding = MediaQuery.paddingOf(
+            tester.element(find.byWidget(rtlScaffold.body)),
+          );
+          expect(rtlBodyPadding.left, 59.0);
+          expect(rtlBodyPadding.right, 0.0);
+        },
+      );
+
+      testWidgets(
+        'HomeScreen renders iOS Liquid Glass pill tab bar with Cupertino icons on TargetPlatform.iOS',
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+        (tester) async {
+          tester.view.physicalSize = const Size(560, 800);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: FundamentalsTheme.light(
+                seedColor: const Color(0xFF1E3A8A),
+              ),
+              home: HomeScreen(initialDate: DateTime(2026, 7, 6)),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+
+          final glassBar = find.byKey(const Key('cupertino_glass_tab_bar'));
+          expect(glassBar, findsOneWidget);
+          expect(find.byType(NavigationBar), findsNothing);
+          expect(find.byIcon(CupertinoIcons.calendar_today), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.heart), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.book), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.collections), findsOneWidget);
+
+          // Switching to Prayers updates to filled heart icon.
+          await tester.tap(
+            find.descendant(of: glassBar, matching: find.text('Prayers')),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byIcon(CupertinoIcons.heart_fill), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.heart), findsNothing);
+
+          // Switching to Bible updates to filled book icon and restores heart outline.
+          await tester.tap(
+            find.descendant(of: glassBar, matching: find.text('Bible')),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byIcon(CupertinoIcons.book_fill), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.book), findsNothing);
+          expect(find.byIcon(CupertinoIcons.heart), findsOneWidget);
+
+          // Switching to Library updates to filled collections icon.
+          await tester.tap(
+            find.descendant(of: glassBar, matching: find.text('Library')),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byIcon(CupertinoIcons.collections_solid), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.collections), findsNothing);
         },
       );
     });
@@ -258,6 +346,13 @@ void main() {
     testWidgets(
       'Custom-handle and compact-header modal sheets disable Material showDragHandle under FundamentalsTheme',
       (tester) async {
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings();
+        addTearDown(() {
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
+        });
+
         final prayer = Prayer(
           prayerId: 'anima_christi',
           defaultTitle: 'Anima Christi',
@@ -370,6 +465,206 @@ void main() {
               .first,
         );
         expect(errorMaterial.color, theme.colorScheme.errorContainer);
+      },
+    );
+
+    testWidgets(
+      'SettingsScreen hides System dynamic color on iOS and falls back persisted system setting cleanly',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings(appThemeModeCode: 'system');
+        addTearDown(() {
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: const SettingsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final themeTile = find.byKey(const Key('settings_theme_tile'));
+        expect(
+          find.descendant(of: themeTile, matching: find.text('System Theme')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: themeTile, matching: find.text('Marian Blue')),
+          findsWidgets,
+        );
+
+        await tester.tap(find.byKey(const Key('settings_theme_dropdown')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('settings_theme_option_system')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'SettingsScreen offers System dynamic color option on Android',
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+      (tester) async {
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings(
+          appThemeModeCode: 'marian_blue',
+        );
+        addTearDown(() {
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: const SettingsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('settings_theme_dropdown')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('settings_theme_option_system')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'SearchScreen KeyboardDismissScope dismisses focus on background tap while preserving clear button taps',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        RecentSearchesStore.setTestOverride(const []);
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings();
+        addTearDown(() {
+          RecentSearchesStore.setTestOverride(null);
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: SearchScreen(
+              autofocus: false,
+              searchRunnerOverride:
+                  ({
+                    required String query,
+                    SearchCorpus? corpusFilter,
+                    SearchEra? eraFilter,
+                    String? bookIdFilter,
+                    SearchSortMode sortMode = SearchSortMode.relevance,
+                    String activeBibleTranslation = 'cpdv',
+                    String activePrayerLanguage = 'english',
+                    String verseSystem = 'vulgate',
+                    bool includePersonalNotes = true,
+                  }) async => SearchResponse(query: query),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(KeyboardDismissScope), findsOneWidget);
+
+        // Focus search field and verify interactive clear button still works.
+        final searchField = find.byKey(const Key('unified_search_field'));
+        await tester.tap(searchField);
+        await tester.enterText(searchField, 'faith');
+        await tester.pump(const Duration(milliseconds: 220));
+        await tester.pump();
+        expect(FocusManager.instance.primaryFocus?.hasPrimaryFocus, isTrue);
+
+        await tester.tap(find.byKey(const Key('unified_search_clear_button')));
+        await tester.pump();
+        expect(tester.widget<TextField>(searchField).controller?.text, isEmpty);
+
+        // Tap outside on zero-query body background to dismiss keyboard focus.
+        await tester.tapAt(const Offset(20, 400));
+        await tester.pump();
+        expect(
+          FocusManager.instance.primaryFocus is FocusScopeNode ||
+              FocusManager.instance.primaryFocus == null,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'ConfirmationTournamentView uses adaptive back chevron on iOS and Material arrow on Android',
+      variant: TargetPlatformVariant(const {
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+      (tester) async {
+        const saintA = Saint(
+          id: 'st_thomas',
+          name: 'St. Thomas Aquinas',
+          nationality: 'Italian',
+          profession: 'Theologian',
+        );
+        const saintB = Saint(
+          id: 'st_augustine',
+          name: 'St. Augustine',
+          nationality: 'Roman',
+          profession: 'Bishop',
+        );
+        const seedA = TournamentSeed(
+          seed: 1,
+          saint: saintA,
+          matchScore: 0.95,
+          primaryHighlight: 'Theology',
+        );
+        const seedB = TournamentSeed(
+          seed: 2,
+          saint: saintB,
+          matchScore: 0.91,
+          primaryHighlight: 'Philosophy',
+        );
+        final tournament = TournamentState(
+          initialSeeds: const [seedA, seedB],
+          rounds: [
+            [
+              TournamentMatch(
+                round: 0,
+                matchIndex: 0,
+                entrant1: seedA,
+                entrant2: seedB,
+              ),
+            ],
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: ConfirmationTournamentView(
+              tournament: tournament,
+              onSelectWinner: (_) {},
+              onBackToHub: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final isCupertino =
+            Theme.of(
+              tester.element(find.byType(ConfirmationTournamentView)),
+            ).platform ==
+            TargetPlatform.iOS;
+        if (isCupertino) {
+          expect(find.byIcon(CupertinoIcons.back), findsOneWidget);
+          expect(find.byIcon(Icons.arrow_back), findsNothing);
+        } else {
+          expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+          expect(find.byIcon(CupertinoIcons.back), findsNothing);
+        }
       },
     );
   });

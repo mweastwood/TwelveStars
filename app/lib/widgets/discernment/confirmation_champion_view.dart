@@ -28,7 +28,7 @@ class ConfirmationChampionView extends StatelessWidget {
         leading: onBackToHub != null
             ? IconButton(
                 key: const Key('discernment_back_to_hub_button'),
-                icon: const Icon(Icons.arrow_back),
+                icon: Icon(AppAdaptiveIcons.back(context)),
                 tooltip: 'Back to Confirmation Hub',
                 onPressed: onBackToHub,
               )

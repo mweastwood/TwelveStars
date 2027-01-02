@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_translation_info.dart';
@@ -47,14 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
-  bool get _isSystemThemeSupported {
-    if (kIsWeb) return false;
-    return defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux;
-  }
+  bool get _isSystemThemeSupported => DynamicThemeBuilder.isSupportedPlatform;
 
   List<AppThemeMode> get _availableThemeModes {
     if (_isSystemThemeSupported) {
@@ -223,6 +216,10 @@ class _SettingsScreenState extends State<SettingsScreen>
   @override
   Widget build(BuildContext context) {
     final availableModes = _availableThemeModes;
+    final effectiveThemeMode =
+        _settings != null && availableModes.contains(_settings!.appThemeMode)
+        ? _settings!.appThemeMode
+        : AppThemeMode.marianBlue;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -234,12 +231,10 @@ class _SettingsScreenState extends State<SettingsScreen>
                   key: const Key('settings_theme_tile'),
                   leading: const Icon(Icons.palette),
                   title: const Text('Theme'),
-                  subtitle: Text(_settings!.appThemeMode.label),
+                  subtitle: Text(effectiveThemeMode.label),
                   trailing: DropdownButton<AppThemeMode>(
                     key: const Key('settings_theme_dropdown'),
-                    value: availableModes.contains(_settings!.appThemeMode)
-                        ? _settings!.appThemeMode
-                        : AppThemeMode.marianBlue,
+                    value: effectiveThemeMode,
                     items: availableModes.map((mode) {
                       return DropdownMenuItem<AppThemeMode>(
                         key: Key('settings_theme_option_${mode.code}'),

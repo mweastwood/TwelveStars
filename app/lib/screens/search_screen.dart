@@ -1367,49 +1367,51 @@ class _SearchScreenState extends State<SearchScreen> {
         ? 'Search ${_selectedCorpus!.label}...'
         : 'Search Bible, Library, Prayers, Saints...';
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: Navigator.canPop(context) ? 0 : 16,
-        title: TextField(
-          key: const Key('unified_search_field'),
-          controller: _searchController,
-          focusNode: _focusNode,
-          autofocus: widget.autofocus,
-          textInputAction: TextInputAction.search,
-          style: TextStyle(color: theme.colorScheme.onSurface),
-          decoration: InputDecoration(
-            hintText: hintText,
-            border: InputBorder.none,
-          ),
-          onChanged: _onQueryChanged,
-          onSubmitted: (val) => _runImmediateQuery(val, recordRecent: true),
-        ),
-        actions: [
-          if (_searchController.text.isNotEmpty)
-            IconButton(
-              key: const Key('unified_search_clear_button'),
-              icon: const Icon(Icons.clear_rounded),
-              tooltip: 'Clear search',
-              onPressed: () {
-                _runImmediateQuery('', recordRecent: false);
-                _focusNode.requestFocus();
-              },
+    return KeyboardDismissScope(
+      child: Scaffold(
+        appBar: AppBar(
+          titleSpacing: Navigator.canPop(context) ? 0 : 16,
+          title: TextField(
+            key: const Key('unified_search_field'),
+            controller: _searchController,
+            focusNode: _focusNode,
+            autofocus: widget.autofocus,
+            textInputAction: TextInputAction.search,
+            style: TextStyle(color: theme.colorScheme.onSurface),
+            decoration: InputDecoration(
+              hintText: hintText,
+              border: InputBorder.none,
             ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _buildFilterHeader(theme),
-          if (_isSearching)
-            const LinearProgressIndicator(minHeight: 2)
-          else
-            const Divider(height: 1),
-          Expanded(
-            child: _searchController.text.trim().isEmpty
-                ? _buildZeroQueryBody(theme)
-                : _buildResultsBody(theme),
+            onChanged: _onQueryChanged,
+            onSubmitted: (val) => _runImmediateQuery(val, recordRecent: true),
           ),
-        ],
+          actions: [
+            if (_searchController.text.isNotEmpty)
+              IconButton(
+                key: const Key('unified_search_clear_button'),
+                icon: const Icon(Icons.clear_rounded),
+                tooltip: 'Clear search',
+                onPressed: () {
+                  _runImmediateQuery('', recordRecent: false);
+                  _focusNode.requestFocus();
+                },
+              ),
+          ],
+        ),
+        body: Column(
+          children: [
+            _buildFilterHeader(theme),
+            if (_isSearching)
+              const LinearProgressIndicator(minHeight: 2)
+            else
+              const Divider(height: 1),
+            Expanded(
+              child: _searchController.text.trim().isEmpty
+                  ? _buildZeroQueryBody(theme)
+                  : _buildResultsBody(theme),
+            ),
+          ],
+        ),
       ),
     );
   }
