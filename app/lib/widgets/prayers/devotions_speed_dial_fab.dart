@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/novenas/novena_database.dart';
 import 'package:twelve_stars/logic/novenas/novena_models.dart';
@@ -25,31 +26,13 @@ class DevotionsSpeedDialFab extends StatefulWidget {
 }
 
 class DevotionsSpeedDialFabState extends State<DevotionsSpeedDialFab> {
-  bool _expanded = false;
+  final GlobalKey<AppSpeedDialFabState> _dialKey =
+      GlobalKey<AppSpeedDialFabState>();
 
-  bool get isExpanded => _expanded;
-
-  void _setExpanded(bool value) {
-    if (_expanded == value) return;
-    setState(() {
-      _expanded = value;
-    });
-    widget.onExpandedChanged?.call(value);
-  }
+  bool get isExpanded => _dialKey.currentState?.isExpanded ?? false;
 
   /// Collapses the speed dial if expanded; returns `true` when consumed.
-  bool collapse() {
-    if (!_expanded) return false;
-    _setExpanded(false);
-    return true;
-  }
-
-  void _toggle() => _setExpanded(!_expanded);
-
-  void _collapseAndRun(VoidCallback action) {
-    _setExpanded(false);
-    action();
-  }
+  bool collapse() => _dialKey.currentState?.collapse() ?? false;
 
   @override
   Widget build(BuildContext context) {
@@ -63,168 +46,53 @@ class DevotionsSpeedDialFabState extends State<DevotionsSpeedDialFab> {
       builder: (context, map, _) {
         final activeCount = map.values.where((p) => p.isActive).length;
 
-        final fabColumn = Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (_expanded) ...[
-              _SpeedDialActionPill(
-                key: const Key('devotions_fab_novenas_action'),
-                onTap: () => _collapseAndRun(widget.onOpenNovenas),
-                borderColor: activeCount > 0
-                    ? goldColor
-                    : theme.colorScheme.outlineVariant,
-                leading: SaintSpriteImage(
-                  assetPath: 'assets/saints/joseph.png',
-                  size: 22,
-                  fallbackIcon: Icons.auto_awesome_rounded,
-                  fallbackColor: goldColor,
-                ),
-                label: 'Novenas',
-                badge: activeCount > 0 ? '$activeCount active' : null,
-                badgeColor: goldColor,
+        return AppSpeedDialFab(
+          key: _dialKey,
+          fabKey: const Key('devotions_speed_dial_fab'),
+          heroTag: 'devotions_speed_dial_fab',
+          icon: Icons.auto_awesome_rounded,
+          openIcon: Icons.close_rounded,
+          label: 'Devotions',
+          openLabel: 'Close',
+          tooltip: 'Open devotions menu',
+          openTooltip: 'Close devotions menu',
+          semanticLabel: activeCount > 0
+              ? 'Devotions, $activeCount active novenas'
+              : 'Devotions',
+          openSemanticLabel: 'Close devotions menu',
+          showActiveDot: activeCount > 0,
+          activeDotColor: goldColor,
+          activeDotKey: const Key('devotions_fab_active_dot'),
+          registerPopScope: widget.registerPopScope,
+          onExpandedChanged: widget.onExpandedChanged,
+          actions: [
+            AppSpeedDialAction(
+              key: const Key('devotions_fab_novenas_action'),
+              label: 'Novenas',
+              icon: SaintSpriteImage(
+                assetPath: 'assets/saints/joseph.png',
+                size: 22,
+                fallbackIcon: Icons.auto_awesome_rounded,
+                fallbackColor: goldColor,
               ),
-              const SizedBox(height: 10),
-              _SpeedDialActionPill(
-                key: const Key('devotions_fab_rosary_action'),
-                onTap: () => _collapseAndRun(widget.onOpenRosary),
-                borderColor: theme.colorScheme.outlineVariant,
-                leading: Icon(
-                  Icons.grain,
-                  size: 20,
-                  color: theme.colorScheme.primary,
-                ),
-                label: 'Start Rosary',
+              badge: activeCount > 0 ? '$activeCount active' : null,
+              badgeColor: goldColor,
+              accentColor: activeCount > 0 ? goldColor : null,
+              onPressed: widget.onOpenNovenas,
+            ),
+            AppSpeedDialAction(
+              key: const Key('devotions_fab_rosary_action'),
+              label: 'Start Rosary',
+              icon: Icon(
+                Icons.grain,
+                size: 20,
+                color: theme.colorScheme.primary,
               ),
-              const SizedBox(height: 12),
-            ],
-            Semantics(
-              expanded: _expanded,
-              label: _expanded
-                  ? 'Close devotions menu'
-                  : (activeCount > 0
-                        ? 'Devotions, $activeCount active novenas'
-                        : 'Devotions'),
-              child: FloatingActionButton.extended(
-                key: const Key('devotions_speed_dial_fab'),
-                heroTag: 'devotions_speed_dial_fab',
-                tooltip: _expanded
-                    ? 'Close devotions menu'
-                    : 'Open devotions menu',
-                onPressed: _toggle,
-                icon: Icon(
-                  _expanded ? Icons.close_rounded : Icons.auto_awesome_rounded,
-                ),
-                label: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_expanded ? 'Close' : 'Devotions'),
-                    if (!_expanded && activeCount > 0) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        key: const Key('devotions_fab_active_dot'),
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: goldColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              onPressed: widget.onOpenRosary,
             ),
           ],
         );
-
-        if (!widget.registerPopScope) {
-          return fabColumn;
-        }
-        return PopScope(
-          canPop: !_expanded,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && _expanded) {
-              _setExpanded(false);
-            }
-          },
-          child: fabColumn,
-        );
       },
-    );
-  }
-}
-
-class _SpeedDialActionPill extends StatelessWidget {
-  final VoidCallback onTap;
-  final Color borderColor;
-  final Widget leading;
-  final String label;
-  final String? badge;
-  final Color? badgeColor;
-
-  const _SpeedDialActionPill({
-    super.key,
-    required this.onTap,
-    required this.borderColor,
-    required this.leading,
-    required this.label,
-    this.badge,
-    this.badgeColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      elevation: 4,
-      color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: borderColor, width: 1.2),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              leading,
-              const SizedBox(width: 10),
-              Text(
-                label,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (badge != null) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: (badgeColor ?? theme.colorScheme.primary).withValues(
-                      alpha: 0.16,
-                    ),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    badge!,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: badgeColor ?? theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

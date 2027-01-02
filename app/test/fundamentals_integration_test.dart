@@ -26,6 +26,7 @@ import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/anima_christi_sheet.dart';
 import 'package:twelve_stars/widgets/conscience/examination_hub_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_tournament_view.dart';
+import 'package:twelve_stars/widgets/prayers/devotions_speed_dial_fab.dart';
 import 'package:twelve_stars/widgets/reader/bible_verse_modals.dart';
 import 'package:twelve_stars/widgets/reader/reader_text_options_sheet.dart';
 import 'package:twelve_stars/widgets/saint_card.dart';
@@ -867,6 +868,61 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byIcon(CupertinoIcons.forward), findsOneWidget);
         expect(find.byIcon(Icons.chevron_right), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'DevotionsSpeedDialFab renders iOS Liquid Glass AppGlassSurface action pills and SettingsScreen uses v0.3.0 primitives',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        final dialKey = GlobalKey<DevotionsSpeedDialFabState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: Scaffold(
+              floatingActionButton: DevotionsSpeedDialFab(
+                key: dialKey,
+                onOpenRosary: () {},
+                onOpenNovenas: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppSpeedDialFab), findsOneWidget);
+        expect(dialKey.currentState!.isExpanded, isFalse);
+
+        await tester.tap(find.byKey(const Key('devotions_speed_dial_fab')));
+        await tester.pumpAndSettle();
+
+        expect(dialKey.currentState!.isExpanded, isTrue);
+        expect(
+          find.descendant(
+            of: find.byType(AppSpeedDialFab),
+            matching: find.byType(AppGlassSurface),
+          ),
+          findsNWidgets(2),
+        );
+        expect(dialKey.currentState!.collapse(), isTrue);
+        await tester.pumpAndSettle();
+        expect(dialKey.currentState!.isExpanded, isFalse);
+
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings();
+        addTearDown(() {
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: const SettingsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(SettingsSectionHeader), findsWidgets);
+        expect(find.byType(SettingsSwitchTile), findsWidgets);
       },
     );
   });

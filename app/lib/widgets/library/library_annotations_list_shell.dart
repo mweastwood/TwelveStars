@@ -104,41 +104,16 @@ class _LibraryAnnotationsListShellState<T>
     final theme = Theme.of(context);
 
     if (widget.isLoading) {
-      return const Center(child: AppProgressIndicator());
+      return const AppLoadingState();
     }
     if (widget.items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                widget.emptyIcon,
-                size: 48,
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.5,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                widget.emptyTitle,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                widget.emptySubtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.outline,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
+      return AppEmptyState(
+        icon: widget.emptyIcon,
+        iconSize: 48,
+        iconColor: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+        title: widget.emptyTitle,
+        subtitle: widget.emptySubtitle,
+        padding: const EdgeInsets.all(24.0),
       );
     }
 

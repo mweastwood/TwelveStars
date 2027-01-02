@@ -137,7 +137,7 @@ Future<void> showLibraryScriptureModal({
             future: versesFuture,
             builder: (bCtx, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: AppProgressIndicator());
+                return const AppLoadingState();
               }
 
               final verses = snapshot.data ?? [];

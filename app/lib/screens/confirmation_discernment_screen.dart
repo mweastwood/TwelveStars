@@ -364,31 +364,22 @@ class _ConfirmationDiscernmentScreenState
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Confirmation Discernment')),
-        body: const Center(child: AppProgressIndicator()),
+        body: const AppLoadingState(),
       );
     }
 
     if (_error != null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Confirmation Discernment')),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('Error: $_error'),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: () {
-                  setState(() {
-                    _loading = true;
-                    _error = null;
-                  });
-                  _initialize();
-                },
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
+        body: AppErrorState(
+          message: 'Error: $_error',
+          onRetry: () {
+            setState(() {
+              _loading = true;
+              _error = null;
+            });
+            _initialize();
+          },
         ),
       );
     }

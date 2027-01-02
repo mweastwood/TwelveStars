@@ -465,20 +465,11 @@ class MissalTabState extends State<MissalTab>
     final theme = Theme.of(context);
 
     if (_loading) {
-      return const Center(child: AppProgressIndicator());
+      return const AppLoadingState();
     }
 
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Text(
-            'Error loading missal data: $_error',
-            style: TextStyle(color: theme.colorScheme.error),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
+      return AppErrorState(message: 'Error loading missal data: $_error');
     }
 
     final currentDay = LiturgicalCalendar.computeDay(_selectedDate);

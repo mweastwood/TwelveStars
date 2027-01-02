@@ -228,14 +228,17 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: Text(widget.novena?.title ?? 'Novena')),
-        body: const Center(child: AppProgressIndicator()),
+        body: const AppLoadingState(),
       );
     }
     final novena = _novena;
     if (novena == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Novena')),
-        body: const Center(child: Text('Novena not found.')),
+        body: const AppEmptyState(
+          icon: Icons.auto_awesome_outlined,
+          title: 'Novena not found.',
+        ),
       );
     }
 

@@ -716,7 +716,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
         : const Color(0xFFFBF8F1);
 
     final bodyContent = _isLoading
-        ? const Center(child: AppProgressIndicator())
+        ? const AppLoadingState()
         : _passages.isEmpty
         ? _buildEmptyState(theme)
         : MouseDragScrollConfiguration(
@@ -841,48 +841,22 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
 
   Widget _buildEmptyState(ThemeData theme) {
     final isDeskEmpty = _selectedThemeId == ThematicHelper.deskPassagesStreamId;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isDeskEmpty
-                  ? Icons.auto_stories_rounded
-                  : Icons.format_quote_rounded,
-              size: 64,
-              color: theme.colorScheme.outlineVariant,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              isDeskEmpty
-                  ? 'No Passages on Your Desk Yet'
-                  : 'No Passages Available for this Theme',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              isDeskEmpty
-                  ? 'Tap any book on your Library shelves and choose Add to Desk to build a personal stream here.'
-                  : 'Try choosing another spiritual theme or browsing All Passages across the library.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: _showThemePickerSheet,
-              icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text('Change Theme'),
-            ),
-          ],
-        ),
-      ),
+    return AppEmptyState(
+      icon: isDeskEmpty
+          ? Icons.auto_stories_rounded
+          : Icons.format_quote_rounded,
+      iconSize: 64,
+      iconColor: theme.colorScheme.outlineVariant,
+      title: isDeskEmpty
+          ? 'No Passages on Your Desk Yet'
+          : 'No Passages Available for this Theme',
+      subtitle: isDeskEmpty
+          ? 'Tap any book on your Library shelves and choose Add to Desk to build a personal stream here.'
+          : 'Try choosing another spiritual theme or browsing All Passages across the library.',
+      actionLabel: 'Change Theme',
+      actionIcon: Icons.auto_awesome_rounded,
+      onAction: _showThemePickerSheet,
+      padding: const EdgeInsets.all(32.0),
     );
   }
 }

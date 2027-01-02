@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/easter_eggs/easter_egg_controller.dart';
 import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
@@ -49,15 +50,9 @@ class _SettingsHiddenGemsSectionState extends State<SettingsHiddenGemsSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Divider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(
-                'Hidden Gems',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+            const SettingsSectionHeader(
+              title: 'Hidden Gems',
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
             ),
             Semantics(
               expanded: _expanded,

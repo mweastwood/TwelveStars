@@ -575,10 +575,10 @@ class _HomeScreenState extends State<HomeScreen>
         );
       case 1:
         if (_loading) {
-          return const Center(child: AppProgressIndicator());
+          return const AppLoadingState();
         }
         if (_error != null) {
-          return Center(child: Text('Error loading prayers: $_error'));
+          return AppErrorState(message: 'Error loading prayers: $_error');
         }
         return PrayersTab(
           prayers: _prayers,

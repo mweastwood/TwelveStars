@@ -307,11 +307,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.2.0"
-      resolved-ref: "0477722b9ead0faa7fe2ba370bc7632ec014aba6"
+      ref: "v0.3.0"
+      resolved-ref: "426cfc43f7e19e1cd890344e797c4627fe00ae68"
       url: "https://github.com/mweastwood/flutter-app-fundamentals.git"
     source: git
-    version: "0.2.0"
+    version: "0.3.0"
   flutter_launcher_icons:
     dependency: "direct dev"
     description:

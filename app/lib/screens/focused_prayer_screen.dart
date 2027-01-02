@@ -215,11 +215,14 @@ class _FocusedPrayerScreenState extends State<FocusedPrayerScreen>
 
     Widget body;
     if (_loading) {
-      body = const Center(child: AppProgressIndicator());
+      body = const AppLoadingState();
     } else if (_error != null) {
-      body = Center(child: Text('Error loading prayer: $_error'));
+      body = AppErrorState(message: 'Error loading prayer: $_error');
     } else if (_prayer == null) {
-      body = const Center(child: Text('Prayer not found.'));
+      body = const AppEmptyState(
+        icon: Icons.volunteer_activism_outlined,
+        title: 'Prayer not found.',
+      );
     } else {
       final prayer = _prayer!;
       final initialVersion =

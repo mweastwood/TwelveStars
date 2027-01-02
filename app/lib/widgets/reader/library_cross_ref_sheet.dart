@@ -33,7 +33,7 @@ Future<void> showBaltimoreCrossRefSheet({
             future: booksFuture,
             builder: (bCtx, snapshot) {
               if (!snapshot.hasData) {
-                return const Center(child: AppProgressIndicator());
+                return const AppLoadingState();
               }
               final vol2 = snapshot.data![0];
               final vol4 = snapshot.data![1];

@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
@@ -76,7 +77,10 @@ class PrayersTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final allPrayers = prayers;
     if (allPrayers == null || allPrayers.isEmpty) {
-      return const Center(child: Text('No prayers found.'));
+      return const AppEmptyState(
+        icon: Icons.volunteer_activism_outlined,
+        title: 'No prayers found.',
+      );
     }
 
     final theme = Theme.of(context);

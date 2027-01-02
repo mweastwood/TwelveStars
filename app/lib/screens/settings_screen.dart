@@ -1,5 +1,3 @@
-import 'dart:async' show unawaited;
-
 import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -226,7 +224,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: _loading || _settings == null
-          ? const Center(child: AppProgressIndicator())
+          ? const AppLoadingState()
           : ListView(
               children: [
                 ListTile(
@@ -275,9 +273,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ),
                 ),
                 const Divider(),
-                _buildSwitchTile(
-                  tileKey: const Key('settings_haptics_tile'),
-                  icon: Icons.vibration,
+                SettingsSwitchTile(
+                  key: const Key('settings_haptics_tile'),
+                  leading: const Icon(Icons.vibration),
                   title: 'Haptic Feedback',
                   subtitle:
                       'Vibrate during Rosary navigation and bead interactions',
@@ -285,19 +283,10 @@ class _SettingsScreenState extends State<SettingsScreen>
                   onChanged: _updateHaptics,
                 ),
                 const Divider(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    'Prayer Reminders',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                _buildSwitchTile(
-                  tileKey: const Key('settings_sunday_notifications_tile'),
-                  icon: Icons.calendar_today,
+                const SettingsSectionHeader(title: 'Prayer Reminders'),
+                SettingsSwitchTile(
+                  key: const Key('settings_sunday_notifications_tile'),
+                  leading: const Icon(Icons.calendar_today),
                   title: 'Sunday Liturgical Notification',
                   subtitle:
                       'Weekly Sunday morning reminder with current liturgical season and color accent',
@@ -305,9 +294,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                   onChanged: _updateSundayNotifications,
                 ),
                 const Divider(),
-                _buildSwitchTile(
-                  tileKey: const Key('settings_angelus_tile'),
-                  icon: Icons.notifications_active,
+                SettingsSwitchTile(
+                  key: const Key('settings_angelus_tile'),
+                  leading: const Icon(Icons.notifications_active),
                   title: 'The Angelus / Regina Caeli',
                   subtitle:
                       'Traditional devotion (switches to Regina Caeli during Easter)',
@@ -414,19 +403,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   onTimeChanged: _updateNovenaTime,
                 ),
                 const Divider(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'About',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
+                const SettingsSectionHeader(title: 'About'),
                 ListTile(
                   key: const Key('settings_text_sources_tile'),
                   leading: const Icon(Icons.menu_book_outlined),
@@ -452,31 +429,6 @@ class _SettingsScreenState extends State<SettingsScreen>
                 const SettingsHiddenGemsSection(),
               ],
             ),
-    );
-  }
-
-  Widget _buildSwitchTile({
-    required Key tileKey,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return MergeSemantics(
-      child: ListTile(
-        key: tileKey,
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: ExcludeFocus(
-          child: AppSwitch(value: value, onChanged: onChanged),
-        ),
-        onTap: () {
-          unawaited(AppHaptics.lightImpact());
-          onChanged(!value);
-        },
-      ),
     );
   }
 }

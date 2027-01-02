@@ -543,10 +543,10 @@ class _BibleChapterViewState extends State<BibleChapterView>
     final theme = Theme.of(context);
 
     if (_loading) {
-      return const Center(child: AppProgressIndicator());
+      return const AppLoadingState();
     }
     if (_error != null) {
-      return Center(child: Text('Error loading Bible: $_error'));
+      return AppErrorState(message: 'Error loading Bible: $_error');
     }
 
     final chapterCitations = ReverseCitationService.getChapterCitations(

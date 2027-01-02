@@ -234,7 +234,7 @@ class _CoreReaderShellState extends State<CoreReaderShell> {
     if (_loading || doc == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Loading...')),
-        body: const Center(child: AppProgressIndicator()),
+        body: const AppLoadingState(),
       );
     }
 
@@ -298,27 +298,18 @@ class _CoreReaderShellState extends State<CoreReaderShell> {
                         if (snapshot.hasError &&
                             snapshot.connectionState !=
                                 ConnectionState.waiting) {
-                          return Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text('Failed to load section.'),
-                                const SizedBox(height: 8),
-                                TextButton(
-                                  onPressed: () {
-                                    setState(() {
-                                      _sectionFutures.remove(pageIndex);
-                                    });
-                                  },
-                                  child: const Text('Retry'),
-                                ),
-                              ],
-                            ),
+                          return AppErrorState(
+                            message: 'Failed to load section.',
+                            onRetry: () {
+                              setState(() {
+                                _sectionFutures.remove(pageIndex);
+                              });
+                            },
                           );
                         }
                         if (!snapshot.hasData ||
                             !_loadedSections.containsKey(pageIndex)) {
-                          return const Center(child: AppProgressIndicator());
+                          return const AppLoadingState();
                         }
                         final section = _loadedSections[pageIndex]!;
                         final isCurrentPage = pageIndex == _currentSectionIndex;
