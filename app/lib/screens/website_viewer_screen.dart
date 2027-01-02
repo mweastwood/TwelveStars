@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
@@ -339,12 +340,11 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
     }
 
     if (!launched && mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not open external browser'),
-          duration: Duration(seconds: 2),
-        ),
+      AppSnackBar.showError(
+        context,
+        content: const Text('Could not open external browser'),
+        duration: const Duration(seconds: 2),
+        clearExisting: true,
       );
     }
   }
@@ -353,12 +353,11 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
     final activeUrl = _currentUrl.isNotEmpty ? _currentUrl : widget.url;
     await Clipboard.setData(ClipboardData(text: activeUrl));
     if (mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('URL copied to clipboard'),
-          duration: Duration(seconds: 2),
-        ),
+      AppSnackBar.show(
+        context,
+        content: const Text('URL copied to clipboard'),
+        duration: const Duration(seconds: 2),
+        clearExisting: true,
       );
     }
   }

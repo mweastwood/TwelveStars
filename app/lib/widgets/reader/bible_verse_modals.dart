@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:go_router/go_router.dart';
@@ -95,6 +96,7 @@ Future<void> showReverseCitationsModal({
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     isDismissible: true,
     enableDrag: true,
     backgroundColor: Colors.transparent,
@@ -416,6 +418,7 @@ Future<void> showLectionaryReadingsModal({
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     isDismissible: true,
     enableDrag: true,
     backgroundColor: Colors.transparent,
@@ -736,6 +739,7 @@ Future<void> showVerseCommentsModal({
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     backgroundColor: theme.colorScheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -944,12 +948,12 @@ Future<void> showEditCommentDialog({
   if (result != null && result.isNotEmpty) {
     await AnnotationsRepository.updateComment(commentId, result);
 
-    messenger.showSnackBar(
-      SnackBar(
+    if (messenger.mounted) {
+      AppSnackBar.showWithMessenger(
+        messenger: messenger,
         content: Text('Updated comment for $citation'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      );
+    }
     if (onCommentUpdated != null) {
       await onCommentUpdated(result);
     }
@@ -984,12 +988,12 @@ Future<void> showAddCommentDialog({
       textPreview: textPreview,
     );
 
-    messenger.showSnackBar(
-      SnackBar(
+    if (messenger.mounted) {
+      AppSnackBar.showWithMessenger(
+        messenger: messenger,
         content: Text('Saved comment for $citation'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      );
+    }
     if (onCommentSaved != null) {
       await onCommentSaved();
     }
@@ -1081,6 +1085,7 @@ Future<void> showVerseFavoritesModal({
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     backgroundColor: theme.colorScheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

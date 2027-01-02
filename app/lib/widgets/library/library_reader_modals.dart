@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -37,6 +38,7 @@ Future<BaltimoreVolume?> showLibraryReaderVolumePickerSheet({
   return showModalBottomSheet<BaltimoreVolume>(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     backgroundColor: theme.colorScheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -421,6 +423,7 @@ Future<void> showLibraryReaderFavoritesModal({
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     backgroundColor: Theme.of(context).colorScheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -627,16 +630,13 @@ Future<void> showLibraryReaderFavoritesModal({
                                                 }
                                                 if (deleteFailed) {
                                                   setModalState(() {});
-                                                  ScaffoldMessenger.maybeOf(
+                                                  AppSnackBar.showError(
                                                     context,
-                                                  )?.showSnackBar(
-                                                    const SnackBar(
-                                                      content: Text(
-                                                        'Could not remove favorite. Please try again.',
-                                                      ),
-                                                      duration: Duration(
-                                                        seconds: 2,
-                                                      ),
+                                                    content: const Text(
+                                                      'Could not remove favorite. Please try again.',
+                                                    ),
+                                                    duration: const Duration(
+                                                      seconds: 2,
                                                     ),
                                                   );
                                                   return;
@@ -795,11 +795,9 @@ Widget buildLibraryReaderSelectionActionBar({
       onFavoriteSaved?.call();
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Saved $citation to Favorites'),
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppSnackBar.show(
+          context,
+          content: Text('Saved $citation to Favorites'),
         );
         onClearSelection();
       }
@@ -821,11 +819,9 @@ Widget buildLibraryReaderSelectionActionBar({
       await Clipboard.setData(ClipboardData(text: clipboardContent));
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Copied $citation to clipboard'),
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppSnackBar.show(
+          context,
+          content: Text('Copied $citation to clipboard'),
         );
         onClearSelection();
       }

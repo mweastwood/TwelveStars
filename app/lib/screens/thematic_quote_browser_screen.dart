@@ -14,7 +14,7 @@ import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/library/library_book_detail_sheet.dart';
-import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:twelve_stars/widgets/saint_details_sheet.dart';
 import 'package:twelve_stars/widgets/thematic_quote_card.dart';
 import 'package:twelve_stars/widgets/thematic_theme_picker_sheet.dart';
@@ -349,24 +349,22 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
       if (result.isNowBookmarked) {
         HapticFeedback.lightImpact();
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result.isNowBookmarked
-                ? 'Saved to favorites'
-                : 'Removed from favorites',
-          ),
-          duration: const Duration(seconds: 1),
+      AppSnackBar.show(
+        context,
+        content: Text(
+          result.isNowBookmarked
+              ? 'Saved to favorites'
+              : 'Removed from favorites',
         ),
+        duration: const Duration(seconds: 1),
       );
     } catch (e) {
       debugPrint('Error toggling bookmark: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to update favorite'),
-            duration: Duration(seconds: 2),
-          ),
+        AppSnackBar.showError(
+          context,
+          content: const Text('Failed to update favorite'),
+          duration: const Duration(seconds: 2),
         );
       }
     } finally {
@@ -379,11 +377,10 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     await Clipboard.setData(ClipboardData(text: text));
     HapticFeedback.selectionClick();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Passage copied to clipboard'),
-        duration: Duration(seconds: 1),
-      ),
+    AppSnackBar.show(
+      context,
+      content: const Text('Passage copied to clipboard'),
+      duration: const Duration(seconds: 1),
     );
   }
 
@@ -394,6 +391,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
+        showDragHandle: false,
         backgroundColor: Theme.of(context).colorScheme.surface,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -587,6 +585,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
         await showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
+          showDragHandle: false,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),

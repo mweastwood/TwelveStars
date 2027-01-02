@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -802,11 +803,9 @@ class _MassReadingCardState extends State<MassReadingCard> {
         await _loadFavorites();
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Saved $citation to Favorites'),
-              behavior: SnackBarBehavior.floating,
-            ),
+          AppSnackBar.show(
+            context,
+            content: Text('Saved $citation to Favorites'),
           );
           _clearSelection();
         }
@@ -842,11 +841,9 @@ class _MassReadingCardState extends State<MassReadingCard> {
         await Clipboard.setData(ClipboardData(text: clipboardContent));
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Copied $citation to clipboard'),
-              behavior: SnackBarBehavior.floating,
-            ),
+          AppSnackBar.show(
+            context,
+            content: Text('Copied $citation to clipboard'),
           );
           _clearSelection();
         }

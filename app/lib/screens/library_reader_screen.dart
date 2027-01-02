@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -561,14 +562,13 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
 
   void _onRibbonTap(int ribbonIndex, LibraryRibbon? ribbon) {
     if (ribbon == null) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Long press this ribbon to bookmark the current section',
-          ),
-          duration: Duration(seconds: 2),
+      AppSnackBar.show(
+        context,
+        content: const Text(
+          'Long press this ribbon to bookmark the current section',
         ),
+        duration: const Duration(seconds: 2),
+        clearExisting: true,
       );
       return;
     }
@@ -596,12 +596,11 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
             targetSectionId: ribbon.sectionId,
           );
         } else {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not find volume for this ribbon'),
-              duration: Duration(seconds: 2),
-            ),
+          AppSnackBar.showError(
+            context,
+            content: const Text('Could not find volume for this ribbon'),
+            duration: const Duration(seconds: 2),
+            clearExisting: true,
           );
         }
         return;
@@ -655,12 +654,11 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
                 ribbonIndex < LibraryRibbonsWidget.ribbonNames.length)
             ? LibraryRibbonsWidget.ribbonNames[ribbonIndex]
             : 'Ribbon ${ribbonIndex + 1}';
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Removed $name'),
-            duration: const Duration(seconds: 2),
-          ),
+        AppSnackBar.show(
+          context,
+          content: Text('Removed $name'),
+          duration: const Duration(seconds: 2),
+          clearExisting: true,
         );
       }
     } finally {

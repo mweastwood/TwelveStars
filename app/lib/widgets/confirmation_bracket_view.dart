@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
-import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 
 /// Modal dialog / sheet widget to display the visual 16-entrant tournament bracket tree.
 class ConfirmationBracketView extends StatelessWidget {

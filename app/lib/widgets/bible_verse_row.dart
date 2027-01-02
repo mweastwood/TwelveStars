@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:twelve_stars/widgets/reader/reader_annotation_chip.dart';
 
 class BibleVerseRow extends StatelessWidget {

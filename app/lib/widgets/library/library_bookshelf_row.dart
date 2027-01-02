@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 
 /// A horizontal wooden bookshelf section hosting either face-out Reading Desk
 /// covers or upright book spines resting flush on a tactile wood ledge.

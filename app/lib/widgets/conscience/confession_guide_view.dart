@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/conscience/examination_guide_data.dart';
 import 'package:twelve_stars/logic/conscience/examination_models.dart';
@@ -188,19 +189,14 @@ class _ConfessionGuideViewState extends State<ConfessionGuideView> {
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final horizontalPad = ((constraints.maxWidth - 688) / 2).clamp(
-              16.0,
-              double.infinity,
-            );
+        child: ResponsiveScrollPadding(
+          maxContentWidth: 688,
+          minHorizontalPadding: 16.0,
+          top: 12,
+          bottom: 36,
+          builder: (context, padding) {
             return ListView(
-              padding: EdgeInsets.fromLTRB(
-                horizontalPad,
-                12,
-                horizontalPad,
-                36,
-              ),
+              padding: padding,
               children: [
                 _buildStep1Greeting(theme, isDark, violet),
                 const SizedBox(height: 16),

@@ -14,7 +14,7 @@ import 'package:twelve_stars/logic/search/recent_searches_store.dart';
 import 'package:twelve_stars/logic/search/search_engine.dart';
 import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
-import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/bible_passage_screen.dart';

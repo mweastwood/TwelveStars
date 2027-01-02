@@ -20,7 +20,6 @@ import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
-import 'package:twelve_stars/main.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/bible_tab.dart';
@@ -39,7 +38,7 @@ import 'package:twelve_stars/widgets/conscience/examination_questions_view.dart'
 import 'package:twelve_stars/widgets/discernment/confirmation_hub_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_tournament_view.dart';
 import 'package:twelve_stars/widgets/library/library_bookshelf_row.dart';
-import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

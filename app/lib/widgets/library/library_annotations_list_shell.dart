@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/widgets/library/library_book_filter_bar.dart';
@@ -53,11 +54,9 @@ class LibraryAnnotationsListShell<T> extends StatefulWidget {
   }) {
     final book = resolved.book;
     if (book == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Book not found in library'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppSnackBar.showError(
+        context,
+        content: const Text('Book not found in library'),
       );
       return;
     }

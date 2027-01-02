@@ -125,6 +125,7 @@ Future<void> showLibraryScriptureModal({
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     isDismissible: true,
     enableDrag: true,
     backgroundColor: Colors.transparent,

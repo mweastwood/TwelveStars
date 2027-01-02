@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/novenas/novena_database.dart';
@@ -176,14 +177,11 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
       _selectedDay = updated.currentDay;
     });
     if (!wasDone && updated.isComplete) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'All 9 days of ${novena.title} completed! Deo gratias.',
-          ),
-          duration: const Duration(seconds: 3),
-        ),
+      AppSnackBar.show(
+        context,
+        content: Text('All 9 days of ${novena.title} completed! Deo gratias.'),
+        duration: const Duration(seconds: 3),
+        clearExisting: true,
       );
     }
   }
@@ -1300,16 +1298,14 @@ class _NovenaWebDayScreenState extends State<NovenaWebDayScreen> {
                                     .toggleDayComplete(novena.id, day);
                                 if (!ctx.mounted) return;
                                 if (updated.isComplete) {
-                                  ScaffoldMessenger.maybeOf(ctx)
-                                    ?..hideCurrentSnackBar()
-                                    ..showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'All 9 days of ${novena.title} completed! Deo gratias.',
-                                        ),
-                                        duration: const Duration(seconds: 3),
-                                      ),
-                                    );
+                                  AppSnackBar.show(
+                                    ctx,
+                                    content: Text(
+                                      'All 9 days of ${novena.title} completed! Deo gratias.',
+                                    ),
+                                    duration: const Duration(seconds: 3),
+                                    clearExisting: true,
+                                  );
                                 }
                                 _returnToNovena(ctx, novena);
                               } finally {

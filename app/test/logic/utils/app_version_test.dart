@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:twelve_stars/logic/utils/app_version.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 
 void main() {
   group('AppVersion', () {
