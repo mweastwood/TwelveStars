@@ -1133,17 +1133,15 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
                 ),
               Expanded(
                 child: _isLoading
-                    ? const Center(child: AppProgressIndicator())
+                    ? const AppLoadingState()
                     : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24.0),
-                          child: Text(
-                            'Error loading book: $_error',
-                            style: TextStyle(color: theme.colorScheme.error),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
+                    ? AppErrorState(
+                        message: 'Error loading book: $_error',
+                        onRetry: _currentAssetPath.isEmpty
+                            ? null
+                            : () => _loadBookData(
+                                initialSectionIndex: _currentSectionIndex,
+                              ),
                       )
                     : _isSearching
                     ? LibrarySearchResultsView(

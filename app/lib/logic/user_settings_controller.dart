@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart'
+    show AppHaptics;
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 
@@ -6,7 +8,15 @@ class UserSettingsController extends ValueNotifier<UserSettings> {
   static final UserSettingsController instance =
       UserSettingsController._internal();
 
-  UserSettingsController._internal() : super(UserSettings());
+  UserSettingsController._internal() : super(UserSettings()) {
+    AppHaptics.enabled = value.hapticsEnabled;
+  }
+
+  @override
+  set value(UserSettings newValue) {
+    AppHaptics.enabled = newValue.hapticsEnabled;
+    super.value = newValue;
+  }
 
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;

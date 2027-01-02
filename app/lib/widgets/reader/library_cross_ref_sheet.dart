@@ -33,7 +33,19 @@ Future<void> showBaltimoreCrossRefSheet({
             future: booksFuture,
             builder: (bCtx, snapshot) {
               if (!snapshot.hasData) {
-                return const Center(child: AppProgressIndicator());
+                return CustomScrollView(
+                  controller: scrollController,
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Semantics(
+                        liveRegion: true,
+                        label: 'Loading',
+                        child: const Center(child: AppProgressIndicator()),
+                      ),
+                    ),
+                  ],
+                );
               }
               final vol2 = snapshot.data![0];
               final vol4 = snapshot.data![1];

@@ -104,31 +104,22 @@ class _SaintsScreenState extends State<SaintsScreen> {
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Communion of Saints')),
-        body: const Center(child: AppProgressIndicator()),
+        body: const AppLoadingState(),
       );
     }
 
     if (_error != null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Communion of Saints')),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('Error loading saints: $_error'),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: () {
-                  setState(() {
-                    _loading = true;
-                    _error = null;
-                  });
-                  _loadSaints();
-                },
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
+        body: AppErrorState(
+          message: 'Error loading saints: $_error',
+          onRetry: () {
+            setState(() {
+              _loading = true;
+              _error = null;
+            });
+            _loadSaints();
+          },
         ),
       );
     }
@@ -263,53 +254,31 @@ class _SaintsScreenState extends State<SaintsScreen> {
             child: filteredSaints.isEmpty
                 ? SafeArea(
                     top: false,
-                    child: Center(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(24.0),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.person_search_outlined,
-                              size: 48,
-                              color: theme.colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.5),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'No saints found',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _feastTodayOnly
-                                  ? 'No matching saints have a feast day today.'
-                                  : _doctorsOnly && _selectedGender != null
-                                  ? 'No ${_selectedGender == "male" ? "male" : "female"} Doctors of the Church match your query.'
-                                  : _doctorsOnly
-                                  ? 'No Doctors of the Church match your query.'
-                                  : _selectedGender != null
-                                  ? 'No ${_selectedGender == "male" ? "male" : "female"} saints match your query.'
-                                  : hasActiveFilters && _searchQuery.isEmpty
-                                  ? 'Try adjusting or clearing your active filters.'
-                                  : 'Try searching for a different keyword or name.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            if (hasActiveFilters) ...[
-                              const SizedBox(height: 16),
-                              OutlinedButton(
-                                key: const Key('reset_filters_button'),
-                                onPressed: _resetAllFilters,
-                                child: const Text('Reset filters'),
-                              ),
-                            ],
-                          ],
-                        ),
+                    child: AppEmptyState(
+                      icon: Icons.person_search_outlined,
+                      iconSize: 48,
+                      iconColor: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.5,
                       ),
+                      title: 'No saints found',
+                      subtitle: _feastTodayOnly
+                          ? 'No matching saints have a feast day today.'
+                          : _doctorsOnly && _selectedGender != null
+                          ? 'No ${_selectedGender == "male" ? "male" : "female"} Doctors of the Church match your query.'
+                          : _doctorsOnly
+                          ? 'No Doctors of the Church match your query.'
+                          : _selectedGender != null
+                          ? 'No ${_selectedGender == "male" ? "male" : "female"} saints match your query.'
+                          : hasActiveFilters && _searchQuery.isEmpty
+                          ? 'Try adjusting or clearing your active filters.'
+                          : 'Try searching for a different keyword or name.',
+                      secondaryAction: hasActiveFilters
+                          ? OutlinedButton(
+                              key: const Key('reset_filters_button'),
+                              onPressed: _resetAllFilters,
+                              child: const Text('Reset filters'),
+                            )
+                          : null,
                     ),
                   )
                 : SaintCrowdView(

@@ -61,7 +61,13 @@ class _NovenasScreenState extends State<NovenasScreen>
     super.dispose();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({bool showLoading = false}) async {
+    if (showLoading && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final results = await Future.wait<Object?>([
         NovenaDatabase.loadNovenas(),
@@ -159,25 +165,13 @@ class _NovenasScreenState extends State<NovenasScreen>
                     ],
                   ),
                   const SizedBox(height: 8),
-                  MergeSemantics(
-                    child: ListTile(
-                      key: const Key('novenas_reminder_sheet_switch'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Remind me daily'),
-                      subtitle: const Text(
-                        'Sent while you have an active novena',
-                      ),
-                      trailing: ExcludeFocus(
-                        child: AppSwitch(
-                          value: enabled,
-                          onChanged: toggleEnabled,
-                        ),
-                      ),
-                      onTap: () {
-                        unawaited(AppHaptics.lightImpact());
-                        unawaited(toggleEnabled(!enabled));
-                      },
-                    ),
+                  SettingsSwitchTile(
+                    key: const Key('novenas_reminder_sheet_switch'),
+                    contentPadding: EdgeInsets.zero,
+                    title: 'Remind me daily',
+                    subtitle: 'Sent while you have an active novena',
+                    value: enabled,
+                    onChanged: (val) => unawaited(toggleEnabled(val)),
                   ),
                   if (enabled) ...[
                     const Divider(),
@@ -295,9 +289,12 @@ class _NovenasScreenState extends State<NovenasScreen>
         ],
       ),
       body: _loading
-          ? const Center(child: AppProgressIndicator())
+          ? const AppLoadingState()
           : _error != null
-          ? Center(child: Text(_error!))
+          ? AppErrorState(
+              message: _error!,
+              onRetry: () => _loadData(showLoading: true),
+            )
           : ValueListenableBuilder<Map<String, NovenaProgress>>(
               valueListenable: NovenaTrackerController.instance.trackers,
               builder: (context, trackersMap, _) {

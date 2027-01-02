@@ -264,7 +264,7 @@ class _ExaminationOfConscienceScreenState
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Examination of Conscience')),
-        body: const Center(child: AppProgressIndicator()),
+        body: const AppLoadingState(),
       );
     }
 

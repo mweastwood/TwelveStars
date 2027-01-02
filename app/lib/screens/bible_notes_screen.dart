@@ -1166,7 +1166,7 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
           // 2. Main Content
           Expanded(
             child: _isLoading
-                ? const Center(child: AppProgressIndicator())
+                ? const AppLoadingState()
                 : cards.isEmpty
                 ? _buildEmptyState(theme)
                 : isWide
@@ -1255,39 +1255,15 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
           : 'Long-press any passage in the Bible or Library reader to add notes or save passages to your favorites.';
     }
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              _searchQuery.isNotEmpty
-                  ? Icons.search_off_rounded
-                  : Icons.edit_note_rounded,
-              size: 56,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              subMessage,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
+    return AppEmptyState(
+      icon: _searchQuery.isNotEmpty
+          ? Icons.search_off_rounded
+          : Icons.edit_note_rounded,
+      iconSize: 56,
+      iconColor: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+      title: message,
+      subtitle: subMessage,
+      padding: const EdgeInsets.all(32.0),
     );
   }
 
