@@ -1094,7 +1094,7 @@ Future<void> showVerseFavoritesModal({
               maxHeight: mediaQuery.size.height * 0.85,
             ),
             child: Padding(
-              padding: _modalSheetPadding(sheetCtx),
+              padding: const EdgeInsets.all(20.0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1161,6 +1161,7 @@ Future<void> showVerseFavoritesModal({
                                   Icons.delete_outline,
                                   size: 20,
                                 ),
+                                tooltip: 'Remove Favorite',
                                 color: theme.colorScheme.error,
                                 onPressed: () async {
                                   final confirmed =

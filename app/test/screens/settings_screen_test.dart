@@ -296,26 +296,12 @@ void main() {
       );
       await tester.scrollUntilVisible(novenaSwitch, 500);
       expect(novenaSwitch, findsOneWidget);
-      expect(
-        tester
-            .widget<Switch>(
-              find.descendant(of: novenaSwitch, matching: find.byType(Switch)),
-            )
-            .value,
-        isFalse,
-      );
+      expect(tester.widget<AppSwitch>(novenaSwitch).value, isFalse);
 
       await tester.tap(novenaSwitch);
       await tester.pumpAndSettle();
 
-      expect(
-        tester
-            .widget<Switch>(
-              find.descendant(of: novenaSwitch, matching: find.byType(Switch)),
-            )
-            .value,
-        isTrue,
-      );
+      expect(tester.widget<AppSwitch>(novenaSwitch).value, isTrue);
       expect(PrayerDatabase.mockSettings!.novenaReminderEnabled, isTrue);
 
       PrayerDatabase.mockSettings = null;

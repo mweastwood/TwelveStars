@@ -257,20 +257,27 @@ class ConfirmationTournamentView extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.2),
+                    color: theme.semanticColors.warningContainer,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.amber.shade700, width: 1),
+                    border: Border.all(
+                      color: theme.semanticColors.warning,
+                      width: 1,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.star, color: Colors.amber, size: 14),
+                      Icon(
+                        Icons.star,
+                        color: theme.semanticColors.warning,
+                        size: 14,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         '${seed.matchPercentage}% Match',
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: Colors.amber.shade900,
+                          color: theme.semanticColors.onWarningContainer,
                         ),
                       ),
                     ],

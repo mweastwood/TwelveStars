@@ -468,6 +468,7 @@ Future<void> showLibraryReaderFavoritesModal({
                       ),
                       IconButton(
                         icon: const Icon(Icons.close),
+                        tooltip: 'Close',
                         onPressed: () {
                           if (!hasPopped &&
                               modalContext.mounted &&
@@ -743,6 +744,7 @@ PreferredSizeWidget buildLibraryReaderAppBar({
             icon: Builder(
               builder: (context) => Icon(AppAdaptiveIcons.back(context)),
             ),
+            tooltip: 'Close search',
             onPressed: onCloseSearch,
           )
         : null,

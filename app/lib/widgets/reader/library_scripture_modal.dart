@@ -137,15 +137,7 @@ Future<void> showLibraryScriptureModal({
             future: versesFuture,
             builder: (bCtx, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return Container(
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(24),
-                    ),
-                  ),
-                  child: const Center(child: AppProgressIndicator()),
-                );
+                return const Center(child: AppProgressIndicator());
               }
 
               final verses = snapshot.data ?? [];
@@ -244,14 +236,8 @@ Future<void> showLibraryScriptureModal({
                 headerTitle = '${citation.bookName} $startVulgateChapter';
               }
 
-              return Container(
+              return Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
-                  ),
-                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

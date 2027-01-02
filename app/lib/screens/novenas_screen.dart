@@ -175,7 +175,7 @@ class _NovenasScreenState extends State<NovenasScreen>
                       ),
                       onTap: () {
                         unawaited(AppHaptics.lightImpact());
-                        toggleEnabled(!enabled);
+                        unawaited(toggleEnabled(!enabled));
                       },
                     ),
                   ),
