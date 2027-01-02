@@ -27,8 +27,7 @@ import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
 import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
-import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
-import 'package:twelve_stars/logic/utils/app_version.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:twelve_stars/widgets/easter_eggs/easter_egg_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -652,8 +651,8 @@ class _HomeScreenState extends State<HomeScreen>
       ],
     );
 
-    final scaffold = Scaffold(
-      key: _scaffoldKey,
+    final scaffold = AdaptiveNavigationScaffold(
+      scaffoldKey: _scaffoldKey,
       drawer: _buildDrawer(context),
       onDrawerChanged: (isOpened) {
         if (_isDrawerOpen != isOpened && mounted) {
@@ -736,42 +735,34 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ],
       ),
+      selectedIndex: _currentTab,
+      onDestinationSelected: _onTabSelected,
+      destinations: const [
+        AppNavigationDestination(
+          icon: Icon(Icons.church_outlined),
+          selectedIcon: Icon(Icons.church),
+          label: 'Missal',
+        ),
+        AppNavigationDestination(
+          icon: Icon(Icons.volunteer_activism_outlined),
+          selectedIcon: Icon(Icons.volunteer_activism),
+          label: 'Prayers',
+        ),
+        AppNavigationDestination(
+          icon: Icon(Icons.menu_book_outlined),
+          selectedIcon: Icon(Icons.menu_book),
+          label: 'Bible',
+        ),
+        AppNavigationDestination(
+          icon: Icon(Icons.library_books_outlined),
+          selectedIcon: Icon(Icons.library_books),
+          label: 'Library',
+        ),
+      ],
       body: SafeArea(
-        child: isWide
-            ? Row(
-                children: [
-                  NavigationRail(
-                    selectedIndex: _currentTab,
-                    onDestinationSelected: _onTabSelected,
-                    labelType: NavigationRailLabelType.all,
-                    destinations: const [
-                      NavigationRailDestination(
-                        icon: Icon(Icons.church_outlined),
-                        selectedIcon: Icon(Icons.church),
-                        label: Text('Missal'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.volunteer_activism_outlined),
-                        selectedIcon: Icon(Icons.volunteer_activism),
-                        label: Text('Prayers'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.menu_book_outlined),
-                        selectedIcon: Icon(Icons.menu_book),
-                        label: Text('Bible'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.library_books_outlined),
-                        selectedIcon: Icon(Icons.library_books),
-                        label: Text('Library'),
-                      ),
-                    ],
-                  ),
-                  const VerticalDivider(thickness: 1, width: 1),
-                  Expanded(child: content),
-                ],
-              )
-            : content,
+        left: !isWide || Directionality.of(context) == TextDirection.rtl,
+        right: !isWide || Directionality.of(context) != TextDirection.rtl,
+        child: content,
       ),
       floatingActionButton: _currentTab == 1
           ? DevotionsSpeedDialFab(
@@ -824,34 +815,6 @@ class _HomeScreenState extends State<HomeScreen>
               },
             )
           : null,
-      bottomNavigationBar: isWide
-          ? null
-          : NavigationBar(
-              selectedIndex: _currentTab,
-              onDestinationSelected: _onTabSelected,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.church_outlined),
-                  selectedIcon: Icon(Icons.church),
-                  label: 'Missal',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.volunteer_activism_outlined),
-                  selectedIcon: Icon(Icons.volunteer_activism),
-                  label: 'Prayers',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.menu_book_outlined),
-                  selectedIcon: Icon(Icons.menu_book),
-                  label: 'Bible',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.library_books_outlined),
-                  selectedIcon: Icon(Icons.library_books),
-                  label: 'Library',
-                ),
-              ],
-            ),
     );
 
     return PopScope(
@@ -879,167 +842,123 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildDrawerSectionHeader(BuildContext context, String label) {
-    final theme = Theme.of(context);
-    return Semantics(
-      header: true,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-        child: Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildDrawer(BuildContext context) {
-    return Drawer(
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          SafeArea(
-            bottom: false,
-            child: Container(
-              height: 160.0,
-              margin: const EdgeInsets.only(bottom: 8.0),
-              padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 8.0),
-              alignment: AlignmentDirectional.bottomStart,
-              child: Text(
-                'Menu',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-            ),
-          ),
-          ListTile(
-            key: const Key('drawer_search_tile'),
-            leading: const Icon(Icons.search),
-            title: const Text('Search'),
-            onTap: () {
-              Navigator.pop(context); // Close drawer
-              _openUnifiedSearch(initialCorpus: null);
-            },
-          ),
-          const Divider(height: 1),
-          _buildDrawerSectionHeader(context, 'SACRAMENTS'),
-          ListTile(
-            key: const Key('drawer_examination_tile'),
-            leading: const Icon(Icons.fact_check_outlined),
-            title: const Text('Examination of Conscience'),
-            onTap: () {
-              final router = GoRouter.maybeOf(context);
-              Navigator.pop(context); // Close drawer
-              if (router != null) {
-                router.push(AppRoutes.examination);
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const ExaminationOfConscienceScreen(),
-                  ),
-                );
-              }
-            },
-          ),
-          ListTile(
-            key: const Key('drawer_confirmation_tile'),
-            leading: const Icon(Icons.psychology_alt_outlined),
-            title: const Text('Confirmation Discernment'),
-            onTap: () {
-              final router = GoRouter.maybeOf(context);
-              Navigator.pop(context); // Close drawer
-              if (router != null) {
-                router.push(AppRoutes.discernment);
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const ConfirmationDiscernmentScreen(),
-                  ),
-                );
-              }
-            },
-          ),
-          const Divider(height: 1),
-          _buildDrawerSectionHeader(context, 'DATABASES'),
-          ListTile(
-            key: const Key('drawer_saints_tile'),
-            leading: const Icon(Icons.groups_rounded),
-            title: const Text('Communion of Saints'),
-            onTap: () {
-              final router = GoRouter.maybeOf(context);
-              Navigator.pop(context); // Close drawer
-              if (router != null) {
-                router.push(AppRoutes.saints);
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SaintsScreen()),
-                );
-              }
-            },
-          ),
-          ListTile(
-            key: const Key('drawer_bible_notes_tile'),
-            leading: const Icon(Icons.edit_note_rounded),
-            title: const Text('Notes and Favorites'),
-            onTap: () {
-              final router = GoRouter.maybeOf(context);
-              Navigator.pop(context); // Close drawer
+    return AppNavigationDrawer(
+      headerTitle: 'Menu',
+      showDividerBeforeVersion: false,
+      onVersionTap: _onVersionTileTap,
+      children: [
+        ListTile(
+          key: const Key('drawer_search_tile'),
+          leading: const Icon(Icons.search),
+          title: const Text('Search'),
+          onTap: () {
+            Navigator.pop(context); // Close drawer
+            _openUnifiedSearch(initialCorpus: null);
+          },
+        ),
+        const Divider(height: 1),
+        const AppDrawerSectionHeader(label: 'SACRAMENTS'),
+        ListTile(
+          key: const Key('drawer_examination_tile'),
+          leading: const Icon(Icons.fact_check_outlined),
+          title: const Text('Examination of Conscience'),
+          onTap: () {
+            final router = GoRouter.maybeOf(context);
+            Navigator.pop(context); // Close drawer
+            if (router != null) {
+              router.push(AppRoutes.examination);
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ExaminationOfConscienceScreen(),
+                ),
+              );
+            }
+          },
+        ),
+        ListTile(
+          key: const Key('drawer_confirmation_tile'),
+          leading: const Icon(Icons.psychology_alt_outlined),
+          title: const Text('Confirmation Discernment'),
+          onTap: () {
+            final router = GoRouter.maybeOf(context);
+            Navigator.pop(context); // Close drawer
+            if (router != null) {
+              router.push(AppRoutes.discernment);
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ConfirmationDiscernmentScreen(),
+                ),
+              );
+            }
+          },
+        ),
+        const Divider(height: 1),
+        const AppDrawerSectionHeader(label: 'DATABASES'),
+        ListTile(
+          key: const Key('drawer_saints_tile'),
+          leading: const Icon(Icons.groups_rounded),
+          title: const Text('Communion of Saints'),
+          onTap: () {
+            final router = GoRouter.maybeOf(context);
+            Navigator.pop(context); // Close drawer
+            if (router != null) {
+              router.push(AppRoutes.saints);
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const SaintsScreen()),
+              );
+            }
+          },
+        ),
+        ListTile(
+          key: const Key('drawer_bible_notes_tile'),
+          leading: const Icon(Icons.edit_note_rounded),
+          title: const Text('Notes and Favorites'),
+          onTap: () {
+            final router = GoRouter.maybeOf(context);
+            Navigator.pop(context); // Close drawer
 
-              if (router != null) {
-                router.push(AppRoutes.notes);
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const BibleNotesScreen(),
-                  ),
-                );
-              }
-            },
-          ),
-          const Divider(height: 1),
-          ListTile(
-            key: const Key('drawer_settings_tile'),
-            leading: const Icon(Icons.settings),
-            title: const Text('Settings'),
-            onTap: () {
-              final router = GoRouter.maybeOf(context);
-              Navigator.pop(context); // Close drawer
-              if (router != null) {
-                router.push(AppRoutes.settings).then((_) {
-                  _loadData();
-                });
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const SettingsScreen(),
-                  ),
-                ).then((_) {
-                  _loadData();
-                });
-              }
-            },
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _onVersionTileTap,
-            child: ListTile(
-              key: const Key('drawer_version_tile'),
-              leading: const Icon(Icons.info_outline),
-              title: Text(AppVersion.display),
-              enabled: false,
-            ),
-          ),
-        ],
-      ),
+            if (router != null) {
+              router.push(AppRoutes.notes);
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const BibleNotesScreen(),
+                ),
+              );
+            }
+          },
+        ),
+        const Divider(height: 1),
+        ListTile(
+          key: const Key('drawer_settings_tile'),
+          leading: const Icon(Icons.settings),
+          title: const Text('Settings'),
+          onTap: () {
+            final router = GoRouter.maybeOf(context);
+            Navigator.pop(context); // Close drawer
+            if (router != null) {
+              router.push(AppRoutes.settings).then((_) {
+                _loadData();
+              });
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const SettingsScreen()),
+              ).then((_) {
+                _loadData();
+              });
+            }
+          },
+        ),
+      ],
     );
   }
 }

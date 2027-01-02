@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
@@ -260,12 +261,10 @@ CONFIRMATION PRAYER:
 $invocationName, pray for me as I receive the gifts of the Holy Spirit in Confirmation, that I may follow Christ faithfully all the days of my life. Amen.
 ''';
                   Clipboard.setData(ClipboardData(text: dossier));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Confirmation dossier copied to clipboard!',
-                      ),
-                      behavior: SnackBarBehavior.floating,
+                  AppSnackBar.show(
+                    context,
+                    content: const Text(
+                      'Confirmation dossier copied to clipboard!',
                     ),
                   );
                 },

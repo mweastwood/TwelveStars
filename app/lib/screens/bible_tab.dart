@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -848,14 +849,13 @@ class BibleTabState extends State<BibleTab>
           catholicBooksByNumber[bookmark.bookNumber] ?? catholicBooks.first;
       _navigateToChapter(book, bookmark.chapter);
     } else {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Long press this ribbon to bookmark the current chapter',
-          ),
-          duration: Duration(seconds: 2),
+      AppSnackBar.show(
+        context,
+        content: const Text(
+          'Long press this ribbon to bookmark the current chapter',
         ),
+        duration: const Duration(seconds: 2),
+        clearExisting: true,
       );
     }
   }
@@ -912,12 +912,11 @@ class BibleTabState extends State<BibleTab>
             (index >= 0 && index < BibleRibbonsWidget.ribbonNames.length)
             ? BibleRibbonsWidget.ribbonNames[index]
             : 'Ribbon ${index + 1}';
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Removed $name'),
-            duration: const Duration(seconds: 2),
-          ),
+        AppSnackBar.show(
+          context,
+          content: Text('Removed $name'),
+          duration: const Duration(seconds: 2),
+          clearExisting: true,
         );
       }
     } finally {

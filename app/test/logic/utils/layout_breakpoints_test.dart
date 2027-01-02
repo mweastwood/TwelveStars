@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 
 void main() {
   group('LayoutBreakpoints', () {

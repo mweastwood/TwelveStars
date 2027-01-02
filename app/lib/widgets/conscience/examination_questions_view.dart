@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/conscience/examination_models.dart';
 import 'package:twelve_stars/logic/thematic_models.dart';
@@ -249,18 +250,15 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
             ),
             const Divider(height: 1),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final horizontalPad = ((constraints.maxWidth - 688) / 2)
-                      .clamp(16.0, double.infinity);
+              child: ResponsiveScrollPadding(
+                maxContentWidth: 688,
+                minHorizontalPadding: 16.0,
+                top: 16,
+                bottom: 24,
+                builder: (context, padding) {
                   return ListView(
                     controller: _scrollController,
-                    padding: EdgeInsets.fromLTRB(
-                      horizontalPad,
-                      16,
-                      horizontalPad,
-                      24,
-                    ),
+                    padding: padding,
                     children: [
                       _buildSectionHeader(theme, isDark, violet, section),
                       const SizedBox(height: 14),

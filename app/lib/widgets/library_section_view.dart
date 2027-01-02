@@ -4,7 +4,7 @@ import 'package:twelve_stars/logic/bible_database.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
-import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
 import 'package:twelve_stars/widgets/reader/reader_annotation_chip.dart';
 

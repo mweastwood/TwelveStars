@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/conscience/examination_draft_controller.dart';
 import 'package:twelve_stars/logic/conscience/examination_guide_data.dart';
@@ -162,15 +163,13 @@ class _ExaminationOfConscienceScreenState
       await _controller.eraseAll();
     } catch (_) {
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger?.hideCurrentSnackBar();
-      messenger?.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not erase notes from device storage. Please try again.',
-          ),
-          duration: Duration(seconds: 3),
+      AppSnackBar.showError(
+        context,
+        content: const Text(
+          'Could not erase notes from device storage. Please try again.',
         ),
+        duration: const Duration(seconds: 3),
+        clearExisting: true,
       );
       return;
     }
@@ -180,13 +179,11 @@ class _ExaminationOfConscienceScreenState
     if (showCompletionScreen) {
       setState(() => _stage = ExaminationStage.complete);
     } else {
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger?.hideCurrentSnackBar();
-      messenger?.showSnackBar(
-        const SnackBar(
-          content: Text('All examination notes erased from this device.'),
-          duration: Duration(seconds: 2),
-        ),
+      AppSnackBar.show(
+        context,
+        content: const Text('All examination notes erased from this device.'),
+        duration: const Duration(seconds: 2),
+        clearExisting: true,
       );
     }
   }

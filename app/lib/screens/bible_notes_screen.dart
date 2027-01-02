@@ -9,7 +9,7 @@ import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/reader/reader_node_id.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
-import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 import 'package:twelve_stars/screens/bible_passage_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
@@ -581,10 +581,9 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
       if (router != null) {
         final path = AppRoutes.bibleReadPathForFavorite(fav);
         if (path == null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not locate this passage in the Bible.'),
-            ),
+          AppSnackBar.showError(
+            context,
+            content: const Text('Could not locate this passage in the Bible.'),
           );
           return;
         }
@@ -596,10 +595,9 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
         if (book == null ||
             fav.chapter < 1 ||
             fav.chapter > book.chaptersCount) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not locate this passage in the Bible.'),
-            ),
+          AppSnackBar.showError(
+            context,
+            content: const Text('Could not locate this passage in the Bible.'),
           );
           return;
         }
@@ -629,10 +627,9 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
       if (router != null) {
         final path = AppRoutes.bibleReadPathForComment(comment);
         if (path == null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not locate this passage in the Bible.'),
-            ),
+          AppSnackBar.showError(
+            context,
+            content: const Text('Could not locate this passage in the Bible.'),
           );
           return;
         }
@@ -646,10 +643,9 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
         if (book == null ||
             comment.sectionIndex < 1 ||
             comment.sectionIndex > book.chaptersCount) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not locate this passage in the Bible.'),
-            ),
+          AppSnackBar.showError(
+            context,
+            content: const Text('Could not locate this passage in the Bible.'),
           );
           return;
         }
@@ -676,10 +672,9 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
     final resolved = item.resolved;
     final book = resolved.book;
     if (book == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not locate this book in the library.'),
-        ),
+      AppSnackBar.showError(
+        context,
+        content: const Text('Could not locate this book in the library.'),
       );
       return;
     }
@@ -758,12 +753,11 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
     await Clipboard.setData(ClipboardData(text: buffer.toString()));
 
     if (mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Copied $citation to clipboard'),
-          duration: const Duration(seconds: 2),
-        ),
+      AppSnackBar.show(
+        context,
+        content: Text('Copied $citation to clipboard'),
+        duration: const Duration(seconds: 2),
+        clearExisting: true,
       );
     }
   }
@@ -842,11 +836,10 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
       await BibleDatabaseHelper.db.deleteFavorite(item.favorite!.id);
       _favorites = _favorites.where((f) => f.id != item.favorite!.id).toList();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Removed ${item.citation} from Favorites'),
-            duration: const Duration(seconds: 2),
-          ),
+        AppSnackBar.show(
+          context,
+          content: Text('Removed ${item.citation} from Favorites'),
+          duration: const Duration(seconds: 2),
         );
       }
     } else if (item.type == BibleAnnotationType.comment &&
@@ -854,11 +847,10 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
       await BibleDatabaseHelper.db.deleteComment(item.comment!.id);
       _comments = _comments.where((c) => c.id != item.comment!.id).toList();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Deleted note on ${item.citation}'),
-            duration: const Duration(seconds: 2),
-          ),
+        AppSnackBar.show(
+          context,
+          content: Text('Deleted note on ${item.citation}'),
+          duration: const Duration(seconds: 2),
         );
       }
     }
@@ -886,11 +878,10 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
           .where((f) => f.id != item.bookmark!.id)
           .toList();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Removed ${item.citation} from Favorites'),
-            duration: const Duration(seconds: 2),
-          ),
+        AppSnackBar.show(
+          context,
+          content: Text('Removed ${item.citation} from Favorites'),
+          duration: const Duration(seconds: 2),
         );
       }
     } else if (!isFav && item.comment != null) {
@@ -899,11 +890,10 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
           .where((c) => c.id != item.comment!.id)
           .toList();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Deleted note on ${item.citation}'),
-            duration: const Duration(seconds: 2),
-          ),
+        AppSnackBar.show(
+          context,
+          content: Text('Deleted note on ${item.citation}'),
+          duration: const Duration(seconds: 2),
         );
       }
     }

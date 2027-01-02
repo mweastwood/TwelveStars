@@ -21,6 +21,7 @@ Future<void> showBaltimoreCrossRefSheet({
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     isDismissible: true,
     enableDrag: true,
     backgroundColor: theme.colorScheme.surface,

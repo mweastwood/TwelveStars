@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -204,11 +205,9 @@ class _CoreReaderShellState extends State<CoreReaderShell> {
           ),
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Saved $citation to Favorites'),
-              behavior: SnackBarBehavior.floating,
-            ),
+          AppSnackBar.show(
+            context,
+            content: Text('Saved $citation to Favorites'),
           );
           setState(() => _selectionController.clear());
         }
@@ -216,11 +215,9 @@ class _CoreReaderShellState extends State<CoreReaderShell> {
       onCopy: () async {
         await Clipboard.setData(ClipboardData(text: '$citation\n$textPreview'));
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Copied $citation to clipboard'),
-              behavior: SnackBarBehavior.floating,
-            ),
+          AppSnackBar.show(
+            context,
+            content: Text('Copied $citation to clipboard'),
           );
           setState(() => _selectionController.clear());
         }

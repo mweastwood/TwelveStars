@@ -6,7 +6,7 @@ import 'package:twelve_stars/logic/thematic_models.dart';
 import 'package:twelve_stars/theme/app_theme_tokens.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_god_arguments_card.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_sacrament_section.dart';
-import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:twelve_stars/widgets/saints/saint_sprite.dart';
 import 'package:twelve_stars/widgets/saints/saint_ui_extensions.dart';
 
@@ -207,23 +207,19 @@ class _ConfirmationHubViewState extends State<ConfirmationHubView> {
       await Clipboard.setData(ClipboardData(text: text));
       HapticFeedback.selectionClick();
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger?.hideCurrentSnackBar();
-      messenger?.showSnackBar(
-        const SnackBar(
-          content: Text('Prayer copied to clipboard'),
-          duration: Duration(seconds: 2),
-        ),
+      AppSnackBar.show(
+        context,
+        content: const Text('Prayer copied to clipboard'),
+        duration: const Duration(seconds: 2),
+        clearExisting: true,
       );
     } catch (_) {
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger?.hideCurrentSnackBar();
-      messenger?.showSnackBar(
-        const SnackBar(
-          content: Text('Could not copy prayer'),
-          duration: Duration(seconds: 2),
-        ),
+      AppSnackBar.showError(
+        context,
+        content: const Text('Could not copy prayer'),
+        duration: const Duration(seconds: 2),
+        clearExisting: true,
       );
     }
   }

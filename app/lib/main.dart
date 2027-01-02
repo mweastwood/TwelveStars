@@ -1,7 +1,6 @@
 import 'dart:async';
-import 'dart:ui' show PointerDeviceKind;
 
-import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,23 +11,8 @@ import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
 
-/// App-wide scroll behavior enabling touch, trackpad, and stylus dragging while
-/// intentionally excluding [PointerDeviceKind.mouse] globally so click-and-drag
-/// text selection inside [SelectableText] and [TextField] works natively on
-/// desktop Web. Horizontal carousels, shelves, brackets, and swipe streams opt
-/// in locally via `MouseDragScrollConfiguration`.
-class AppScrollBehavior extends MaterialScrollBehavior {
-  const AppScrollBehavior();
-
-  @override
-  Set<PointerDeviceKind> get dragDevices => const {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.stylus,
-    PointerDeviceKind.invertedStylus,
-    PointerDeviceKind.trackpad,
-    PointerDeviceKind.unknown,
-  };
-}
+export 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart'
+    show AppEnvironment, AppScrollBehavior;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,8 +24,6 @@ void mainCommon() {
   GoRouter.optionURLReflectsImperativeAPIs = true;
   runApp(const TwelveStarsApp());
 }
-
-enum AppEnvironment { dev, prod }
 
 class AppConfig {
   static AppEnvironment environment = AppEnvironment.dev;
@@ -125,33 +107,15 @@ class _TwelveStarsAppState extends State<TwelveStarsApp>
     return ValueListenableBuilder<AppThemeMode>(
       valueListenable: TwelveStarsApp.themeNotifier,
       builder: (context, themeMode, child) {
-        return DynamicColorBuilder(
-          builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
-            ColorScheme lightScheme;
-            ColorScheme darkScheme;
-
-            if (themeMode == AppThemeMode.system &&
-                lightDynamic != null &&
-                darkDynamic != null) {
-              lightScheme = lightDynamic;
-              darkScheme = darkDynamic;
-            } else {
-              final seedColor = _getSeedColor(themeMode);
-              lightScheme = ColorScheme.fromSeed(
-                seedColor: seedColor,
-                brightness: Brightness.light,
-              );
-              darkScheme = ColorScheme.fromSeed(
-                seedColor: seedColor,
-                brightness: Brightness.dark,
-              );
-            }
-
+        return DynamicThemeBuilder(
+          seedColor: _getSeedColor(themeMode),
+          useDynamicColor: themeMode == AppThemeMode.system,
+          builder: (context, lightTheme, darkTheme) {
             return MaterialApp.router(
               title: 'Twelve Stars',
               scrollBehavior: const AppScrollBehavior(),
-              theme: ThemeData(colorScheme: lightScheme, useMaterial3: true),
-              darkTheme: ThemeData(colorScheme: darkScheme, useMaterial3: true),
+              theme: lightTheme,
+              darkTheme: darkTheme,
               routerConfig: _router,
               debugShowCheckedModeBanner: false,
             );

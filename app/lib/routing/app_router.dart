@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
@@ -310,13 +311,11 @@ class AppRoutes {
       );
       return;
     }
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text('Open ${link.citation} in the Bible tab'),
-        duration: const Duration(seconds: 2),
-      ),
+    AppSnackBar.show(
+      context,
+      content: Text('Open ${link.citation} in the Bible tab'),
+      duration: const Duration(seconds: 2),
+      clearExisting: true,
     );
   }
 
