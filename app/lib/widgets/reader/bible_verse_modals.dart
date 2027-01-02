@@ -1,6 +1,6 @@
-import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';

@@ -78,7 +78,7 @@ class _ReaderTextOptionsSheetState extends State<ReaderTextOptionsSheet> {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.all(24.0),
+      padding: const EdgeInsets.fromLTRB(24.0, 4.0, 24.0, 24.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

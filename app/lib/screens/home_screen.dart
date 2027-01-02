@@ -759,7 +759,11 @@ class _HomeScreenState extends State<HomeScreen>
           label: 'Library',
         ),
       ],
-      body: SafeArea(child: content),
+      body: SafeArea(
+        left: !isWide || Directionality.of(context) == TextDirection.rtl,
+        right: !isWide || Directionality.of(context) != TextDirection.rtl,
+        child: content,
+      ),
       floatingActionButton: _currentTab == 1
           ? DevotionsSpeedDialFab(
               key: _devotionsFabKey,

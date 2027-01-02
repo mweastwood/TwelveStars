@@ -128,8 +128,9 @@ class _NovenasScreenState extends State<NovenasScreen>
           builder: (ctx, setSheetState) {
             final theme = Theme.of(ctx);
             return SafeArea(
+              top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

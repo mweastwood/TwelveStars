@@ -1,5 +1,5 @@
-import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'dart:async';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
@@ -631,7 +631,7 @@ Future<void> showLibraryReaderFavoritesModal({
                                                 if (deleteFailed) {
                                                   setModalState(() {});
                                                   AppSnackBar.showError(
-                                                    context,
+                                                    modalContext,
                                                     content: const Text(
                                                       'Could not remove favorite. Please try again.',
                                                     ),

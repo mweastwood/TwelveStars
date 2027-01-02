@@ -1,5 +1,5 @@
-import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'dart:async';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
