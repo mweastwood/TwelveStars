@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart' show setEquals;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/prayer_database.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
+import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/logic/liturgical_calendar.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
@@ -224,9 +227,13 @@ class MissalTabState extends State<MissalTab>
     final languageChanged =
         oldWidget.primaryLanguage != widget.primaryLanguage ||
         oldWidget.compareLanguage != widget.compareLanguage;
+    final incomingDate = widget.initialDate;
     final dateChanged =
-        widget.initialDate != oldWidget.initialDate &&
-        widget.initialDate != null;
+        incomingDate != oldWidget.initialDate &&
+        incomingDate != null &&
+        (incomingDate.year != _selectedDate.year ||
+            incomingDate.month != _selectedDate.month ||
+            incomingDate.day != _selectedDate.day);
     if (languageChanged || dateChanged) {
       final clearedSelection = dateChanged && _activeSelection != null;
       setState(() {
@@ -235,8 +242,11 @@ class MissalTabState extends State<MissalTab>
           _compareLanguage = widget.compareLanguage;
         }
         if (dateChanged) {
-          final nextDate = widget.initialDate!;
-          _selectedDate = DateTime(nextDate.year, nextDate.month, nextDate.day);
+          _selectedDate = DateTime(
+            incomingDate.year,
+            incomingDate.month,
+            incomingDate.day,
+          );
           _activeSelection = null;
         }
       });
@@ -274,41 +284,63 @@ class MissalTabState extends State<MissalTab>
     }
   }
 
+  void _syncBrowserUrlForDate(DateTime date) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final router = GoRouter.maybeOf(context);
+    if (router != null &&
+        !router.routeInformationProvider.value.uri.path.startsWith(
+          AppRoutes.missal,
+        )) {
+      return;
+    }
+    final now = TimeHelper.now();
+    final isToday =
+        date.year == now.year && date.month == now.month && date.day == now.day;
+    WebUrlSync.syncTabLocation(
+      context,
+      AppRoutes.missalPath(date: isToday ? null : date),
+    );
+  }
+
   void _changeDay(int offset) {
     final hadSelection = _activeSelection != null;
+    final nextDate = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day + offset,
+    );
     setState(() {
-      _selectedDate = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day + offset,
-      );
+      _selectedDate = nextDate;
       _activeSelection = null;
     });
     _notifyBackStateChangedIfNeeded(hadSelection);
+    _syncBrowserUrlForDate(nextDate);
   }
 
   void _changeMonth(int offset) {
     final hadSelection = _activeSelection != null;
+    final firstOfTargetMonth = DateTime(
+      _selectedDate.year,
+      _selectedDate.month + offset,
+      1,
+    );
+    final maxDays = DateTime(
+      firstOfTargetMonth.year,
+      firstOfTargetMonth.month + 1,
+      0,
+    ).day;
+    final targetDay = _selectedDate.day.clamp(1, maxDays);
+    final nextDate = DateTime(
+      firstOfTargetMonth.year,
+      firstOfTargetMonth.month,
+      targetDay,
+    );
     setState(() {
-      final firstOfTargetMonth = DateTime(
-        _selectedDate.year,
-        _selectedDate.month + offset,
-        1,
-      );
-      final maxDays = DateTime(
-        firstOfTargetMonth.year,
-        firstOfTargetMonth.month + 1,
-        0,
-      ).day;
-      final targetDay = _selectedDate.day.clamp(1, maxDays);
-      _selectedDate = DateTime(
-        firstOfTargetMonth.year,
-        firstOfTargetMonth.month,
-        targetDay,
-      );
+      _selectedDate = nextDate;
       _activeSelection = null;
     });
     _notifyBackStateChangedIfNeeded(hadSelection);
+    _syncBrowserUrlForDate(nextDate);
   }
 
   Prayer? _findPrayer(String id) => _prayersById?[id];
@@ -566,6 +598,7 @@ class MissalTabState extends State<MissalTab>
                                 _activeSelection = null;
                               });
                               _notifyBackStateChangedIfNeeded(hadSelection);
+                              _syncBrowserUrlForDate(date);
                             },
                             onMonthChange: _changeMonth,
                             onDayChange: _changeDay,

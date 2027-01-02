@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
 
 /// A horizontal wooden bookshelf section hosting either face-out Reading Desk
 /// covers or upright book spines resting flush on a tactile wood ledge.
@@ -97,17 +98,19 @@ class LibraryBookshelfRow extends StatelessWidget {
               colors: [shelfWallTop, shelfWallBottom],
             ),
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0) SizedBox(width: itemSpacing),
-                  children[i],
+          child: MouseDragScrollConfiguration(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < children.length; i++) ...[
+                    if (i > 0) SizedBox(width: itemSpacing),
+                    children[i],
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

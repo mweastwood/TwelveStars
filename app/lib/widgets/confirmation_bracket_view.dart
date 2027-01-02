@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
+import 'package:twelve_stars/widgets/mouse_drag_scroll_configuration.dart';
 
 /// Modal dialog / sheet widget to display the visual 16-entrant tournament bracket tree.
 class ConfirmationBracketView extends StatelessWidget {
@@ -42,47 +43,49 @@ class ConfirmationBracketView extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      body: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.all(16.0),
+      body: MouseDragScrollConfiguration(
         child: SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildRoundColumn(
-                context,
-                title: 'Round of 16',
-                matches: tournament.rounds[0],
-                theme: theme,
-              ),
-              _buildConnectorColumn(theme, targetRound: 1),
-              _buildRoundColumn(
-                context,
-                title: 'Quarterfinals',
-                matches: tournament.rounds[1],
-                theme: theme,
-              ),
-              _buildConnectorColumn(theme, targetRound: 2),
-              _buildRoundColumn(
-                context,
-                title: 'Semifinals',
-                matches: tournament.rounds[2],
-                theme: theme,
-              ),
-              _buildConnectorColumn(theme, targetRound: 3),
-              _buildRoundColumn(
-                context,
-                title: 'Championship',
-                matches: tournament.rounds[3],
-                theme: theme,
-                isFinal: true,
-              ),
-              if (tournament.champion != null) ...[
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.all(16.0),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.vertical,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildRoundColumn(
+                  context,
+                  title: 'Round of 16',
+                  matches: tournament.rounds[0],
+                  theme: theme,
+                ),
+                _buildConnectorColumn(theme, targetRound: 1),
+                _buildRoundColumn(
+                  context,
+                  title: 'Quarterfinals',
+                  matches: tournament.rounds[1],
+                  theme: theme,
+                ),
+                _buildConnectorColumn(theme, targetRound: 2),
+                _buildRoundColumn(
+                  context,
+                  title: 'Semifinals',
+                  matches: tournament.rounds[2],
+                  theme: theme,
+                ),
                 _buildConnectorColumn(theme, targetRound: 3),
-                _buildChampionColumn(context, tournament.champion!, theme),
+                _buildRoundColumn(
+                  context,
+                  title: 'Championship',
+                  matches: tournament.rounds[3],
+                  theme: theme,
+                  isFinal: true,
+                ),
+                if (tournament.champion != null) ...[
+                  _buildConnectorColumn(theme, targetRound: 3),
+                  _buildChampionColumn(context, tournament.champion!, theme),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

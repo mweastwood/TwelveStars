@@ -16,6 +16,7 @@ import 'package:twelve_stars/logic/search/search_models.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/utils/layout_breakpoints.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/bible_passage_screen.dart';
 import 'package:twelve_stars/screens/focused_prayer_screen.dart';
 import 'package:twelve_stars/screens/library_reader_screen.dart';
@@ -132,6 +133,10 @@ class _SearchScreenState extends State<SearchScreen> {
   SearchResponse? _response;
   List<String> _recentSearches = const [];
   final Set<EasterEggId> _newlyDiscoveredEggIds = <EasterEggId>{};
+  bool _hasSyncedUrl = false;
+  String _lastSyncedQuery = '';
+  SearchCorpus? _lastSyncedCorpus;
+  String? _lastSyncedBookId;
 
   @override
   void initState() {
@@ -144,17 +149,37 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     _loadRecentSearches();
     if (_searchController.text.isNotEmpty) {
-      _executeSearch(_searchController.text, recordRecent: false);
+      _executeSearch(
+        _searchController.text,
+        recordRecent: false,
+        syncUrl: false,
+      );
     }
   }
 
   @override
   void didUpdateWidget(covariant SearchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final queryChanged = widget.initialQuery != oldWidget.initialQuery;
-    final corpusChanged = widget.initialCorpus != oldWidget.initialCorpus;
-    final bookChanged = widget.bookIdFilter != oldWidget.bookIdFilter;
+    final incomingQuery = (widget.initialQuery ?? '').trim();
+    // Ignore router echoes of our own debounced URL sync so characters typed
+    // or deleted while router.replace is in flight are never overwritten.
+    if (_hasSyncedUrl &&
+        incomingQuery == _lastSyncedQuery &&
+        widget.initialCorpus == _lastSyncedCorpus &&
+        widget.bookIdFilter == _lastSyncedBookId) {
+      return;
+    }
+    final queryChanged =
+        widget.initialQuery != oldWidget.initialQuery &&
+        incomingQuery != _searchController.text.trim();
+    final corpusChanged =
+        widget.initialCorpus != oldWidget.initialCorpus &&
+        widget.initialCorpus != _selectedCorpus;
+    final bookChanged =
+        widget.bookIdFilter != oldWidget.bookIdFilter &&
+        widget.bookIdFilter != _activeBookIdFilter;
     if (queryChanged || corpusChanged || bookChanged) {
+      _hasSyncedUrl = false;
       setState(() {
         if (corpusChanged) _selectedCorpus = widget.initialCorpus;
         if (bookChanged) {
@@ -162,11 +187,15 @@ class _SearchScreenState extends State<SearchScreen> {
           _activeBookTitleFilter = widget.bookTitleFilter;
         }
         if (queryChanged) {
-          _searchController.text = (widget.initialQuery ?? '').trim();
+          _searchController.text = incomingQuery;
         }
       });
       if (_searchController.text.trim().isNotEmpty) {
-        _executeSearch(_searchController.text, recordRecent: false);
+        _executeSearch(
+          _searchController.text,
+          recordRecent: false,
+          syncUrl: false,
+        );
       } else {
         setState(() => _response = null);
       }
@@ -203,6 +232,7 @@ class _SearchScreenState extends State<SearchScreen> {
         _isSearching = false;
         _response = null;
       });
+      _syncSearchBrowserUrl('');
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 180), () {
@@ -223,18 +253,50 @@ class _SearchScreenState extends State<SearchScreen> {
         _isSearching = false;
         _response = null;
       });
+      _syncSearchBrowserUrl('');
       return;
     }
     _executeSearch(trimmed, recordRecent: recordRecent);
   }
 
+  void _syncSearchBrowserUrl(String query) {
+    if (!mounted) return;
+    final trimmed = query.trim();
+    _hasSyncedUrl = true;
+    _lastSyncedQuery = trimmed;
+    _lastSyncedCorpus = _selectedCorpus;
+    _lastSyncedBookId = _activeBookIdFilter;
+    WebUrlSync.syncRouteLocation(
+      context,
+      AppRoutes.searchPath(
+        query: trimmed,
+        corpus: _selectedCorpus,
+        bookId: _activeBookIdFilter,
+        bookTitle: _activeBookTitleFilter,
+      ),
+      extra: SearchRouteExtra(
+        initialQuery: trimmed.isNotEmpty ? trimmed : null,
+        initialCorpus: _selectedCorpus,
+        bookIdFilter: _activeBookIdFilter,
+        bookTitleFilter: _activeBookTitleFilter,
+        onSelectBibleResult: widget.onSelectBibleResult,
+        onSelectLibraryResult: widget.onSelectLibraryResult,
+        onSelectPrayerResult: widget.onSelectPrayerResult,
+      ),
+    );
+  }
+
   Future<void> _executeSearch(
     String rawQuery, {
     required bool recordRecent,
+    bool syncUrl = true,
   }) async {
     final trimmed = rawQuery.trim();
     if (trimmed.isEmpty) return;
 
+    if (syncUrl) {
+      _syncSearchBrowserUrl(trimmed);
+    }
     final gen = ++_searchGeneration;
     setState(() => _isSearching = true);
 
@@ -709,6 +771,8 @@ class _SearchScreenState extends State<SearchScreen> {
     });
     if (_searchController.text.trim().isNotEmpty) {
       _executeSearch(_searchController.text, recordRecent: false);
+    } else {
+      _syncSearchBrowserUrl('');
     }
   }
 
@@ -742,6 +806,8 @@ class _SearchScreenState extends State<SearchScreen> {
     });
     if (_searchController.text.trim().isNotEmpty) {
       _executeSearch(_searchController.text, recordRecent: false);
+    } else {
+      _syncSearchBrowserUrl('');
     }
   }
 

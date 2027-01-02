@@ -10,6 +10,7 @@ import 'package:twelve_stars/logic/reader/reader_selection_controller.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/logic/user_settings_model.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+import 'package:twelve_stars/routing/web_url_sync.dart';
 import 'package:twelve_stars/screens/bible_notes_screen.dart';
 import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/widgets/library/library_reader_modals.dart';
@@ -333,8 +334,44 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     );
   }
 
+  void _syncLibraryBrowserUrl({String? sectionId}) {
+    if (!mounted) return;
+    final sections = _bookData?.sections;
+    final resolvedSectionId =
+        sectionId ??
+        ((sections != null &&
+                _currentSectionIndex >= 0 &&
+                _currentSectionIndex < sections.length)
+            ? sections[_currentSectionIndex].id
+            : null);
+    WebUrlSync.syncRouteLocation(
+      context,
+      AppRoutes.libraryBookPath(
+        widget.bookItem.id,
+        volumeKey: widget.bookItem.isSeries ? _currentVolumeKey : null,
+        sectionId: resolvedSectionId,
+      ),
+      extra: LibraryReaderRouteExtra(
+        bookItem: widget.bookItem,
+        initialAssetPath: _currentAssetPath.isNotEmpty
+            ? _currentAssetPath
+            : widget.initialAssetPath,
+        initialVolumeKey: _currentVolumeKey,
+        initialSectionId: resolvedSectionId,
+        initialSectionIndex: _currentSectionIndex,
+        initialQuestionNumber: widget.initialQuestionNumber,
+        initialItemIndex: widget.initialItemIndex,
+        initialSubIndex: widget.initialSubIndex,
+        initialHighlightText: widget.initialHighlightText,
+        navigationSessionId: widget.navigationSessionId,
+        onFavoriteSaved: widget.onFavoriteSaved,
+      ),
+    );
+  }
+
   Future<void> _loadBookData({
     bool isInitialLoad = false,
+    bool syncUrlAfterLoad = false,
     int initialSectionIndex = 0,
     String? targetSectionId,
     int? targetQuestionNumber,
@@ -425,6 +462,9 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
       _scheduleDisposeController(oldController);
 
       _saveReadingPosition(resolvedIndex);
+      if (syncUrlAfterLoad) {
+        _syncLibraryBrowserUrl();
+      }
       if (targetItemIndex != null ||
           targetQuestionNumber != null ||
           (targetHighlightText != null &&
@@ -509,6 +549,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
     _loadComments();
     _loadBookmarks();
     _loadBookData(
+      syncUrlAfterLoad: true,
       initialSectionIndex: initialSectionIndex,
       targetSectionId: targetSectionId,
       targetQuestionNumber: targetQuestionNumber,
@@ -1177,6 +1218,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
           _selectionController.clear(clearTemporaryHighlight: true);
         });
         _saveReadingPosition(index);
+        _syncLibraryBrowserUrl();
       },
       onItemLongPress: _onItemLongPress,
       onItemTap: _onItemTap,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -10,6 +11,24 @@ import 'package:twelve_stars/logic/prayers.dart';
 import 'package:twelve_stars/logic/time_helper.dart';
 import 'package:twelve_stars/logic/user_settings_controller.dart';
 import 'package:twelve_stars/routing/app_router.dart';
+
+/// App-wide scroll behavior enabling touch, trackpad, and stylus dragging while
+/// intentionally excluding [PointerDeviceKind.mouse] globally so click-and-drag
+/// text selection inside [SelectableText] and [TextField] works natively on
+/// desktop Web. Horizontal carousels, shelves, brackets, and swipe streams opt
+/// in locally via `MouseDragScrollConfiguration`.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.unknown,
+  };
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -130,6 +149,7 @@ class _TwelveStarsAppState extends State<TwelveStarsApp>
 
             return MaterialApp.router(
               title: 'Twelve Stars',
+              scrollBehavior: const AppScrollBehavior(),
               theme: ThemeData(colorScheme: lightScheme, useMaterial3: true),
               darkTheme: ThemeData(colorScheme: darkScheme, useMaterial3: true),
               routerConfig: _router,

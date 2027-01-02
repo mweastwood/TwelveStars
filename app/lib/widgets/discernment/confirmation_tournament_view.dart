@@ -352,6 +352,7 @@ class ConfirmationTournamentView extends StatelessWidget {
                 Expanded(
                   child: SingleChildScrollView(
                     key: ValueKey('summary_${keyPrefix}_${seed.seed}'),
+                    primary: false,
                     child: Text(
                       saint.summary!,
                       style: theme.textTheme.bodyMedium?.copyWith(

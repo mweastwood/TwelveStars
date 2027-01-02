@@ -24,6 +24,7 @@ import 'package:twelve_stars/screens/rosary_screen.dart';
 import 'package:twelve_stars/screens/saints_screen.dart';
 import 'package:twelve_stars/screens/search_screen.dart';
 import 'package:twelve_stars/screens/settings_screen.dart';
+import 'package:twelve_stars/screens/text_sources_screen.dart';
 import 'package:twelve_stars/screens/thematic_quote_browser_screen.dart';
 import 'package:twelve_stars/screens/website_viewer_screen.dart';
 
@@ -48,10 +49,15 @@ class AppRoutes {
   static const String saints = '/saints';
   static const String examination = '/examination';
   static const String discernment = '/discernment';
+  static const String confirmationAlias = '/confirmation';
   static const String settings = '/settings';
+  static const String textSources = '/settings/sources';
 
   static String novenaDetailPath(String novenaId) =>
       '$novenas/${Uri.encodeComponent(novenaId)}';
+
+  static String novenaDayPath(String novenaId, int day) =>
+      '${novenaDetailPath(novenaId)}/day/$day';
 
   static String tabPath(int index) {
     switch (index) {
@@ -707,6 +713,31 @@ GoRouter createAppRouter({
                 novenaId: novenaId,
               );
             },
+            routes: [
+              GoRoute(
+                path: 'day/:day',
+                redirect: (context, state) {
+                  final novenaId = state.pathParameters['novenaId'] ?? '';
+                  final day = int.tryParse(state.pathParameters['day'] ?? '');
+                  if (novenaId.isEmpty) return AppRoutes.novenas;
+                  if (day == null || day < 1 || day > 9) {
+                    return AppRoutes.novenaDetailPath(novenaId);
+                  }
+                  return null;
+                },
+                builder: (context, state) {
+                  final extra = state.extra;
+                  final novenaId = state.pathParameters['novenaId']!;
+                  final day = int.parse(state.pathParameters['day']!);
+                  return NovenaWebDayScreen(
+                    key: ValueKey('$novenaId|$day'),
+                    novena: extra is Novena ? extra : null,
+                    novenaId: novenaId,
+                    day: day,
+                  );
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -727,13 +758,11 @@ GoRouter createAppRouter({
         path: '${AppRoutes.libraryBook}/:bookId',
         redirect: _redirectLibraryBook,
         builder: (context, state) => _buildLibraryReaderFromState(state),
-        routes: [
-          GoRoute(
-            path: ':volumeKey',
-            redirect: _redirectLibraryBook,
-            builder: (context, state) => _buildLibraryReaderFromState(state),
-          ),
-        ],
+      ),
+      GoRoute(
+        path: '${AppRoutes.libraryBook}/:bookId/:volumeKey',
+        redirect: _redirectLibraryBook,
+        builder: (context, state) => _buildLibraryReaderFromState(state),
       ),
       GoRoute(
         path: AppRoutes.libraryThemes,
@@ -749,7 +778,7 @@ GoRouter createAppRouter({
               : null;
           return ThematicQuoteBrowserScreen(
             key: ValueKey(
-              '$themeId|${browserExtra?.curatedPassagesOnly ?? false}|${browserExtra?.customStreamTitle ?? ''}',
+              '${browserExtra?.curatedPassagesOnly ?? false}|${browserExtra?.customStreamTitle ?? ''}',
             ),
             initialThemeId: themeId,
             initialPassage: browserExtra?.initialPassage,
@@ -802,11 +831,19 @@ GoRouter createAppRouter({
         builder: (context, state) => const ConfirmationDiscernmentScreen(),
       ),
       GoRoute(
+        path: AppRoutes.confirmationAlias,
+        redirect: (context, state) => AppRoutes.discernment,
+      ),
+      GoRoute(
         path: AppRoutes.settings,
         builder: (context, state) => const SettingsScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.textSources,
+        builder: (context, state) => const TextSourcesScreen(),
+      ),
     ],
-    errorBuilder: (context, state) => const HomeScreen(selectedTab: 0),
+    onException: (context, state, router) => router.go(AppRoutes.missal),
   );
 }
 
@@ -826,6 +863,25 @@ String? _redirectLibraryBook(BuildContext context, GoRouterState state) {
   final webTarget = bookItem.resolveWebTarget(volumeKey: volumeKey);
   if (webTarget != null) {
     return AppRoutes.libraryWebPath(webTarget.url, title: webTarget.title);
+  }
+  final volumes = bookItem.volumes;
+  final resolvedVolumeKey =
+      target?.volumeKey ??
+      ((volumes != null && volumes.isNotEmpty)
+          ? volumes.first.volumeKey
+          : null);
+  if (bookItem.isSeries &&
+      (volumeKey == null || volumeKey.isEmpty) &&
+      resolvedVolumeKey != null &&
+      resolvedVolumeKey.isNotEmpty) {
+    return AppRoutes.libraryBookPath(
+      bookId,
+      volumeKey: resolvedVolumeKey,
+      sectionId: state.uri.queryParameters['section'],
+      questionNumber: int.tryParse(state.uri.queryParameters['q'] ?? ''),
+      itemIndex: int.tryParse(state.uri.queryParameters['item'] ?? ''),
+      subIndex: int.tryParse(state.uri.queryParameters['sub'] ?? ''),
+    );
   }
   return null;
 }
