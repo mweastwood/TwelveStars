@@ -387,7 +387,7 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: Icon(AppAdaptiveIcons.back(context)),
             tooltip: widget.backTooltip ?? 'Back to library',
             onPressed: () {
               if (Navigator.of(context).canPop()) {
@@ -462,7 +462,7 @@ class _WebsiteViewerScreenState extends State<WebsiteViewerScreen> {
             ),
             PopupMenuButton<String>(
               tooltip: 'More options',
-              icon: const Icon(Icons.more_vert_rounded),
+              icon: Icon(AppAdaptiveIcons.more(context)),
               onSelected: (value) {
                 if (value == 'open_external') {
                   _openInExternalBrowser();

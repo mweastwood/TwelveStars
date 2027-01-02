@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 
@@ -18,16 +19,9 @@ Future<void> showBaltimoreCrossRefSheet({
     LibraryHelper.loadBookData('assets/catechism/json/baltimore_4.json'),
   ]);
 
-  await showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
+  await AppBottomSheet.show<void>(
+    context,
     showDragHandle: false,
-    isDismissible: true,
-    enableDrag: true,
-    backgroundColor: theme.colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (ctx) {
       return DraggableScrollableSheet(
         expand: false,
@@ -39,7 +33,7 @@ Future<void> showBaltimoreCrossRefSheet({
             future: booksFuture,
             builder: (bCtx, snapshot) {
               if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: AppProgressIndicator());
               }
               final vol2 = snapshot.data![0];
               final vol4 = snapshot.data![1];

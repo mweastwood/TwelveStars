@@ -1082,14 +1082,9 @@ Future<void> showVerseFavoritesModal({
 }) async {
   final theme = Theme.of(context);
 
-  await showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
+  await AppBottomSheet.show<void>(
+    context,
     showDragHandle: false,
-    backgroundColor: theme.colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) {
       return StatefulBuilder(
         builder: (sheetCtx, setSheetState) {
@@ -1098,110 +1093,108 @@ Future<void> showVerseFavoritesModal({
             constraints: BoxConstraints(
               maxHeight: mediaQuery.size.height * 0.85,
             ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: _modalSheetPadding(sheetCtx),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _ModalSheetHeader(
-                      icon: Icons.star_rounded,
-                      title: favorites.length > 1
-                          ? 'Favorite Passages for $title'
-                          : 'Favorite Passage for $title',
-                    ),
-                    if (favorites.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24.0),
-                        child: Center(
-                          child: Text(
-                            'No favorite passages found.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+            child: Padding(
+              padding: const EdgeInsets.all(20.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ModalSheetHeader(
+                    icon: Icons.star_rounded,
+                    title: favorites.length > 1
+                        ? 'Favorite Passages for $title'
+                        : 'Favorite Passage for $title',
+                  ),
+                  if (favorites.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24.0),
+                      child: Center(
+                        child: Text(
+                          'No favorite passages found.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      )
-                    else
-                      Flexible(
-                        child: ListView.builder(
-                          shrinkWrap: true,
-                          itemCount: favorites.length,
-                          itemBuilder: (lCtx, index) {
-                            final fav = favorites[index];
-                            final numberingSystem = UserSettingsController
-                                .instance
-                                .value
-                                .bibleNumberingSystem;
-                            final citation =
-                                BibleVerseResolver.formatVerseCitation(
-                                  bookNumber: fav.bookNumber,
-                                  bookName: fav.bookName,
-                                  startChapter: fav.chapter,
-                                  startVerse: fav.startVerse,
-                                  endVerse: fav.endVerse,
-                                  numberingSystem: numberingSystem,
-                                );
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: favorites.length,
+                        itemBuilder: (lCtx, index) {
+                          final fav = favorites[index];
+                          final numberingSystem = UserSettingsController
+                              .instance
+                              .value
+                              .bibleNumberingSystem;
+                          final citation =
+                              BibleVerseResolver.formatVerseCitation(
+                                bookNumber: fav.bookNumber,
+                                bookName: fav.bookName,
+                                startChapter: fav.chapter,
+                                startVerse: fav.startVerse,
+                                endVerse: fav.endVerse,
+                                numberingSystem: numberingSystem,
+                              );
 
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                title: Text(
-                                  citation,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  fav.textPreview,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                trailing: IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    size: 20,
-                                  ),
-                                  color: theme.colorScheme.error,
-                                  onPressed: () async {
-                                    final confirmed =
-                                        await showDeleteConfirmationDialog(
-                                          context: context,
-                                          title: 'Remove Favorite',
-                                          content:
-                                              'Are you sure you want to remove this favorite passage?',
-                                          confirmLabel: 'Remove',
-                                        );
-                                    if (!confirmed) return;
-                                    await AnnotationsRepository.deleteFavoritePassage(
-                                      fav.id,
-                                    );
-                                    if (sheetCtx.mounted) {
-                                      setSheetState(() {
-                                        favorites.removeWhere(
-                                          (f) => f.id == fav.id,
-                                        );
-                                      });
-                                    }
-                                    await onFavoritesChanged();
-                                    if (favorites.isEmpty && ctx.mounted) {
-                                      Navigator.pop(ctx);
-                                    }
-                                  },
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              title: Text(
+                                citation,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.colorScheme.primary,
                                 ),
                               ),
-                            );
-                          },
-                        ),
+                              subtitle: Text(
+                                fav.textPreview,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                ),
+                                tooltip: 'Remove Favorite',
+                                color: theme.colorScheme.error,
+                                onPressed: () async {
+                                  final confirmed =
+                                      await showDeleteConfirmationDialog(
+                                        context: context,
+                                        title: 'Remove Favorite',
+                                        content:
+                                            'Are you sure you want to remove this favorite passage?',
+                                        confirmLabel: 'Remove',
+                                      );
+                                  if (!confirmed) return;
+                                  await AnnotationsRepository.deleteFavoritePassage(
+                                    fav.id,
+                                  );
+                                  if (sheetCtx.mounted) {
+                                    setSheetState(() {
+                                      favorites.removeWhere(
+                                        (f) => f.id == fav.id,
+                                      );
+                                    });
+                                  }
+                                  await onFavoritesChanged();
+                                  if (favorites.isEmpty && ctx.mounted) {
+                                    Navigator.pop(ctx);
+                                  }
+                                },
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
           );
@@ -1217,30 +1210,13 @@ Future<bool> showDeleteConfirmationDialog({
   required String content,
   String confirmLabel = 'Delete',
   String cancelLabel = 'Cancel',
-}) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (ctx) {
-      final theme = Theme.of(ctx);
-      return AlertDialog(
-        title: Text(title),
-        content: Text(content),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(cancelLabel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(confirmLabel),
-          ),
-        ],
-      );
-    },
+}) {
+  return AppDialogs.confirm(
+    context,
+    title: title,
+    message: content,
+    confirmLabel: confirmLabel,
+    cancelLabel: cancelLabel,
+    isDestructive: true,
   );
-  return result ?? false;
 }

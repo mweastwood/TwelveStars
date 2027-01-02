@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_agent_core/flutter_agent_core.dart';
 import 'package:twelve_stars/logic/ai_service_helper.dart';
@@ -520,14 +521,9 @@ class _PrayerCardState extends State<PrayerCard> {
     final originalLangName = resolvedCompareLanguage.name;
     final translatedLangName = resolvedLanguage.name;
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
+    AppBottomSheet.show<void>(
+      context,
       showDragHandle: false,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (context) => TranslationExplainerSheet(
         originalPhrase: originalPhrase,
         translatedPhrase: translatedPhrase,

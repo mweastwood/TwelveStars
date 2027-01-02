@@ -134,30 +134,16 @@ class _ExaminationOfConscienceScreenState
   }
 
   Future<void> _confirmAndErase({required bool showCompletionScreen}) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        scrollable: true,
-        title: const Text('Erase Examination Notes?'),
-        content: const Text(
+    final confirmed = await AppDialogs.confirm(
+      context,
+      title: 'Erase Examination Notes?',
+      message:
           'This permanently deletes all marked responses, personal notes, and '
           'your penance reminder from this device.',
-        ),
-        actions: [
-          TextButton(
-            key: const Key('examination_erase_cancel'),
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('examination_erase_confirm'),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Erase All Notes'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Erase All Notes',
+      isDestructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     try {
       await _controller.eraseAll();
@@ -278,7 +264,7 @@ class _ExaminationOfConscienceScreenState
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Examination of Conscience')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: AppProgressIndicator()),
       );
     }
 

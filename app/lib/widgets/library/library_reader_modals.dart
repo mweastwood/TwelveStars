@@ -291,7 +291,7 @@ class _LibraryReaderSearchDialogState
                 autofocus: true,
                 decoration: InputDecoration(
                   hintText: 'Search in book...',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: Icon(AppAdaptiveIcons.search(context)),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear),
@@ -420,254 +420,238 @@ Future<void> showLibraryReaderFavoritesModal({
   final deletingIds = <String>{};
   bool hasPopped = false;
 
-  await showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
+  await AppBottomSheet.show<void>(
+    context,
     showDragHandle: false,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (ctx) {
       return StatefulBuilder(
         builder: (modalContext, setModalState) {
           final theme = Theme.of(modalContext);
-          return SafeArea(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(modalContext).size.height * 0.75,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(modalContext).size.height * 0.75,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.star_rounded,
-                          color: theme.colorScheme.primary,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                  ),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.star_rounded,
+                        color: theme.colorScheme.primary,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
                           ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () {
-                            if (!hasPopped &&
-                                modalContext.mounted &&
-                                (ModalRoute.of(modalContext)?.isCurrent ??
-                                    false)) {
-                              hasPopped = true;
-                              Navigator.of(modalContext).pop();
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                    const Divider(),
-                    Flexible(
-                      child: localBookmarks.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 24),
-                              child: Text(
-                                'No saved favorites for this passage.',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                textAlign: TextAlign.center,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: 'Close',
+                        onPressed: () {
+                          if (!hasPopped &&
+                              modalContext.mounted &&
+                              (ModalRoute.of(modalContext)?.isCurrent ??
+                                  false)) {
+                            hasPopped = true;
+                            Navigator.of(modalContext).pop();
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  Flexible(
+                    child: localBookmarks.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            child: Text(
+                              'No saved favorites for this passage.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
-                            )
-                          : ListView.separated(
-                              shrinkWrap: true,
-                              itemCount: localBookmarks.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 10),
-                              itemBuilder: (itemCtx, index) {
-                                final bookmark = localBookmarks[index];
-                                final isDeleting = deletingIds.contains(
-                                  bookmark.id,
-                                );
-                                final lines = bookmark.textPreview.split('\n');
-                                final hasMultiLine = lines.length > 1;
-                                final firstLine = lines.first.trim();
-                                final headerLine =
-                                    (hasMultiLine && firstLine.isNotEmpty)
-                                    ? firstLine
-                                    : title;
-                                final bodyPreview = hasMultiLine
-                                    ? lines.sublist(1).join('\n').trim()
-                                    : bookmark.textPreview.trim();
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: localBookmarks.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (itemCtx, index) {
+                              final bookmark = localBookmarks[index];
+                              final isDeleting = deletingIds.contains(
+                                bookmark.id,
+                              );
+                              final lines = bookmark.textPreview.split('\n');
+                              final hasMultiLine = lines.length > 1;
+                              final firstLine = lines.first.trim();
+                              final headerLine =
+                                  (hasMultiLine && firstLine.isNotEmpty)
+                                  ? firstLine
+                                  : title;
+                              final bodyPreview = hasMultiLine
+                                  ? lines.sublist(1).join('\n').trim()
+                                  : bookmark.textPreview.trim();
 
-                                return Container(
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: theme
-                                        .colorScheme
-                                        .surfaceContainerHighest
-                                        .withValues(alpha: 0.45),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: theme.colorScheme.outlineVariant
-                                          .withValues(alpha: 0.6),
-                                    ),
+                              return Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: theme
+                                      .colorScheme
+                                      .surfaceContainerHighest
+                                      .withValues(alpha: 0.45),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: theme.colorScheme.outlineVariant
+                                        .withValues(alpha: 0.6),
                                   ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            headerLine,
+                                            style: theme.textTheme.labelLarge
+                                                ?.copyWith(
+                                                  color:
+                                                      theme.colorScheme.primary,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                          ),
+                                          if (bodyPreview.isNotEmpty) ...[
+                                            const SizedBox(height: 6),
                                             Text(
-                                              headerLine,
-                                              style: theme.textTheme.labelLarge
-                                                  ?.copyWith(
-                                                    color: theme
-                                                        .colorScheme
-                                                        .primary,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
+                                              bodyPreview,
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(height: 1.45),
+                                              maxLines: 6,
+                                              overflow: TextOverflow.ellipsis,
                                             ),
-                                            if (bodyPreview.isNotEmpty) ...[
-                                              const SizedBox(height: 6),
-                                              Text(
-                                                bodyPreview,
-                                                style: theme
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(height: 1.45),
-                                                maxLines: 6,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ],
                                           ],
-                                        ),
+                                        ],
                                       ),
-                                      IconButton(
-                                        icon: Icon(
-                                          Icons.delete_outline,
-                                          color: theme.colorScheme.error,
-                                          size: 20,
-                                        ),
-                                        tooltip: 'Remove Favorite',
-                                        onPressed: isDeleting
-                                            ? null
-                                            : () async {
-                                                if (deletingIds.contains(
-                                                  bookmark.id,
-                                                )) {
-                                                  return;
-                                                }
-                                                deletingIds.add(bookmark.id);
-                                                if (modalContext.mounted) {
-                                                  setModalState(() {});
-                                                }
-                                                var deleteFailed = false;
-                                                var deleted = false;
-                                                try {
-                                                  final confirmed =
-                                                      await showDeleteConfirmationDialog(
-                                                        context: modalContext,
-                                                        title:
-                                                            'Remove Favorite',
-                                                        content:
-                                                            'Are you sure you want to remove this saved favorite?',
-                                                        confirmLabel: 'Remove',
-                                                      );
-                                                  if (confirmed) {
-                                                    final parsedId =
-                                                        int.tryParse(
-                                                          bookmark.id,
-                                                        );
-                                                    if (parsedId != null) {
-                                                      await AnnotationsRepository.deleteLibraryBookmark(
-                                                        parsedId,
-                                                      );
-                                                      localBookmarks
-                                                          .removeWhere(
-                                                            (b) =>
-                                                                b.id ==
-                                                                bookmark.id,
-                                                          );
-                                                      await onFavoritesChanged();
-                                                      deleted = true;
-                                                    }
-                                                  }
-                                                } catch (_) {
-                                                  deleteFailed = true;
-                                                } finally {
-                                                  deletingIds.remove(
+                                    ),
+                                    IconButton(
+                                      icon: Icon(
+                                        Icons.delete_outline,
+                                        color: theme.colorScheme.error,
+                                        size: 20,
+                                      ),
+                                      tooltip: 'Remove Favorite',
+                                      onPressed: isDeleting
+                                          ? null
+                                          : () async {
+                                              if (deletingIds.contains(
+                                                bookmark.id,
+                                              )) {
+                                                return;
+                                              }
+                                              deletingIds.add(bookmark.id);
+                                              if (modalContext.mounted) {
+                                                setModalState(() {});
+                                              }
+                                              var deleteFailed = false;
+                                              var deleted = false;
+                                              try {
+                                                final confirmed =
+                                                    await showDeleteConfirmationDialog(
+                                                      context: modalContext,
+                                                      title: 'Remove Favorite',
+                                                      content:
+                                                          'Are you sure you want to remove this saved favorite?',
+                                                      confirmLabel: 'Remove',
+                                                    );
+                                                if (confirmed) {
+                                                  final parsedId = int.tryParse(
                                                     bookmark.id,
                                                   );
-                                                }
-
-                                                if (!modalContext.mounted) {
-                                                  return;
-                                                }
-                                                if (deleteFailed) {
-                                                  setModalState(() {});
-                                                  AppSnackBar.showError(
-                                                    modalContext,
-                                                    content: const Text(
-                                                      'Could not remove favorite. Please try again.',
-                                                    ),
-                                                    duration: const Duration(
-                                                      seconds: 2,
-                                                    ),
-                                                  );
-                                                  return;
-                                                }
-                                                if (deleted &&
-                                                    localBookmarks.isEmpty) {
-                                                  if (!hasPopped &&
-                                                      (ModalRoute.of(
-                                                            modalContext,
-                                                          )?.isCurrent ??
-                                                          false)) {
-                                                    hasPopped = true;
-                                                    Navigator.of(
-                                                      modalContext,
-                                                    ).pop();
-                                                  } else {
-                                                    setModalState(() {});
+                                                  if (parsedId != null) {
+                                                    await AnnotationsRepository.deleteLibraryBookmark(
+                                                      parsedId,
+                                                    );
+                                                    localBookmarks.removeWhere(
+                                                      (b) =>
+                                                          b.id == bookmark.id,
+                                                    );
+                                                    await onFavoritesChanged();
+                                                    deleted = true;
                                                   }
+                                                }
+                                              } catch (_) {
+                                                deleteFailed = true;
+                                              } finally {
+                                                deletingIds.remove(bookmark.id);
+                                              }
+
+                                              if (!modalContext.mounted) {
+                                                return;
+                                              }
+                                              if (deleteFailed) {
+                                                setModalState(() {});
+                                                AppSnackBar.showError(
+                                                  modalContext,
+                                                  content: const Text(
+                                                    'Could not remove favorite. Please try again.',
+                                                  ),
+                                                  duration: const Duration(
+                                                    seconds: 2,
+                                                  ),
+                                                );
+                                                return;
+                                              }
+                                              if (deleted &&
+                                                  localBookmarks.isEmpty) {
+                                                if (!hasPopped &&
+                                                    (ModalRoute.of(
+                                                          modalContext,
+                                                        )?.isCurrent ??
+                                                        false)) {
+                                                  hasPopped = true;
+                                                  Navigator.of(
+                                                    modalContext,
+                                                  ).pop();
                                                 } else {
                                                   setModalState(() {});
                                                 }
-                                              },
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                ),
+                                              } else {
+                                                setModalState(() {});
+                                              }
+                                            },
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
               ),
             ),
           );
@@ -730,7 +714,9 @@ PreferredSizeWidget buildLibraryReaderAppBar({
         IconButton(icon: const Icon(Icons.clear), onPressed: onClearSearch)
       else ...[
         IconButton(
-          icon: const Icon(Icons.search),
+          icon: Builder(
+            builder: (context) => Icon(AppAdaptiveIcons.search(context)),
+          ),
           tooltip: 'Search in Book',
           onPressed: onStartSearch,
         ),
@@ -755,7 +741,10 @@ PreferredSizeWidget buildLibraryReaderAppBar({
     ],
     leading: isSearching
         ? IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: Builder(
+              builder: (context) => Icon(AppAdaptiveIcons.back(context)),
+            ),
+            tooltip: 'Close search',
             onPressed: onCloseSearch,
           )
         : null,

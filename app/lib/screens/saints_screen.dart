@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/saint_database.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
@@ -103,7 +104,7 @@ class _SaintsScreenState extends State<SaintsScreen> {
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Communion of Saints')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: AppProgressIndicator()),
       );
     }
 

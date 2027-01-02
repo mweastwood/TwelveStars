@@ -140,7 +140,7 @@ class _ExaminationQuestionsViewState extends State<ExaminationQuestionsView> {
         leading: IconButton(
           key: const Key('examination_back_to_hub_button'),
           tooltip: 'Back to Hub',
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(AppAdaptiveIcons.back(context)),
           onPressed: widget.onBackToHub,
         ),
         title: Text(

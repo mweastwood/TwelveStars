@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/liturgical_calendar.dart';
 import 'package:twelve_stars/logic/prayers.dart';
@@ -363,7 +364,7 @@ class MissalSaintFeastCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Icon(
-                    Icons.chevron_right,
+                    AppAdaptiveIcons.chevronRight(context),
                     size: 20,
                     color: theme.colorScheme.onSurfaceVariant.withValues(
                       alpha: 0.6,

@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/saint_models.dart';
 import 'package:twelve_stars/theme/app_theme_tokens.dart';
@@ -61,7 +62,7 @@ class SaintsFilterHeader extends StatelessWidget {
             controller: searchController,
             decoration: InputDecoration(
               hintText: 'Search saints by name, patronage, nationality...',
-              prefixIcon: const Icon(Icons.search, size: 20),
+              prefixIcon: Icon(AppAdaptiveIcons.search(context), size: 20),
               prefixIconConstraints: const BoxConstraints(
                 minWidth: 40,
                 minHeight: 36,

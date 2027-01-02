@@ -228,7 +228,7 @@ class _NovenaDetailScreenState extends State<NovenaDetailScreen> {
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: Text(widget.novena?.title ?? 'Novena')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: AppProgressIndicator()),
       );
     }
     final novena = _novena;
@@ -1190,7 +1190,7 @@ class _NovenaWebDayScreenState extends State<NovenaWebDayScreen> {
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: Text('Novena · Day ${widget.day}')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: AppProgressIndicator()),
       );
     }
 

@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../logic/bible_translation_info.dart';
 import 'bible_approval_badge.dart';
@@ -126,10 +127,12 @@ class BibleTranslationItemCard extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.amber.withValues(alpha: 0.15),
+                        color: theme.semanticColors.warningContainer,
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: Colors.amber.shade700.withValues(alpha: 0.5),
+                          color: theme.semanticColors.warning.withValues(
+                            alpha: 0.5,
+                          ),
                         ),
                       ),
                       child: Row(
@@ -138,13 +141,13 @@ class BibleTranslationItemCard extends StatelessWidget {
                           Icon(
                             Icons.history_edu,
                             size: 14,
-                            color: Colors.amber.shade900,
+                            color: theme.semanticColors.onWarningContainer,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             'OT Only',
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: Colors.amber.shade900,
+                              color: theme.semanticColors.onWarningContainer,
                               fontWeight: FontWeight.bold,
                             ),
                           ),

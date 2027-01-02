@@ -207,7 +207,7 @@ class ConfirmationBracketView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: isWinner
-            ? Colors.amber.withValues(alpha: 0.15)
+            ? theme.semanticColors.warningContainer
             : Colors.transparent,
       ),
       alignment: Alignment.center,
@@ -238,14 +238,18 @@ class ConfirmationBracketView extends StatelessWidget {
                 color: isLoser
                     ? theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
                     : isWinner
-                    ? Colors.amber.shade900
+                    ? theme.semanticColors.onWarningContainer
                     : theme.colorScheme.onSurface,
                 decoration: isLoser ? TextDecoration.lineThrough : null,
               ),
             ),
           ),
           if (isWinner)
-            const Icon(Icons.check_circle, color: Colors.amber, size: 14),
+            Icon(
+              Icons.check_circle,
+              color: theme.semanticColors.warning,
+              size: 14,
+            ),
         ],
       ),
     );
@@ -311,17 +315,20 @@ class ConfirmationBracketView extends StatelessWidget {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.15),
-                    border: Border.all(color: Colors.amber, width: 2),
+                    color: theme.semanticColors.warningContainer,
+                    border: Border.all(
+                      color: theme.semanticColors.warning,
+                      width: 2,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.emoji_events,
-                        color: Colors.amber,
+                        color: theme.semanticColors.warning,
                         size: 30,
                       ),
                       const SizedBox(height: 4),
@@ -330,7 +337,7 @@ class ConfirmationBracketView extends StatelessWidget {
                         style: theme.textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1.2,
-                          color: Colors.amber.shade900,
+                          color: theme.semanticColors.onWarningContainer,
                           fontSize: 11,
                         ),
                       ),

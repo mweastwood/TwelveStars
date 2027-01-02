@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:twelve_stars/logic/easter_eggs/easter_egg_models.dart';
@@ -185,34 +186,17 @@ class _RosaryScreenState extends State<RosaryScreen>
     if (_isFinishDialogOpen) return;
     _isFinishDialogOpen = true;
     try {
-      await showDialog<void>(
-        context: context,
-        builder: (context) {
-          final theme = Theme.of(context);
-          return AlertDialog(
-            icon: Icon(
-              Icons.check_circle_outline,
-              size: 48,
-              color: theme.colorScheme.primary,
-            ),
-            title: const Text('Rosary Completed'),
-            content: const Text(
-              'May the peace of the Lord be with you. You have completed the Rosary.',
-              textAlign: TextAlign.center,
-            ),
-            actionsAlignment: MainAxisAlignment.center,
-            actions: [
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  _resetRosary();
-                },
-                child: const Text('Amen'),
-              ),
-            ],
-          );
-        },
+      await AppDialogs.alert(
+        context,
+        title: 'Rosary Completed',
+        message:
+            'May the peace of the Lord be with you. You have completed the Rosary.',
+        okLabel: 'Amen',
+        barrierDismissible: false,
       );
+      if (mounted) {
+        _resetRosary();
+      }
     } finally {
       _isFinishDialogOpen = false;
     }

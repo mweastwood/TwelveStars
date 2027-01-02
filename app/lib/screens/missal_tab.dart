@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -464,7 +465,7 @@ class MissalTabState extends State<MissalTab>
     final theme = Theme.of(context);
 
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: AppProgressIndicator());
     }
 
     if (_error != null) {
@@ -674,8 +675,9 @@ class MissalTabState extends State<MissalTab>
                             return const Padding(
                               padding: EdgeInsets.symmetric(vertical: 20.0),
                               child: Center(
-                                child: CircularProgressIndicator(
+                                child: AppProgressIndicator(
                                   strokeWidth: 2,
+                                  cupertinoRadius: 8,
                                 ),
                               ),
                             );

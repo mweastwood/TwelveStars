@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -235,12 +236,12 @@ void main() {
 
       final switchFinder = find.byKey(const Key('settings_rosary_switch'));
       expect(switchFinder, findsOneWidget);
-      expect(tester.widget<Switch>(switchFinder).value, isFalse);
+      expect(tester.widget<AppSwitch>(switchFinder).value, isFalse);
 
       await tester.tap(switchFinder);
       await tester.pumpAndSettle();
 
-      expect(tester.widget<Switch>(switchFinder).value, isTrue);
+      expect(tester.widget<AppSwitch>(switchFinder).value, isTrue);
       expect(PrayerDatabase.mockSettings!.rosaryReminderEnabled, isTrue);
 
       PrayerDatabase.mockSettings = null;
@@ -295,12 +296,12 @@ void main() {
       );
       await tester.scrollUntilVisible(novenaSwitch, 500);
       expect(novenaSwitch, findsOneWidget);
-      expect(tester.widget<Switch>(novenaSwitch).value, isFalse);
+      expect(tester.widget<AppSwitch>(novenaSwitch).value, isFalse);
 
       await tester.tap(novenaSwitch);
       await tester.pumpAndSettle();
 
-      expect(tester.widget<Switch>(novenaSwitch).value, isTrue);
+      expect(tester.widget<AppSwitch>(novenaSwitch).value, isTrue);
       expect(PrayerDatabase.mockSettings!.novenaReminderEnabled, isTrue);
 
       PrayerDatabase.mockSettings = null;

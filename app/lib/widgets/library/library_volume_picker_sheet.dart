@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 
@@ -132,7 +133,9 @@ class LibraryVolumePickerSheet extends StatelessWidget {
                       )
                     : null,
                 trailing: Icon(
-                  vol.isWeb ? Icons.open_in_new_rounded : Icons.chevron_right,
+                  vol.isWeb
+                      ? Icons.open_in_new_rounded
+                      : AppAdaptiveIcons.chevronRight(ctx),
                   color: theme.colorScheme.onSurfaceVariant,
                   size: vol.isWeb ? 18 : 20,
                 ),

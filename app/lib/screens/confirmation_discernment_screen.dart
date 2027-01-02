@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/confirmation_discernment.dart';
@@ -363,7 +364,7 @@ class _ConfirmationDiscernmentScreenState
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Confirmation Discernment')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: AppProgressIndicator()),
       );
     }
 

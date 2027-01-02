@@ -175,7 +175,7 @@ class _ConfessionGuideViewState extends State<ConfessionGuideView> {
         leading: IconButton(
           key: const Key('confession_guide_back_button'),
           tooltip: 'Back to Hub',
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(AppAdaptiveIcons.back(context)),
           onPressed: widget.onBackToHub,
         ),
         title: const Text('Confession Guide'),
