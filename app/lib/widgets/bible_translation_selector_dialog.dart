@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import '../logic/bible_translation_info.dart';
 import 'bible/bible_translation_item_card.dart';
@@ -333,7 +334,7 @@ class _BibleTranslationSelectorDialogState
             TextField(
               decoration: InputDecoration(
                 hintText: 'Search by translation name, language, origin...',
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: Icon(AppAdaptiveIcons.search(context)),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear),

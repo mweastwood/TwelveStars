@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/library_database.dart';
 import 'package:twelve_stars/widgets/library/library_book_card.dart';
@@ -57,7 +58,9 @@ class LibrarySearchResultsView extends StatelessWidget {
         if (isLoading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 24.0),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            child: Center(
+              child: AppProgressIndicator(strokeWidth: 2, cupertinoRadius: 8),
+            ),
           )
         else if (results.isEmpty)
           Card(

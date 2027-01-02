@@ -1133,7 +1133,7 @@ class _LibraryReaderScreenState extends State<LibraryReaderScreen>
                 ),
               Expanded(
                 child: _isLoading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(child: AppProgressIndicator())
                     : _error != null
                     ? Center(
                         child: Padding(

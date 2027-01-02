@@ -234,7 +234,7 @@ class _CoreReaderShellState extends State<CoreReaderShell> {
     if (_loading || doc == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Loading...')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: AppProgressIndicator()),
       );
     }
 
@@ -318,9 +318,7 @@ class _CoreReaderShellState extends State<CoreReaderShell> {
                         }
                         if (!snapshot.hasData ||
                             !_loadedSections.containsKey(pageIndex)) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
+                          return const Center(child: AppProgressIndicator());
                         }
                         final section = _loadedSections[pageIndex]!;
                         final isCurrentPage = pageIndex == _currentSectionIndex;

@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/user_settings_model.dart';
 
@@ -25,11 +26,8 @@ class ReaderTextOptionsSheet extends StatefulWidget {
     double maxFontSize = kMaxReaderFontSize,
     int? divisions = kReaderFontSizeDivisions,
   }) {
-    return showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    return AppBottomSheet.show<void>(
+      context,
       builder: (context) {
         return ReaderTextOptionsSheet(
           fontSize: fontSize,
@@ -101,7 +99,7 @@ class _ReaderTextOptionsSheetState extends State<ReaderTextOptionsSheet> {
               ),
             ],
           ),
-          Slider(
+          AppSlider(
             value: _currentFontSize,
             min: widget.minFontSize,
             max: widget.maxFontSize,

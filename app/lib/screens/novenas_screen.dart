@@ -1,4 +1,7 @@
+import 'dart:async' show unawaited;
+
 import 'package:go_router/go_router.dart';
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/notification_service.dart';
 import 'package:twelve_stars/logic/novenas/novena_calendar.dart';
@@ -118,98 +121,99 @@ class _NovenasScreenState extends State<NovenasScreen>
     int hour = settings.novenaReminderHour;
     int minute = settings.novenaReminderMinute;
 
-    await showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    await AppBottomSheet.show<void>(
+      context,
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             final theme = Theme.of(ctx);
-            return SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.notifications_active_outlined,
-                          color: theme.colorScheme.primary,
+            Future<void> toggleEnabled(bool val) async {
+              if (ctx.mounted) {
+                setSheetState(() => enabled = val);
+              }
+              final updated = await UserSettingsController.instance.mutate(
+                (s) => s.novenaReminderEnabled = val,
+              );
+              await NotificationService.syncNovenaNotification(updated);
+            }
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.notifications_active_outlined,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Daily Novena Reminder',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Daily Novena Reminder',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    SwitchListTile(
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  MergeSemantics(
+                    child: ListTile(
                       key: const Key('novenas_reminder_sheet_switch'),
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Remind me daily'),
                       subtitle: const Text(
                         'Sent while you have an active novena',
                       ),
-                      value: enabled,
-                      onChanged: (val) async {
-                        if (ctx.mounted) {
-                          setSheetState(() => enabled = val);
-                        }
-                        final updated = await UserSettingsController.instance
-                            .mutate((s) => s.novenaReminderEnabled = val);
-                        await NotificationService.syncNovenaNotification(
-                          updated,
-                        );
-                      },
-                    ),
-                    if (enabled) ...[
-                      const Divider(),
-                      ListTile(
-                        key: const Key('novenas_reminder_sheet_time_tile'),
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.schedule_rounded),
-                        title: const Text('Reminder time'),
-                        trailing: ActionChip(
-                          key: const Key('novenas_reminder_sheet_time_button'),
-                          label: Text(_formatReminderTime(hour, minute)),
-                          onPressed: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: TimeOfDay(
-                                hour: hour,
-                                minute: minute,
-                              ),
-                            );
-                            if (picked == null) return;
-                            if (ctx.mounted) {
-                              setSheetState(() {
-                                hour = picked.hour;
-                                minute = picked.minute;
-                              });
-                            }
-                            final updated = await UserSettingsController
-                                .instance
-                                .mutate((s) {
-                                  s.novenaReminderHour = picked.hour;
-                                  s.novenaReminderMinute = picked.minute;
-                                });
-                            await NotificationService.syncNovenaNotification(
-                              updated,
-                            );
-                          },
+                      trailing: ExcludeFocus(
+                        child: AppSwitch(
+                          value: enabled,
+                          onChanged: toggleEnabled,
                         ),
                       ),
-                    ],
+                      onTap: () {
+                        unawaited(AppHaptics.lightImpact());
+                        toggleEnabled(!enabled);
+                      },
+                    ),
+                  ),
+                  if (enabled) ...[
+                    const Divider(),
+                    ListTile(
+                      key: const Key('novenas_reminder_sheet_time_tile'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.schedule_rounded),
+                      title: const Text('Reminder time'),
+                      trailing: ActionChip(
+                        key: const Key('novenas_reminder_sheet_time_button'),
+                        label: Text(_formatReminderTime(hour, minute)),
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: TimeOfDay(hour: hour, minute: minute),
+                          );
+                          if (picked == null) return;
+                          if (ctx.mounted) {
+                            setSheetState(() {
+                              hour = picked.hour;
+                              minute = picked.minute;
+                            });
+                          }
+                          final updated = await UserSettingsController.instance
+                              .mutate((s) {
+                                s.novenaReminderHour = picked.hour;
+                                s.novenaReminderMinute = picked.minute;
+                              });
+                          await NotificationService.syncNovenaNotification(
+                            updated,
+                          );
+                        },
+                      ),
+                    ),
                   ],
-                ),
+                ],
               ),
             );
           },
@@ -291,7 +295,7 @@ class _NovenasScreenState extends State<NovenasScreen>
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: AppProgressIndicator())
           : _error != null
           ? Center(child: Text(_error!))
           : ValueListenableBuilder<Map<String, NovenaProgress>>(

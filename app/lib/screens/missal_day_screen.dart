@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
@@ -204,7 +205,7 @@ class _MissalDayScreenState extends State<MissalDayScreen>
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: Icon(AppAdaptiveIcons.back(context)),
             tooltip: 'Back',
             onPressed: _handleExit,
           ),

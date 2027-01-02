@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/reader/reader_models.dart';
 import 'package:twelve_stars/widgets/reader/library_ribbons_widget.dart';
@@ -27,15 +28,9 @@ class ReaderTocBottomSheet extends StatelessWidget {
     required int currentSectionIndex,
     required ValueChanged<int> onSectionSelected,
   }) {
-    final theme = Theme.of(context);
-    return showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
+    return AppBottomSheet.show<void>(
+      context,
       showDragHandle: false,
-      backgroundColor: theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (context) {
         return DraggableScrollableSheet(
           expand: false,

@@ -307,7 +307,12 @@ void main() {
 
         // Confirm dialog erases everything and transitions to Go in Peace screen.
         expect(find.text('Erase Examination Notes?'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('examination_erase_confirm')));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.widgetWithText(FilledButton, 'Erase All Notes'),
+          ),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('Go in Peace'), findsWidgets);
@@ -560,7 +565,12 @@ void main() {
         expect(find.byType(AlertDialog), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        await tester.tap(find.byKey(const Key('examination_erase_confirm')));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.widgetWithText(FilledButton, 'Erase All Notes'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Go in Peace'), findsWidgets);
         expect(tester.takeException(), isNull);

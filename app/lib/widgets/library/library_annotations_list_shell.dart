@@ -104,7 +104,7 @@ class _LibraryAnnotationsListShellState<T>
     final theme = Theme.of(context);
 
     if (widget.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: AppProgressIndicator());
     }
     if (widget.items.isEmpty) {
       return Center(

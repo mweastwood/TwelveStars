@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_citation_parser.dart';
 import 'package:twelve_stars/logic/bible_database.dart';
@@ -122,15 +123,12 @@ Future<void> showLibraryScriptureModal({
   bool hasScrolledToInitialTarget = false;
   final GlobalKey targetVerseKey = GlobalKey();
 
-  await showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
+  await AppBottomSheet.show<void>(
+    context,
     showDragHandle: false,
-    isDismissible: true,
-    enableDrag: true,
-    backgroundColor: Colors.transparent,
     builder: (ctx) {
       return DraggableScrollableSheet(
+        expand: false,
         initialChildSize: 0.65,
         minChildSize: 0.4,
         maxChildSize: 0.9,
@@ -146,7 +144,7 @@ Future<void> showLibraryScriptureModal({
                       top: Radius.circular(24),
                     ),
                   ),
-                  child: const Center(child: CircularProgressIndicator()),
+                  child: const Center(child: AppProgressIndicator()),
                 );
               }
 

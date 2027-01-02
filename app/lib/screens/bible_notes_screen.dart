@@ -1166,7 +1166,7 @@ class _BibleNotesScreenState extends State<BibleNotesScreen>
           // 2. Main Content
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: AppProgressIndicator())
                 : cards.isEmpty
                 ? _buildEmptyState(theme)
                 : isWide

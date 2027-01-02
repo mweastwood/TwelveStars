@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_agent_core/flutter_agent_core.dart';
@@ -180,7 +181,7 @@ class _AiGenerationSheetState extends State<AiGenerationSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const CircularProgressIndicator(),
+              const AppProgressIndicator(),
               const SizedBox(height: 16),
               Text(
                 _status == AiCoreStatus.downloading

@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -224,7 +226,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: _loading || _settings == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: AppProgressIndicator())
           : ListView(
               children: [
                 ListTile(
@@ -273,13 +275,12 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ),
                 ),
                 const Divider(),
-                SwitchListTile(
-                  key: const Key('settings_haptics_tile'),
-                  secondary: const Icon(Icons.vibration),
-                  title: const Text('Haptic Feedback'),
-                  subtitle: const Text(
-                    'Vibrate during Rosary navigation and bead interactions',
-                  ),
+                _buildSwitchTile(
+                  tileKey: const Key('settings_haptics_tile'),
+                  icon: Icons.vibration,
+                  title: 'Haptic Feedback',
+                  subtitle:
+                      'Vibrate during Rosary navigation and bead interactions',
                   value: _settings!.hapticsEnabled,
                   onChanged: _updateHaptics,
                 ),
@@ -294,24 +295,22 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                   ),
                 ),
-                SwitchListTile(
-                  key: const Key('settings_sunday_notifications_tile'),
-                  secondary: const Icon(Icons.calendar_today),
-                  title: const Text('Sunday Liturgical Notification'),
-                  subtitle: const Text(
-                    'Weekly Sunday morning reminder with current liturgical season and color accent',
-                  ),
+                _buildSwitchTile(
+                  tileKey: const Key('settings_sunday_notifications_tile'),
+                  icon: Icons.calendar_today,
+                  title: 'Sunday Liturgical Notification',
+                  subtitle:
+                      'Weekly Sunday morning reminder with current liturgical season and color accent',
                   value: _settings!.sundayNotificationsEnabled,
                   onChanged: _updateSundayNotifications,
                 ),
                 const Divider(),
-                SwitchListTile(
-                  key: const Key('settings_angelus_tile'),
-                  secondary: const Icon(Icons.notifications_active),
-                  title: const Text('The Angelus / Regina Caeli'),
-                  subtitle: const Text(
-                    'Traditional devotion (switches to Regina Caeli during Easter)',
-                  ),
+                _buildSwitchTile(
+                  tileKey: const Key('settings_angelus_tile'),
+                  icon: Icons.notifications_active,
+                  title: 'The Angelus / Regina Caeli',
+                  subtitle:
+                      'Traditional devotion (switches to Regina Caeli during Easter)',
                   value: _settings!.angelusReminderEnabled,
                   onChanged: _updateAngelusEnabled,
                 ),
@@ -455,6 +454,31 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
     );
   }
+
+  Widget _buildSwitchTile({
+    required Key tileKey,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return MergeSemantics(
+      child: ListTile(
+        key: tileKey,
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: ExcludeFocus(
+          child: AppSwitch(value: value, onChanged: onChanged),
+        ),
+        onTap: () {
+          unawaited(AppHaptics.lightImpact());
+          onChanged(!value);
+        },
+      ),
+    );
+  }
 }
 
 class _TimedReminderTile extends StatelessWidget {
@@ -521,7 +545,11 @@ class _TimedReminderTile extends StatelessWidget {
                 }
               },
             ),
-          Switch(key: switchKey, value: enabled, onChanged: onEnabledChanged),
+          AppSwitch(
+            key: switchKey,
+            value: enabled,
+            onChanged: onEnabledChanged,
+          ),
         ],
       ),
     );

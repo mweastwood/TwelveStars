@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/thematic_database.dart';
 
@@ -24,13 +25,9 @@ class LibraryThematicShelf extends StatelessWidget {
 
   void _showAllThemesPicker(BuildContext context) {
     final theme = Theme.of(context);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
+    AppBottomSheet.show<void>(
+      context,
       showDragHandle: false,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) {
         return DraggableScrollableSheet(
           initialChildSize: 0.75,
@@ -109,7 +106,7 @@ class LibraryThematicShelf extends StatelessWidget {
                               style: theme.textTheme.bodyMedium,
                             ),
                             trailing: Icon(
-                              Icons.chevron_right,
+                              AppAdaptiveIcons.chevronRight(ctx),
                               size: 18,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

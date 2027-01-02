@@ -1,6 +1,7 @@
 import 'dart:ui' show PointerDeviceKind;
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoAlertDialog, CupertinoIcons, CupertinoSlider, CupertinoSwitch;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
@@ -25,6 +26,9 @@ import 'package:twelve_stars/screens/website_viewer_screen.dart';
 import 'package:twelve_stars/widgets/anima_christi_sheet.dart';
 import 'package:twelve_stars/widgets/conscience/examination_hub_view.dart';
 import 'package:twelve_stars/widgets/discernment/confirmation_tournament_view.dart';
+import 'package:twelve_stars/widgets/reader/bible_verse_modals.dart';
+import 'package:twelve_stars/widgets/reader/reader_text_options_sheet.dart';
+import 'package:twelve_stars/widgets/saint_card.dart';
 import 'package:twelve_stars/widgets/saints/saints_sort_sheet.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -665,6 +669,154 @@ void main() {
           expect(find.byIcon(Icons.arrow_back), findsOneWidget);
           expect(find.byIcon(CupertinoIcons.back), findsNothing);
         }
+      },
+    );
+
+    testWidgets(
+      'showDeleteConfirmationDialog renders CupertinoAlertDialog and resolves confirm/cancel on iOS',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        bool? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => FilledButton(
+                  onPressed: () async {
+                    result = await showDeleteConfirmationDialog(
+                      context: context,
+                      title: 'Delete Note?',
+                      content: 'This removes the note permanently.',
+                    );
+                  },
+                  child: const Text('Trigger Delete'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Trigger Delete'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(result, isFalse);
+
+        await tester.tap(find.text('Trigger Delete'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+        expect(result, isTrue);
+      },
+    );
+
+    testWidgets(
+      'ReaderTextOptionsSheet renders glass AppBottomSheet and CupertinoSlider on iOS',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        double latestSize = 18.0;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => FilledButton(
+                  onPressed: () => ReaderTextOptionsSheet.show(
+                    context,
+                    fontSize: latestSize,
+                    onFontSizeChanged: (v) => latestSize = v,
+                  ),
+                  child: const Text('Text Options'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Text Options'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('app_bottom_sheet_glass_surface')),
+          findsOneWidget,
+        );
+        expect(find.byType(CupertinoSlider), findsOneWidget);
+        expect(find.byType(Slider), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'SettingsScreen renders CupertinoSwitch and WebsiteViewerScreen/SaintCard use Cupertino icons on iOS',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        UserSettingsController.instance.resetForTesting();
+        PrayerDatabase.mockSettings = UserSettings(
+          rosaryReminderEnabled: false,
+          novenaReminderEnabled: false,
+        );
+        addTearDown(() {
+          PrayerDatabase.mockSettings = null;
+          UserSettingsController.instance.resetForTesting();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: const SettingsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final novenaSwitch = find.byKey(
+          const Key('settings_novena_reminder_switch'),
+        );
+        await tester.scrollUntilVisible(novenaSwitch, 400);
+        expect(
+          find.descendant(
+            of: novenaSwitch,
+            matching: find.byType(CupertinoSwitch),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(Switch), findsNothing);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: const WebsiteViewerScreen(
+              title: 'Vatican Archive',
+              url: 'https://www.vatican.va',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byIcon(CupertinoIcons.back), findsOneWidget);
+        expect(find.byIcon(CupertinoIcons.ellipsis), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FundamentalsTheme.light(seedColor: const Color(0xFF1E3A8A)),
+            home: Scaffold(
+              body: SaintCard(
+                saint: const Saint(
+                  id: 'st-joseph',
+                  name: 'St. Joseph',
+                  feastDay: 'March 19',
+                  profession: 'Carpenter',
+                  nationality: 'Israel',
+                  patronage: 'Fathers and workers',
+                ),
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byIcon(CupertinoIcons.forward), findsOneWidget);
+        expect(find.byIcon(Icons.chevron_right), findsNothing);
       },
     );
   });

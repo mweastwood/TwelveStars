@@ -57,20 +57,23 @@ class ConfirmationChampionView extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Colors.amber.shade100.withValues(alpha: 0.8),
+                      theme.semanticColors.warningContainer,
                       theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.amber.shade600, width: 2),
+                  border: Border.all(
+                    color: theme.semanticColors.warning,
+                    width: 2,
+                  ),
                 ),
                 child: Column(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.emoji_events,
-                      color: Colors.amber,
+                      color: theme.semanticColors.warning,
                       size: 56,
                     ),
                     const SizedBox(height: 8),
@@ -79,7 +82,7 @@ class ConfirmationChampionView extends StatelessWidget {
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.3,
-                        color: Colors.amber.shade900,
+                        color: theme.semanticColors.onWarningContainer,
                       ),
                     ),
                     const SizedBox(height: 6),

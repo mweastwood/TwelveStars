@@ -388,14 +388,9 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     if (_isOpeningModal) return;
     _isOpeningModal = true;
     try {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
+      await AppBottomSheet.show<void>(
+        context,
         showDragHandle: false,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
         builder: (sheetCtx) => _PassageNotesSheet(
           passage: passage,
           initialComments: ThematicBookmarkHelper.commentsForPassage(
@@ -582,13 +577,9 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
     try {
       final saint = await SaintDatabase.getSaintById(saintId);
       if (saint != null && mounted) {
-        await showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
+        await AppBottomSheet.show<void>(
+          context,
           showDragHandle: false,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
           builder: (ctx) => SaintDetailsSheet(saint: saint),
         );
       }
@@ -725,7 +716,7 @@ class _ThematicQuoteBrowserScreenState extends State<ThematicQuoteBrowserScreen>
         : const Color(0xFFFBF8F1);
 
     final bodyContent = _isLoading
-        ? const Center(child: CircularProgressIndicator())
+        ? const Center(child: AppProgressIndicator())
         : _passages.isEmpty
         ? _buildEmptyState(theme)
         : MouseDragScrollConfiguration(
@@ -997,143 +988,139 @@ class _PassageNotesSheetState extends State<_PassageNotesSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            Row(
-              children: [
-                Icon(Icons.edit_note_rounded, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Passage Notes',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+          ),
+          Row(
+            children: [
+              Icon(Icons.edit_note_rounded, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Passage Notes',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 20),
-                  tooltip: 'Close',
-                  onPressed: () {
-                    if (ModalRoute.of(context)?.isCurrent ?? false) {
-                      Navigator.of(context).pop();
-                    }
-                  },
-                ),
-              ],
-            ),
-            Text(
-              widget.passage.sectionTitle.isNotEmpty
-                  ? '${widget.passage.bookTitle} · ${widget.passage.sectionTitle}'
-                  : widget.passage.bookTitle,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 12),
-            if (_errorMessage != null) ...[
-              Text(
-                _errorMessage!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                  fontWeight: FontWeight.w600,
-                ),
+              IconButton(
+                icon: const Icon(Icons.close, size: 20),
+                tooltip: 'Close',
+                onPressed: () {
+                  if (ModalRoute.of(context)?.isCurrent ?? false) {
+                    Navigator.of(context).pop();
+                  }
+                },
               ),
-              const SizedBox(height: 8),
             ],
-            if (_passageComments.isNotEmpty) ...[
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 200),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: _passageComments.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final c = _passageComments[i];
-                    final isDeleting = _deletingIds.contains(c.id);
-                    return Container(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: 0.5,
-                          ),
+          ),
+          Text(
+            widget.passage.sectionTitle.isNotEmpty
+                ? '${widget.passage.bookTitle} · ${widget.passage.sectionTitle}'
+                : widget.passage.bookTitle,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 12),
+          if (_errorMessage != null) ...[
+            Text(
+              _errorMessage!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (_passageComments.isNotEmpty) ...[
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _passageComments.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final c = _passageComments[i];
+                  final isDeleting = _deletingIds.contains(c.id);
+                  return Container(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant.withValues(
+                          alpha: 0.5,
                         ),
                       ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              c.commentText,
-                              style: theme.textTheme.bodyMedium,
-                            ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            c.commentText,
+                            style: theme.textTheme.bodyMedium,
                           ),
-                          IconButton(
-                            tooltip: 'Delete note',
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              Icons.delete_outline_rounded,
-                              size: 18,
-                              color: theme.colorScheme.error,
-                            ),
-                            onPressed: isDeleting
-                                ? null
-                                : () => _deleteNote(c.id),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete note',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                            color: theme.colorScheme.error,
                           ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            TextField(
-              key: const Key('passage_note_text_field'),
-              controller: _controller,
-              minLines: 2,
-              maxLines: 4,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                hintText: 'Write a personal reflection or note…',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+                          onPressed: isDeleting
+                              ? null
+                              : () => _deleteNote(c.id),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 12),
-            FilledButton.icon(
-              key: const Key('passage_note_save_button'),
-              onPressed: _isSaving ? null : _saveNote,
-              icon: const Icon(Icons.check_rounded, size: 18),
-              label: const Text('Save Note'),
-            ),
           ],
-        ),
+          TextField(
+            key: const Key('passage_note_text_field'),
+            controller: _controller,
+            minLines: 2,
+            maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: 'Write a personal reflection or note…',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const Key('passage_note_save_button'),
+            onPressed: _isSaving ? null : _saveNote,
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text('Save Note'),
+          ),
+        ],
       ),
     );
   }

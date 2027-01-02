@@ -1,3 +1,4 @@
+import 'package:flutter_app_fundamentals/flutter_app_fundamentals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twelve_stars/logic/bible_metadata.dart';
 import 'package:twelve_stars/logic/bible_numbering_mapper.dart';
@@ -110,7 +111,7 @@ class BibleNotesFilterHeader extends StatelessWidget {
             onChanged: onSearchChanged,
             decoration: InputDecoration(
               hintText: searchHint,
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: Icon(AppAdaptiveIcons.search(context)),
               suffixIcon: searchQuery.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear),

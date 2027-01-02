@@ -575,7 +575,7 @@ class _HomeScreenState extends State<HomeScreen>
         );
       case 1:
         if (_loading) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: AppProgressIndicator());
         }
         if (_error != null) {
           return Center(child: Text('Error loading prayers: $_error'));
@@ -728,7 +728,7 @@ class _HomeScreenState extends State<HomeScreen>
           ],
           IconButton(
             key: const Key('global_search_appbar_button'),
-            icon: const Icon(Icons.search),
+            icon: Icon(AppAdaptiveIcons.search(context)),
             tooltip: 'Search',
             onPressed: () => _openUnifiedSearch(
               initialCorpus: _defaultSearchCorpusForActiveTab,
@@ -854,7 +854,7 @@ class _HomeScreenState extends State<HomeScreen>
       children: [
         ListTile(
           key: const Key('drawer_search_tile'),
-          leading: const Icon(Icons.search),
+          leading: Icon(AppAdaptiveIcons.search(context)),
           title: const Text('Search'),
           onTap: () {
             Navigator.pop(context); // Close drawer
@@ -943,7 +943,7 @@ class _HomeScreenState extends State<HomeScreen>
         const Divider(height: 1),
         ListTile(
           key: const Key('drawer_settings_tile'),
-          leading: const Icon(Icons.settings),
+          leading: Icon(AppAdaptiveIcons.settings(context)),
           title: const Text('Settings'),
           onTap: () {
             final router = GoRouter.maybeOf(context);
